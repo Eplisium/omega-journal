@@ -22,10 +22,11 @@ struct ArchiveTrashLifecycleTests {
 
         // Schedule the 700 ms debounced save, then trash the entry before it fires.
         vm.autoSave(entry)
+        let debounce = TestWait.pendingAutosave(vm)
         vm.deleteEntry(entry)
 
-        // Wait past the debounce window; the stale write must not un-trash the row.
-        try await Task.sleep(nanoseconds: 1_200_000_000)
+        // Wait until the debounce fired or was cancelled; the stale write must not un-trash the row.
+        #expect(await TestWait.settled(debounce))
 
         #expect(vm.db.fetchEntry(id: entry.id)?.isTrashed == true)
         #expect(vm.trashedEntries.contains { $0.id == entry.id })

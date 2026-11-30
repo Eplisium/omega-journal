@@ -118,6 +118,7 @@ struct BrowseCalendarInsightsTests {
         let sod = cal.startOfDay(for: now)
         #expect(SmartFolder.DateRange.last7.start(now: now, calendar: cal) == cal.date(byAdding: .day, value: -6, to: sod))
         #expect(SmartFolder.DateRange.last30.start(now: now, calendar: cal) == cal.date(byAdding: .day, value: -29, to: sod))
+        TestClock.holdAwayFromMidnight()  // EntryFilter reads the wall clock itself
         let cur = Calendar.current
         let today = cur.startOfDay(for: Date())
         #expect(EntryFilter.DateRange.last7.startDate == cur.date(byAdding: .day, value: -6, to: today))

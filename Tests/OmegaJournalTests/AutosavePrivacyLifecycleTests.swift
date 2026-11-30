@@ -114,9 +114,10 @@ struct AutosavePrivacyLifecycleTests {
         var edited = try #require(vm.editingEntry)
         edited.body = "B edited text"
         vm.autoSave(edited)
+        let debounce = TestWait.pendingAutosave(vm)
         vm.deleteEntry(edited)
         // No resurrection: the flushed save happened before the trash.
-        try await Task.sleep(nanoseconds: 900_000_000)
+        #expect(await TestWait.settled(debounce))
         #expect(vm.db.fetchEntry(id: a.id)?.isTrashed == true)
         vm.performUndo()
         #expect(vm.db.fetchEntry(id: a.id)?.body == "B edited text")

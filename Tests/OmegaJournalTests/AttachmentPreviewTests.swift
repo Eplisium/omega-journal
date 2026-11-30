@@ -45,7 +45,7 @@ struct AttachmentPreviewTests {
         try Data([1]).write(to: file)
         AttachmentPreview.scheduleTempCleanup(of: file, after: 0.15)
         #expect(FileManager.default.fileExists(atPath: file.path))
-        try await Task.sleep(nanoseconds: 1_000_000_000)
+        #expect(await TestWait.until(timeout: .seconds(5)) { !FileManager.default.fileExists(atPath: dir.path) })
         #expect(!FileManager.default.fileExists(atPath: file.path))
         #expect(!FileManager.default.fileExists(atPath: dir.path))
     }

@@ -28,21 +28,25 @@ struct AutosaveFlushAndRoundTripTests {
         // Same shape as the trash-resurrection test: schedule the 700 ms
         // debounced save with the pre-mutation snapshot, then mutate before
         // it fires. The mutation must cancel/flush the debounce first.
+        var debounces: [Task<Void, Never>?] = []
         let pinned = vm.createEntry(title: "Race pin", body: "x")
         vm.autoSave(pinned)
+        debounces.append(TestWait.pendingAutosave(vm))
         vm.togglePin(pinned)
 
         let archived = vm.createEntry(title: "Race archive", body: "x")
         vm.autoSave(archived)
+        debounces.append(TestWait.pendingAutosave(vm))
         vm.toggleArchive(archived)
 
         let hidden = vm.createEntry(title: "Race hide", body: "x")
         vm.autoSave(hidden)
+        debounces.append(TestWait.pendingAutosave(vm))
         vm.toggleHidden(hidden)
 
-        // Wait past the debounce window; no stale snapshot may overwrite
-        // the mutations.
-        try await Task.sleep(nanoseconds: 1_200_000_000)
+        // Wait until every debounce fired or was cancelled; no stale snapshot
+        // may overwrite the mutations.
+        for debounce in debounces { #expect(await TestWait.settled(debounce)) }
 
         #expect(vm.db.fetchEntry(id: pinned.id)?.isPinned == true)
         #expect(vm.db.fetchEntry(id: archived.id)?.isArchived == true)

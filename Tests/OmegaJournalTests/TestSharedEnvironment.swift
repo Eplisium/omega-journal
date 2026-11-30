@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import OmegaJournal
 
 /// Where `.shared` singletons (DatabaseManager, ThemeManager, JournalCrypto's
 /// test key) point during the test run. The test-mode env vars are process
@@ -13,13 +14,66 @@ import Testing
 /// empty lists, counts, settings) builds a private
 /// `DatabaseManager(databasePath:attachmentsPath:)` and passes it to
 /// `JournalViewModel(database:)`; it may delete that directory afterwards.
+///
+/// Layout: `<tmp>/oj-tests-shared-<uid>-<hash of this checkout>/run-<pid>`. The
+/// parent is fixed per user and per checkout (git worktrees don't share it), and
+/// each run removes the `run-*` folders of test processes that are no longer
+/// alive, so runs stop leaving one `oj-tests-shared-<UUID>` folder behind each,
+/// while two runs at the same time (two `swift test --filter` in one checkout)
+/// still never share or delete each other's journal.
 enum TestSharedEnvironment {
     static let root: URL = {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-tests-shared-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let parent = fm.temporaryDirectory.appendingPathComponent(directoryName(), isDirectory: true)
+        try? fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        removeStaleRuns(in: parent)
+        removeLegacyRoots(in: fm.temporaryDirectory)
+        let root = parent.appendingPathComponent("run-\(getpid())", isDirectory: true)
+        // A recycled pid's journal, key-less ciphertext and settings must not leak in.
+        try? fm.removeItem(at: root)
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }()
+
+    /// Deletes `run-<pid>` folders whose process is gone (and anything else
+    /// that isn't a live run's folder).
+    static func removeStaleRuns(in parent: URL, isAlive: (pid_t) -> Bool = processIsAlive) {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: parent.path) else { return }
+        for name in names {
+            if name.hasPrefix("run-"), let pid = pid_t(name.dropFirst(4)), pid != getpid(), isAlive(pid) { continue }
+            if name == "run-\(getpid())" { continue }
+            try? fm.removeItem(at: parent.appendingPathComponent(name))
+        }
+    }
+
+    /// Older test runs left one `oj-tests-shared-<UUID>` folder each. Folders
+    /// untouched for a day are removed (a younger one may belong to a run of
+    /// older code that is still going in another checkout).
+    static func removeLegacyRoots(in temp: URL, olderThan age: TimeInterval = 86_400, now: Date = Date()) {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: temp.path) else { return }
+        for name in names where name.hasPrefix("oj-tests-shared-") {
+            let suffix = name.dropFirst("oj-tests-shared-".count)
+            guard UUID(uuidString: String(suffix)) != nil else { continue }
+            let url = temp.appendingPathComponent(name)
+            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? now
+            if now.timeIntervalSince(modified) >= age { try? fm.removeItem(at: url) }
+        }
+    }
+
+    nonisolated static func processIsAlive(_ pid: pid_t) -> Bool {
+        kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    /// `oj-tests-shared-<uid>-<FNV-1a of this checkout's path>`: stable across runs.
+    static func directoryName(checkout: String = #filePath, uid: uid_t = getuid()) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in URL(fileURLWithPath: checkout).deletingLastPathComponent().path.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
+        }
+        return "oj-tests-shared-\(uid)-\(String(hash, radix: 16))"
+    }
 
     /// Points the test-mode env vars at the run-wide directory (keeps every
     /// `.shared` singleton off the real journal and real Keychain).
@@ -101,4 +155,82 @@ nonisolated struct LockStateTrait: SuiteTrait, TestTrait, TestScoping {
 extension Trait where Self == LockStateTrait {
     /// Run each test case exclusively with respect to `BiometricAuth.shared`.
     static var lockState: Self { LockStateTrait() }
+}
+
+// MARK: - Waiting without fixed sleeps
+
+/// Polling helpers that replace fixed `Task.sleep`s around debounces and timers.
+/// A fixed sleep is either too short on a loaded machine (flaky) or too long
+/// everywhere else (slow); polling returns as soon as the condition holds.
+enum TestWait {
+    /// Polls `condition` until it is true or `timeout` passes. Returns the
+    /// final value, so `#expect(await TestWait.until { … })` reads naturally.
+    @discardableResult
+    static func until(timeout: Duration = .seconds(5), every interval: Duration = .milliseconds(10),
+                      _ condition: () -> Bool) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while !condition() {
+            if clock.now >= deadline { return condition() }
+            try? await Task.sleep(for: interval)
+        }
+        return true
+    }
+
+    /// The view model's queued autosave, if any. Capture it right after
+    /// `vm.autoSave(_:)` and BEFORE the mutation under test, then await
+    /// `settled(_:)`: the wait ends as soon as the debounce has fired or was
+    /// cancelled, instead of sleeping past the 700 ms window.
+    static func pendingAutosave(_ vm: JournalViewModel) -> Task<Void, Never>? {
+        vm.saveDebounce
+    }
+
+    /// Waits until `task` finished (fired or cancelled), at most `timeout`.
+    @discardableResult
+    static func settled(_ task: Task<Void, Never>?, timeout: Duration = .seconds(10)) async -> Bool {
+        guard let task else { return true }
+        let done = TestFlag()
+        Task { await task.value; done.set() }
+        return await until(timeout: timeout) { done.value }
+    }
+}
+
+/// A main-actor boolean a helper task can flip.
+final class TestFlag {
+    private(set) var value = false
+    func set() { value = true }
+}
+
+// MARK: - Wall clock
+
+/// For tests whose code under test reads the wall clock itself (goals,
+/// "today" windows) and can't take an injected date: crossing local midnight
+/// between the test's `Date()` and the code's `Date()` flips the day.
+enum TestClock {
+    /// Seconds from `date` to the next local midnight in `calendar`.
+    static func secondsUntilMidnight(from date: Date, calendar: Calendar = .current) -> TimeInterval {
+        let start = calendar.startOfDay(for: date)
+        guard let next = calendar.date(byAdding: .day, value: 1, to: start) else { return .infinity }
+        return next.timeIntervalSince(date)
+    }
+
+    /// If midnight is less than `margin` away, waits until just after it, so
+    /// the whole test body sees one calendar day. Costs nothing otherwise.
+    static func awayFromMidnight(margin: TimeInterval = 15, calendar: Calendar = .current,
+                                 now: () -> Date = Date.init) async {
+        let remaining = secondsUntilMidnight(from: now(), calendar: calendar)
+        guard remaining < margin else { return }
+        try? await Task.sleep(for: .seconds(remaining + 1))
+    }
+}
+
+extension TestClock {
+    /// Synchronous `awayFromMidnight` for non-async tests (blocks at most
+    /// `margin` + 1 s, and only in the seconds before local midnight).
+    static func holdAwayFromMidnight(margin: TimeInterval = 15, calendar: Calendar = .current,
+                                     now: () -> Date = Date.init) {
+        let remaining = secondsUntilMidnight(from: now(), calendar: calendar)
+        guard remaining < margin else { return }
+        Thread.sleep(forTimeInterval: remaining + 1)
+    }
 }

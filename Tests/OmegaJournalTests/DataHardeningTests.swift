@@ -197,6 +197,7 @@ struct DataHardeningGoalTests {
 
     @Test("writing goals do not count locked hidden entries' words")
     func goalsExcludeLockedHidden() throws {
+        TestClock.holdAwayFromMidnight()  // the goal code reads the wall clock itself
         let (root, _, db) = DataHardeningEnv.tempDB("goals-hidden")
         defer { try? FileManager.default.removeItem(at: root) }
         // The shared session is read by the editor goal ring's default
@@ -229,6 +230,7 @@ struct DataHardeningGoalTests {
 
     @Test("an entry dated in the future never counts toward today's or this week's goals")
     func goalsExcludeFutureDated() throws {
+        TestClock.holdAwayFromMidnight()  // the goal code reads the wall clock itself
         let (root, _, db) = DataHardeningEnv.tempDB("goals-future")
         defer { try? FileManager.default.removeItem(at: root) }
         var future = JournalEntry.new()
@@ -295,6 +297,7 @@ struct DataHardeningGoalTests {
 
     @Test("explicit goal windows: an until bound and includeHidden override the defaults")
     func explicitWindowParameters() throws {
+        TestClock.holdAwayFromMidnight()  // the goal code reads the wall clock itself
         let (root, _, db) = DataHardeningEnv.tempDB("goals-window")
         defer { try? FileManager.default.removeItem(at: root) }
         let today = Calendar.current.startOfDay(for: Date())
@@ -330,6 +333,7 @@ struct DataHardeningWordCountTests {
 
     @Test("stored word_count matches the displayed word count for a stamped entry")
     func storedWordCountExcludesStamp() throws {
+        TestClock.holdAwayFromMidnight()  // the goal code reads the wall clock itself
         let (root, _, db) = DataHardeningEnv.tempDB("words")
         defer { try? FileManager.default.removeItem(at: root) }
         var e = JournalEntry.new()
