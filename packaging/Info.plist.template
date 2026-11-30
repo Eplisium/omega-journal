@@ -22,7 +22,7 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.lifestyle</string>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
-    <key>NSHumanReadableCopyright</key><string>Copyright © @YEAR@ Zach Gladfelter. All rights reserved.</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright © @YEAR@ Zach Gladfelter. MIT License.</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Omega Journal uses the microphone only when you record a voice memo to attach to an entry. Recordings are stored encrypted on this Mac.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>Omega Journal transcribes your voice memos on this Mac when you ask. Audio never leaves your Mac.</string>

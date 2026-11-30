@@ -18,7 +18,7 @@
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <key>NSHumanReadableCopyright</key><string>Copyright © @YEAR@ Zach Gladfelter. All rights reserved.</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright © @YEAR@ Zach Gladfelter. MIT License.</string>
     <key>OJAppGroupIdentifier</key><string>@APP_GROUP@</string>
     <key>OJURLScheme</key><string>@URL_SCHEME@</string>
     <key>NSExtension</key>
