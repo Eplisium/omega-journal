@@ -7,7 +7,7 @@ Sign-in required: **No**. Contact: Zach Gladfelter, support@unknownprojects.net 
 
 Thank you for reviewing Omega Journal.
 
-Omega Journal is a private, offline journal for the Mac. There is no account, no sign-in, no server and no network access. Everything is stored in the app's sandbox container, and entry text, attachments and backups are encrypted at rest with Apple CryptoKit.
+Omega Journal is a private, offline journal for the Mac. There is no account, no sign-in, no server and no network entitlement. Everything is stored in the app's sandbox container, and entry text, attachments and backups are encrypted at rest with Apple CryptoKit.
 
 How to try the main features (no setup needed):
 1. Launch the app. A short welcome tour appears; click Skip or Next.
@@ -29,7 +29,7 @@ Permissions and entitlements:
 - Speech Recognition (NSSpeechRecognitionUsageDescription): transcribing the user's own voice memos, on-device only, only when the user asks.
 - User-selected files + app-scoped bookmarks: import/export/attachments and remembering the user's chosen backup folder.
 - Print: printing a single entry.
-- No network entitlements. The app makes no network requests.
+- No network entitlements, and no networking code of its own. The Map and the optional Add context place lookup use Apple's MapKit; nothing the user writes is sent.
 
 Encryption: the app uses only encryption provided by Apple's operating system (CryptoKit, CommonCrypto) to protect the user's own data on their Mac. ITSAppUsesNonExemptEncryption is set to NO.
 

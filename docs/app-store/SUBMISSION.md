@@ -5,7 +5,7 @@ the exact build commands. Team ID: **WWC5HJN6AL**. Bundle ID: **com.eplisium.ome
 Price: **$2.99** (paid up front, no in-app purchases).
 
 Related files: [metadata.md](metadata.md), [review-notes.md](review-notes.md),
-[privacy-policy.md](privacy-policy.md), [support.md](support.md), [screenshots.md](screenshots.md).
+[privacy policy](../site/privacy.md) and [product page](../site/omega-journal.md) (both in `docs/site/`), [support.md](support.md), [screenshots.md](screenshots.md).
 
 ---
 
@@ -38,8 +38,8 @@ security find-identity -v | grep -E "3rd Party Mac Developer Installer|Mac Insta
 
 - [ ] Platform **macOS**, Name **Omega Journal**, primary language English (U.S.), Bundle ID `com.eplisium.omega-journal`, SKU `omega-journal-mac`, User Access: Full Access.
 - [ ] **Pricing and Availability**: price **$2.99** (USD base price; let Apple set the other storefronts), all countries.
-- [ ] **App Privacy**: Privacy Policy URL `https://unknownprojects.net/omega-journal/privacy` (publish [privacy-policy.md](privacy-policy.md) there first). Data collection → **"No, we do not collect data from this app"**, which shows as *Data Not Collected*. That is accurate for the current app:
-  - The app has no networking code, no analytics, no crash reporter and no third-party SDKs. Nothing leaves the Mac unless the user exports, shares or prints.
+- [ ] **App Privacy**: Privacy Policy URL `https://unknownprojects.net/omega-journal/privacy` (publish [docs/site/privacy.md](../site/privacy.md) there first, and the product page [docs/site/omega-journal.md](../site/omega-journal.md) at `https://unknownprojects.net/omega-journal`; these URLs and `/support` all returned 404 on 2026-11-30). Data collection → **"No, we do not collect data from this app"**, which shows as *Data Not Collected*. That is accurate for the current app:
+  - The app has no networking code of its own in the App Store build (the update checker is direct-download only), no analytics, no crash reporter and no third-party SDKs. MapKit (the Map, Add context's place lookup) is Apple's. Nothing the user writes leaves the Mac unless they export, share or print. MetricKit reports stay on the Mac (Help › Reveal Diagnostics).
   - The AI assist runs on the Mac through Apple's Foundation Models. It is off until the user turns it on, never sends anything off the device, and refuses hidden entries. "Themes & tone" in Insights uses Apple's NaturalLanguage framework on the Mac.
   - Widgets and Siri/Shortcuts get counts, a streak and the day's prompt only, never entry text. Spotlight indexing is opt-in and covers titles of non-hidden entries.
   - `packaging/PrivacyInfo.xcprivacy` agrees: no tracking, no tracking domains, no collected data types, and only the required-reason APIs the app actually uses (UserDefaults, file timestamps).
@@ -143,7 +143,7 @@ Connect doesn't ask about export compliance on every upload. Why that is correct
 - **Whose encryption.** Only Apple's, as provided by macOS: CryptoKit (`AES.GCM`), CommonCrypto
   (`CCKeyDerivationPBKDF`) and the Keychain. The app ships no cryptographic code of its own and
   no third-party crypto library.
-- **What it doesn't do.** No networking, no proprietary or non-standard algorithms, and no
+- **What it doesn't do.** No networking of its own, no proprietary or non-standard algorithms, and no
   encrypted communication with anyone. The encryption protects data at rest for the user who
   owns it.
 

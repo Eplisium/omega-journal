@@ -26,7 +26,7 @@ A calm, private place to write. Your journal never leaves your Mac: entries are 
 Omega Journal is a private journal made for the Mac. Write every day, look back on what mattered, and know that your words stay on your computer.
 
 PRIVATE BY DESIGN
-• No account, no sign-in, no cloud, no tracking. The app never connects to the internet.
+• No account, no sign-in, no cloud, no tracking. Your writing never leaves your Mac.
 • Entry text, attachments and backups are encrypted on your Mac with Apple CryptoKit.
 • Hide sensitive entries and unlock them with Touch ID or your Mac password.
 
@@ -70,7 +70,7 @@ diary,journaling,private,encrypted,mood,tracker,markdown,gratitude,reflection,no
 ## URLs
 
 - Support URL: `https://unknownprojects.net/omega-journal/support` ([support.md](support.md))
-- Privacy Policy URL: `https://unknownprojects.net/omega-journal/privacy` ([privacy-policy.md](privacy-policy.md))
+- Privacy Policy URL: `https://unknownprojects.net/omega-journal/privacy` ([docs/site/privacy.md](../site/privacy.md))
 - Marketing URL (optional): `https://unknownprojects.net/omega-journal`
 
 ## Category
@@ -115,7 +115,7 @@ Expected result: **4+**.
 
 - *Do you or your third-party partners collect data from this app?* → **No, we do not collect data from this app.**
 - Shown on the store as **Data Not Collected**.
-- Reason this is accurate: no networking at all, no analytics/crash SDKs, everything stays on device. `PrivacyInfo.xcprivacy` declares no collected data types and no tracking.
+- Reason this is accurate: the app has no network entitlement and no networking code of its own (the Map and Add context's place lookup go through Apple's MapKit), no analytics/crash SDKs, and everything stays on device. `PrivacyInfo.xcprivacy` declares no collected data types and no tracking.
 
 ## Export compliance
 
