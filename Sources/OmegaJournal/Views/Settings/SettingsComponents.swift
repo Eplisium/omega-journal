@@ -110,6 +110,7 @@ struct SettingsRow<Trailing: View>: View {
                     Text(subtitle)
                         .font(OmegaTheme.font(.meta))
                         .foregroundColor(theme.secondaryTextColor)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 12)
@@ -117,6 +118,22 @@ struct SettingsRow<Trailing: View>: View {
         }
         .padding(.vertical, 5)
     }
+}
+
+/// The few widths settings controls use, so pickers, sliders and fields line
+/// up from card to card instead of each picking its own size (native
+/// Settings panes right-align controls of one width per kind).
+enum SettingsControlWidth {
+    /// Pop-up menus (theme pairs, fonts, lock timeouts).
+    static let menu: CGFloat = 200
+    /// Segmented pickers with two to four short options.
+    static let segmented: CGFloat = 240
+    /// Segmented pickers with five or more options (text size).
+    static let wideSegmented: CGFloat = 300
+    /// Sliders.
+    static let slider: CGFloat = 200
+    /// Text and password fields.
+    static let field: CGFloat = 240
 }
 
 /// Read-only label/value row for stats and metadata.
@@ -128,17 +145,21 @@ struct SettingsValueRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            // Same label style as `SettingsRow`, so value rows line up with
+            // the control rows around them.
             Text(title)
-                .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .font(OmegaTheme.font(.caption, .medium))
+                .foregroundColor(theme.titleTextColor)
             Spacer(minLength: 12)
             Text(value)
-                .font(OmegaTheme.font(.meta, design: .rounded))
-                .foregroundColor(theme.bodyTextColor)
+                .font(OmegaTheme.font(.caption, design: .rounded))
+                .foregroundColor(theme.secondaryTextColor)
+                .monospacedDigit()
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -153,10 +174,12 @@ struct SettingsRowDivider: View {
     }
 }
 
-// MARK: - Settings pill button
+// MARK: - Settings action button
 
-/// Capsule action button used across settings. `prominent` fills with the
-/// accent color for primary actions; `destructive` tints red.
+/// The one action-button look in Settings: a native push button with an
+/// icon, so every pane uses the same control style as the system (and as the
+/// plain `Button`s in the backup and import cards). `prominent` marks the
+/// pane's primary action; `destructive` uses the destructive role.
 struct SettingsPillButton: View {
     let title: String
     let icon: String
@@ -164,39 +187,21 @@ struct SettingsPillButton: View {
     var destructive: Bool = false
     let action: () -> Void
 
-    private let theme = ThemeManager.shared
-    @State private var isHovered = false
-
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(OmegaTheme.font(.meta, .semibold))
-                Text(title)
-                    .font(OmegaTheme.font(.meta, .semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .foregroundColor(foreground)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(Capsule().fill(background))
+        if prominent {
+            button.buttonStyle(.borderedProminent)
+        } else {
+            button.buttonStyle(.bordered)
         }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .animation(nil, value: isHovered)
     }
 
-    private var foreground: Color {
-        if destructive { return Color.red.opacity(isHovered ? 1.0 : 0.9) }
-        if prominent { return .white }
-        return theme.accentColor
-    }
-
-    private var background: Color {
-        if destructive { return Color.red.opacity(isHovered ? 0.22 : 0.13) }
-        if prominent { return theme.accentColor.opacity(isHovered ? 1.0 : 0.85) }
-        return theme.accentColor.opacity(isHovered ? 0.22 : 0.14)
+    private var button: some View {
+        Button(role: destructive ? .destructive : nil, action: action) {
+            Label(title, systemImage: icon)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .controlSize(.regular)
     }
 }
 
@@ -239,9 +244,12 @@ struct GoalTargetField: View {
                 .frame(width: 48)
                 .focused($isFocused)
                 .onSubmit(commit)
+            // A fixed unit column keeps every goal field the same width
+            // ("words" and "entries" no longer make ragged edges).
             Text(unit)
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)
+                .frame(width: 44, alignment: .leading)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 6)

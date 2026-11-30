@@ -66,6 +66,9 @@ struct SettingsView: View {
     @AppStorage(ReadingPreferences.maxWidthKey) private var readingMaxWidth = ReadingPreferences.defaultMaxWidth
     @AppStorage(ReadingPreferences.fontDesignKey) private var readingFontDesign = "default"
     @AppStorage(ReadingPreferences.showCoverKey) private var readingShowCover = true
+    /// Font family and line width shared by the reader and the editor ("" = per mode / custom width).
+    @AppStorage(ReadingPreferences.textFamilyKey) private var textFamily = ""
+    @AppStorage(ReadingPreferences.lineWidthKey) private var lineWidth = ""
     @AppStorage(QuickCapture.insertedKey) private var menuBarQuickCapture = true
     @AppStorage(TodayCheckinPrefs.showKey) private var showCheckinOnToday = true
 
@@ -166,6 +169,8 @@ struct SettingsView: View {
         case .storage: storageCard(card)
         case .dangerZone: if !vm.trashedEntries.isEmpty { emptyTrashCard(card) }
         case .shortcuts: shortcutsCard(card)
+        // Direct (DMG) build only; the App Store updates the app itself.
+        case .updates: if W2EngUpdateChecker.shared.isSupported { updatesCard(card) }
         }
     }
 
@@ -217,7 +222,7 @@ struct SettingsView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 300)
+                .frame(width: SettingsControlWidth.wideSegmented)
             }
         }
     }
@@ -246,7 +251,7 @@ struct SettingsView: View {
                         ForEach(ThemePresets.lightPresets) { Text($0.name).tag($0.name) }
                     }
                     .labelsHidden()
-                    .frame(width: 160)
+                    .frame(width: SettingsControlWidth.menu)
                 }
                 SettingsRowDivider()
                 SettingsRow(title: "Theme in dark mode") {
@@ -257,7 +262,7 @@ struct SettingsView: View {
                         ForEach(ThemePresets.darkPresets) { Text($0.name).tag($0.name) }
                     }
                     .labelsHidden()
-                    .frame(width: 160)
+                    .frame(width: SettingsControlWidth.menu)
                 }
             }
         }
@@ -267,27 +272,53 @@ struct SettingsView: View {
         SettingsCard(
             title: card.title,
             icon: card.icon,
-            footnote: "Applies when reading an entry. A narrower column is easier on the eyes for long entries."
+            footnote: "Font and line width apply to reading and writing alike. A narrower column is easier on the eyes for long entries."
         ) {
-            SettingsRow(title: "Font style") {
-                Picker("Reading font style", selection: $readingFontDesign) {
-                    ForEach(ReadingPreferences.fontDesignOptions, id: \.raw) { option in
-                        Text(option.label).tag(option.raw)
+            SettingsRow(title: "Font", subtitle: "Reading and writing") {
+                Picker("Font", selection: $textFamily) {
+                    Text("Set separately").tag("")
+                    ForEach(W2EditTextFamily.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                .labelsHidden()
+                .frame(width: SettingsControlWidth.menu)
+            }
+            // The reader's own style only matters while the font is set
+            // separately (the editor's is in its Focus settings).
+            if textFamily.isEmpty {
+                SettingsRowDivider()
+                SettingsRow(title: "Reader font style", subtitle: "The editor's font is in its Focus settings") {
+                    Picker("Reading font style", selection: $readingFontDesign) {
+                        ForEach(ReadingPreferences.fontDesignOptions, id: \.raw) { option in
+                            Text(option.label).tag(option.raw)
+                        }
                     }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: SettingsControlWidth.segmented)
+                }
+            }
+            SettingsRowDivider()
+            SettingsRow(title: "Line width", subtitle: "Reading and writing") {
+                Picker("Line width", selection: $lineWidth) {
+                    ForEach(W2EditLineWidth.allCases) { Text($0.label).tag($0.rawValue) }
+                    Text("Custom").tag("")
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 240)
+                .frame(width: SettingsControlWidth.segmented)
+            }
+            // The free slider only applies while the line width is Custom.
+            if lineWidth.isEmpty {
+                SettingsRowDivider()
+                SettingsRow(title: "Custom width", subtitle: "\(Int(ReadingPreferences.clampedWidth(readingMaxWidth))) pt") {
+                    Slider(value: $readingMaxWidth, in: ReadingPreferences.widthRange, step: 20)
+                        .frame(width: SettingsControlWidth.slider)
+                        .accessibilityLabel("Reading maximum width")
+                }
             }
             SettingsRowDivider()
             SettingsRow(title: "Cover image", subtitle: "Show an entry's first image above its title") {
                 Toggle("Show cover image", isOn: $readingShowCover).labelsHidden().toggleStyle(.switch)
-            }
-            SettingsRowDivider()
-            SettingsRow(title: "Maximum width", subtitle: "\(Int(ReadingPreferences.clampedWidth(readingMaxWidth))) pt") {
-                Slider(value: $readingMaxWidth, in: ReadingPreferences.widthRange, step: 20)
-                    .frame(width: 200)
-                    .accessibilityLabel("Reading maximum width")
             }
         }
     }
@@ -440,20 +471,7 @@ struct SettingsView: View {
         ) {
             ForEach(Array(goals.goals.enumerated()), id: \.element.id) { index, goal in
                 if index > 0 { SettingsRowDivider() }
-                HStack(spacing: 10) {
-                    Image(systemName: goal.type.icon)
-                        .font(OmegaTheme.font(.body))
-                        .foregroundColor(theme.accentColor)
-                        .frame(width: 20)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(goal.type.rawValue)
-                            .font(OmegaTheme.font(.caption, .medium))
-                            .foregroundColor(theme.titleTextColor)
-                        Text(goal.displayProgress)
-                            .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.secondaryTextColor)
-                    }
-                    Spacer(minLength: 12)
+                SettingsRow(title: goal.type.rawValue, subtitle: goal.displayProgress, icon: goal.type.icon) {
                     GoalTargetField(
                         target: goal.target,
                         unit: goal.type.unit,
@@ -462,7 +480,6 @@ struct SettingsView: View {
                         goals.updateGoal(type: goal.type, target: newValue)
                     }
                 }
-                .padding(.vertical, 5)
             }
         }
     }
@@ -540,6 +557,10 @@ struct SettingsView: View {
                 Toggle("Lock hidden entries when I switch apps", isOn: $lockOnResign)
                     .labelsHidden()
                     .toggleStyle(.switch)
+            }
+            SettingsRowDivider()
+            SettingsRow(title: "Show tips", subtitle: "Short hints about ⌘K, hidden entries and Ask. Each shows once.") {
+                W2ShellShowTipsToggle().labelsHidden().toggleStyle(.switch)
             }
             SettingsRowDivider()
             SettingsRow(
@@ -688,22 +709,16 @@ struct SettingsView: View {
                 columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
                 spacing: 6
             ) {
-                shortcut("⌘N", "New entry")
-                shortcut("⇧⌘N", "New from template")
-                shortcut("⌥⌘N", "New from today's prompt")
-                shortcut("⌘K", "Command palette")
-                shortcut("⌘F", "Find (in entry or list)")
-                shortcut("⌥⌘F", "Search all entries")
-                shortcut("⌘,", "Settings")
-                shortcut("⌘[ / ⌘]", "Previous / next entry")
-                shortcut("⌘E", "Edit selected entry")
-                shortcut("⌃⌘F", "Zen mode")
-                shortcut("⌘B / ⌘I", "Bold / Italic")
-                shortcut("⌘1…⌘4", "Today / Journal / Calendar / Insights")
-                shortcut("⌘⏎", "Finish editing")
-                shortcut("⎋", "Close editor or palette")
+                // Built from the shell's shortcut map, so the list can't drift from the menus.
+                ForEach(Array(W2ShellShortcutHelp.rows.enumerated()), id: \.offset) { shortcut($0.element.keys, $0.element.label) }
             }
             .padding(.vertical, 3)
+        }
+    }
+
+    private func updatesCard(_ card: SettingsCardID) -> some View {
+        SettingsCard(title: card.title, icon: card.icon) {
+            W2EngUpdateSettingsRow()
         }
     }
 

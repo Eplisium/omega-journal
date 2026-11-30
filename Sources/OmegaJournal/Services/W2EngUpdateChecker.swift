@@ -295,18 +295,22 @@ struct W2EngUpdateSettingsRow: View {
 
     var body: some View {
         if checker.isSupported {
-            VStack(alignment: .leading, spacing: 6) {
+            // Same shape as the other Settings rows: title and detail on the
+            // left, the switch on the right, then the manual check.
+            SettingsRow(title: "Check for updates automatically",
+                        subtitle: "Asks GitHub once a day whether a newer version is out. Only the request itself is sent; nothing from your journal.") {
                 Toggle("Check for updates automatically", isOn: $checker.automaticChecks)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
                     .accessibilityHint("Once a day, asks GitHub whether a newer version of Omega Journal is out. Nothing from your journal is sent.")
+            }
+            SettingsRowDivider()
+            SettingsRow(title: "Check now", subtitle: "Works even when automatic checks are off") {
                 HStack(spacing: 8) {
+                    if checker.state == .checking { ProgressView().controlSize(.small) }
                     Button("Check Now") { Task { await checker.checkNow() } }
                         .disabled(checker.state == .checking)
-                    if checker.state == .checking { ProgressView().controlSize(.small) }
                 }
-                Text("Asks GitHub once a day whether a newer version is out. Only the request itself is sent; nothing from your journal.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

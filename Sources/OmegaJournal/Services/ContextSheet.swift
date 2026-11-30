@@ -266,6 +266,9 @@ struct ContextSourcesSection: View {
                     Text(title).font(OmegaTheme.bodyFont).foregroundStyle(theme.bodyTextColor)
                     Text(detail).font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
                 }
+                // Push the switch to the trailing edge like every other
+                // Settings row.
+                Spacer(minLength: OmegaTheme.Spacing.s)
             }
         }
         .toggleStyle(.switch)

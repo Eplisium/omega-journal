@@ -21,7 +21,7 @@ public enum SettingsCardID: String, CaseIterable, Sendable, Identifiable {
     // Data
     case backups, export, moreExports, encryptedExport, importEntries, importOtherApps, storage, dangerZone
     // About
-    case shortcuts
+    case shortcuts, updates
 
     public var id: String { rawValue }
 
@@ -32,7 +32,7 @@ public enum SettingsCardID: String, CaseIterable, Sendable, Identifiable {
         case .whatsProtected, .appLock, .hiddenEntries: .privacy
         case .backups, .export, .moreExports, .encryptedExport, .importEntries, .importOtherApps,
              .storage, .dangerZone: .data
-        case .shortcuts: .about
+        case .shortcuts, .updates: .about
         }
     }
 
@@ -63,6 +63,7 @@ public enum SettingsCardID: String, CaseIterable, Sendable, Identifiable {
         case .storage: "Storage"
         case .dangerZone: "Empty Trash"
         case .shortcuts: "Keyboard Shortcuts"
+        case .updates: "Updates"
         }
     }
 
@@ -93,6 +94,7 @@ public enum SettingsCardID: String, CaseIterable, Sendable, Identifiable {
         case .storage: "internaldrive"
         case .dangerZone: "exclamationmark.triangle"
         case .shortcuts: "keyboard"
+        case .updates: "arrow.down.circle"
         }
     }
 
@@ -101,14 +103,15 @@ public enum SettingsCardID: String, CaseIterable, Sendable, Identifiable {
     /// listed. Used to prove a regroup never orphans a stored value.
     public var storageKeys: [String] {
         switch self {
-        case .reading: ["readingFontDesign", "readingShowCover", "readingMaxWidth"]
+        case .reading: ["readingFontDesign", "readingShowCover", "readingMaxWidth", "textFamily", "textLineWidth"]
         case .quickCapture: ["shell.menuBarQuickCapture", "shell.globalHotkeyEnabled"]
         case .context: ["context.place.enabled", "context.calendar.enabled", "context.photos.enabled",
                         "context.autoOnNewEntry"]
-        case .aiAssist: ["smartAssistEnabled"]
+        case .aiAssist: ["smartAssistEnabled", "smartAssistIncludeHidden"]
         case .dailyCheckin: ["today.showCheckin"]
-        case .appLock: ["appLockEnabled", "appLockTimeoutSeconds"]
-        case .hiddenEntries: ["shell.lockHiddenOnResignActive", "spotlight.indexTitles"]
+        case .appLock: ["appLockEnabled", "appLockTimeoutSeconds", "appLockIdleMinutes"]
+        case .hiddenEntries: ["shell.lockHiddenOnResignActive", "spotlight.indexTitles", "w2shell.showTips"]
+        case .updates: ["updates.checkAutomatically"]
         default: []
         }
     }
