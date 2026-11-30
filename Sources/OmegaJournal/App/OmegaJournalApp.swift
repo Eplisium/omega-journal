@@ -12,7 +12,7 @@ struct OmegaJournalApp: App {
     @State private var quickCapture = QuickCapturePresence()
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: W2ShellScenes.journalID) {
             LaunchGateView()
                 .frame(minWidth: 940, minHeight: 620)
                 .modifier(AppURLHandling()) // omegajournal:// links (widget); queued until unlocked
@@ -20,7 +20,17 @@ struct OmegaJournalApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
         .defaultSize(width: 1200, height: 780)
-        .commands { menuCommands }
+        // Menus read the focused window's commands (W2ShellMenuCommands), so
+        // each command runs once, in the window in front.
+        .commands { W2ShellMenuCommands() }
+
+        // One entry per window (File ▸ Open in New Window, ⌥⌘O).
+        WindowGroup("Entry", id: W2ShellEntryWindow.sceneID, for: String.self) { $entryId in
+            W2ShellEntryWindow(entryId: entryId)
+        }
+        .windowStyle(.titleBar)
+        .windowToolbarStyle(.unified)
+        .defaultSize(width: 760, height: 720)
 
         // Native Settings window (⌘, via the standard app-menu item). Shows a
         // placeholder until a journal window — and so the unlocked database —
@@ -35,126 +45,10 @@ struct OmegaJournalApp: App {
         }
         .menuBarExtraStyle(.window)
     }
+}
 
-    // MARK: Menus
-
-    @CommandsBuilder
-    private var menuCommands: some Commands {
-        CommandGroup(replacing: .newItem) {
-            Button("New Entry") { post(.newEntry) }
-                .keyboardShortcut("n", modifiers: .command)
-            Button("New from Template…") { post(.newFromTemplate) }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
-            Button("New from Today's Prompt") { post(.newFromPrompt) }
-                .keyboardShortcut("n", modifiers: [.command, .option])
-        }
-
-        CommandGroup(after: .newItem) {
-            Divider()
-            Button("Import Entries…") { post(.importEntries) }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
-        }
-
-        CommandMenu("Format") {
-            formatButton("Bold", .bold, "b", [.command])
-            formatButton("Italic", .italic, "i", [.command])
-            formatButton("Strikethrough", .strikethrough, "x", [.command, .shift])
-            formatButton("Inline Code", .code, "e", [.command, .shift])
-            Divider()
-            formatButton("Heading 1", .heading1, "1", [.command, .control])
-            formatButton("Heading 2", .heading2, "2", [.command, .control])
-            formatButton("Heading 3", .heading3, "3", [.command, .control])
-            Divider()
-            formatButton("Bullet List", .bulletList, "8", [.command, .shift])
-            formatButton("Numbered List", .numberedList, "7", [.command, .shift])
-            formatButton("Checklist", .checkbox, "l", [.command, .shift])
-            formatButton("Toggle Task Done", .toggleTask, "d", [.command, .shift])
-            formatButton("Quote", .quote, "'", [.command, .shift])
-            Divider()
-            formatButton("Link", .link, "k", [.command, .shift])
-            formatButton("Code Block", .codeBlock, "j", [.command, .shift])
-            formatButton("Divider", .divider, "-", [.command, .shift])
-        }
-
-        CommandGroup(after: .textEditing) {
-            Divider()
-            Button("Find") { post(.findInEntryOrList) }
-                .keyboardShortcut("f", modifiers: .command)
-            Button("Search All Entries") { post(.searchAllEntries) }
-                .keyboardShortcut("f", modifiers: [.command, .option])
-        }
-
-        CommandMenu("Entry") {
-            Button("Edit Entry") { post(.editSelectedEntry) }
-                .keyboardShortcut("e", modifiers: .command)
-            Button("Pin / Unpin") { post(.togglePinSelected) }
-                .keyboardShortcut("p", modifiers: [.command, .shift])
-            Button("Favorite / Unfavorite") { post(.toggleFavoriteSelected) }
-                .keyboardShortcut("s", modifiers: [.command, .shift])
-            Button("Archive / Unarchive") { post(.toggleArchiveSelected) }
-                .keyboardShortcut("a", modifiers: [.command, .control])
-            Button("Duplicate") { post(.duplicateSelected) }
-                .keyboardShortcut("d", modifiers: [.command, .control])
-            Button("Export Entry…") { post(.exportSelected) }
-                .keyboardShortcut("e", modifiers: [.command, .control])
-            // On-device writing help (Apple Intelligence). Hidden where it can't run.
-            if SmartAssist.availability.isAvailable {
-                Divider()
-                Button("Ask Your Journal…") { post(.showAskJournal) }
-                    .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Suggest Title & Tags…") { post(.suggestTitleAndTags) }
-                Button("Go Deeper…") { post(.goDeeperInEntry) }
-            }
-            Divider()
-            Button("Next Entry") { post(.selectNextEntry) }
-                .keyboardShortcut("]", modifiers: .command)
-            Button("Previous Entry") { post(.selectPreviousEntry) }
-                .keyboardShortcut("[", modifiers: .command)
-        }
-
-        CommandGroup(after: .sidebar) {
-            Divider()
-            Button("Command Palette") { post(.toggleCommandPalette) }
-                .keyboardShortcut("k", modifiers: .command)
-            Button("Zen Mode") { post(.toggleZenMode) }
-                .keyboardShortcut("f", modifiers: [.command, .control])
-            Divider()
-            Button("Today") { post(.showToday) }
-                .keyboardShortcut("1", modifiers: .command)
-            Button("Journal") { post(.showJournal) }
-                .keyboardShortcut("2", modifiers: .command)
-            Button("Calendar") { post(.showCalendar) }
-                .keyboardShortcut("3", modifiers: .command)
-            Button("Insights") { post(.showInsights) }
-                .keyboardShortcut("4", modifiers: .command)
-            Divider()
-            Button("Lock Hidden Entries") { post(.lockHiddenEntries) }
-                .keyboardShortcut("l", modifiers: .command)
-        }
-
-        CommandGroup(replacing: .help) {
-            // App Store: support page + privacy policy, no GitHub. Direct: GitHub help/issues + privacy policy.
-            ForEach(MASSandboxHelpMenu.items(for: AppEnvironment.channel)) { item in
-                Button(item.title) {
-                    switch item.action {
-                    case .open(let url): NSWorkspace.shared.open(url)
-                    case .showShortcuts: post(.showShortcuts)
-                    }
-                }
-            }
-        }
-    }
-
-    private func formatButton(_ title: String, _ command: MarkdownCommand, _ key: KeyEquivalent, _ modifiers: EventModifiers) -> some View {
-        Button(title) {
-            NotificationCenter.default.post(name: .formatCommand, object: command)
-        }
-        .keyboardShortcut(key, modifiers: modifiers)
-    }
-
-    private func post(_ name: Notification.Name) {
-        NotificationCenter.default.post(name: name, object: nil)
-    }
+enum W2ShellScenes {
+    static let journalID = "journal"
 }
 
 // MARK: - App Delegate
@@ -187,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func dockNewEntry() {
         NSApp.activate(ignoringOtherApps: true)
-        NotificationCenter.default.post(name: .newEntry, object: nil)
+        MainActor.assumeIsolated { W2ShellAppWideRequest.newEntry() }
     }
 
     func applicationDidResignActive(_ notification: Notification) {
@@ -199,13 +93,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.post(name: .lockHiddenEntries, object: nil)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// With the Quick Capture menu bar item shown, closing the last window
+    /// keeps the app (and the item) running. Reads the setting directly —
+    /// never through an observed App property (see `QuickCapturePresence`).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        W2ShellLifecyclePolicy.terminatesAfterLastWindowClosed(
+            quickCaptureInMenuBar: QuickCapturePresence.read(.standard))
+    }
 
-    /// Warn before quitting while a save has failed. `quitDecision()` first
-    /// flushes and retries, so this only asks when text is genuinely unsaved.
+    /// Warn before quitting while a save has failed. Every window flushes and
+    /// retries first, so this only asks when text is genuinely unsaved.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
-            guard case .confirm(let count) = QuitGuard.check?() ?? .terminate else { return .terminateNow }
+            // Before the launch gate nothing can be unsaved, and asking would open the database.
+            guard W2ShellLaunchState.gatePassed,
+                  case .confirm(let count) = QuitGuard.decision() else { return .terminateNow }
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = SaveUnsavedPresentation.quitAlertTitle
@@ -217,20 +119,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // Make sure any debounced autosave has landed before the process goes
-        // away. ContentView owns the one-and-only JournalViewModel (a
-        // @LazyState), so ask it to flush via notification — the delegate has
-        // no reference to the view-owned model. SwiftUI's onReceive handlers
-        // run synchronously, so the save completes before DatabaseManager.shared
-        // deinits and closes the database.
-        NotificationCenter.default.post(name: .quitTimeSave, object: nil)
-        DatabaseManager.shared.purgeExpiredTrash()
+        // Flush every window's debounced autosave, save Quick Captures that
+        // had no window, purge expired Trash — but only if a launch gate
+        // adopted the key. Quitting at the gate (or from the menu bar item
+        // before unlocking) must not open, migrate or prompt for the journal.
+        MainActor.assumeIsolated { _ = W2ShellQuitWork.run() }
     }
 }
 
-/// Bridge from the AppDelegate to the view-owned JournalViewModel.
+/// Global hotkey / Dock "New Entry": the front journal window makes the
+/// entry; with no journal window (the app stays alive for the menu bar
+/// item), a new window opens and makes it.
+@MainActor
+enum W2ShellAppWideRequest {
+    /// Set when New Entry is asked for with no window; the next journal
+    /// window to appear runs it.
+    private(set) static var pendingNewEntry = false
+
+    static func newEntry(registry: W2ShellWindowRegistry = .shared) {
+        if registry.commandTarget(kind: .journal) != nil {
+            W2ShellCommandRouting.performAppWide(.newEntry, registry: registry)
+            return
+        }
+        pendingNewEntry = true
+        // A WindowGroup window reopens on the standard reopen path.
+        if let open = W2ShellWindowOpener.openWindow {
+            open(id: W2ShellScenes.journalID)
+        } else {
+            NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil)
+        }
+    }
+
+    /// Called by a journal window once it is registered.
+    static func takePendingNewEntry() -> Bool {
+        defer { pendingNewEntry = false }
+        return pendingNewEntry
+    }
+
+    #if DEBUG
+    static func setPendingForTesting(_ value: Bool) { pendingNewEntry = value }
+    #endif
+}
+
+/// The last `openWindow` action a SwiftUI view saw, for AppKit callers.
+@MainActor
+enum W2ShellWindowOpener {
+    static var openWindow: OpenWindowAction?
+}
+
+/// Bridge from the AppDelegate to the view-owned models. `check` stays as a
+/// test/compat override; by default every live window is asked.
 @MainActor enum QuitGuard {
     static var check: (() -> SaveQuitDecision)?
+
+    static func decision(registry: W2ShellWindowRegistry = .shared) -> SaveQuitDecision {
+        check?() ?? registry.quitDecision()
+    }
 }
 
 enum ShellPrefs {

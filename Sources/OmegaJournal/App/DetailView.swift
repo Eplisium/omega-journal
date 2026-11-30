@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 import OmegaJournalCore
 
 // MARK: - Detail Pane
@@ -110,12 +111,25 @@ struct DetailView: View {
 
                 // Quick actions
                 HStack(spacing: 10) {
-                    quickAction("square.and.pencil", "New Entry", "⌘N") { vm.createEntry() }
-                    quickAction("doc.badge.plus", "Template", "⇧⌘N") {
-                        NotificationCenter.default.post(name: .newFromTemplate, object: nil)
+                    quickAction("square.and.pencil", "New Entry", W2ShellShortcutMap.display(for: .newEntry)) { vm.createEntry() }
+                    quickAction("doc.badge.plus", "Template", W2ShellShortcutMap.display(for: .newFromTemplate)) {
+                        // This window only (a broadcast opened the picker in every window).
+                        W2ShellCommandRouting.post(.newFromTemplate, to: vm)
                     }
-                    quickAction("command", "Commands", "⌘K") { vm.showCommandPalette = true }
-                    quickAction("calendar", "Calendar", "⌘3") { selection = .calendar }
+                    quickAction("command", "Commands", W2ShellShortcutMap.display(for: .commandPalette)) { vm.showCommandPalette = true }
+                        .w2ShellTip(W2ShellCommandPaletteTip(), arrowEdge: .top)
+                    quickAction("calendar", "Calendar", W2ShellShortcutMap.display(for: .showCalendar)) { selection = .calendar }
+                }
+
+                // At most one tip a day (TipKit display frequency), each shown once.
+                if W2ShellTips.isConfigured && W2ShellTips.showTips {
+                    VStack(spacing: 8) {
+                        TipView(W2ShellHiddenEntriesTip())
+                        if SmartAssist.availability.isAvailable {
+                            TipView(W2ShellAskJournalTip())
+                        }
+                    }
+                    .frame(maxWidth: 480)
                 }
 
                 // On this day
@@ -203,5 +217,7 @@ struct DetailView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityHint(shortcut.isEmpty ? "" : "Shortcut \(shortcut)")
     }
 }

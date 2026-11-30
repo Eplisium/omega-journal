@@ -12,6 +12,8 @@ struct ContentView: View {
     @SceneStorage("shell.sidebarSelection") private var storedSelection = SidebarItem.today.storageKey
     @State private var didRestoreSelection = false
     @State private var showLegacyImportOffer = false
+    /// This window's menu commands (published with `focusedSceneValue`).
+    @State private var commands = W2ShellWindowCommands()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The model is built lazily, once per window (see `LazyState`); tests
@@ -41,6 +43,7 @@ struct ContentView: View {
         .modifier(WindowToastHost(vm: vm))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: vm.isZenMode)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: vm.showCommandPalette)
+        .onChange(of: vm.showCommandPalette) { _, open in if open { W2ShellTips.commandPaletteUsed() } }
         .tint(theme.accentColor)
         .preferredColorScheme(theme.colorScheme)
         .background(theme.backgroundColor)
@@ -67,9 +70,11 @@ struct ContentView: View {
             } else {
                 onboarding.evaluateOnLaunch(hasEntries: !vm.entries.isEmpty)
             }
-            QuitGuard.check = { [weak vm = self.vm] in vm?.quitDecision() ?? .terminate }
+            // Quit asks every window (W2ShellWindowRegistry), not just the newest.
             // The Settings window edits the most recently shown journal window.
             SettingsHost.shared.register(vm)
+            // Retire the pre-1.0 daily reminder once (no UI could turn it off).
+            W2ShellContentLaunch.runOnce(vm: vm)
         }
         .onDisappear { SettingsHost.shared.unregister(vm) }
         .alert("Bring over your earlier journal?", isPresented: $showLegacyImportOffer) {
@@ -88,6 +93,11 @@ struct ContentView: View {
         } message: {
             Text("If you used Omega Journal downloaded from GitHub, you can import that journal into this one. You can also do this later in Settings › Data.")
         }
+        .modifier(W2ShellCommandPublishing(vm: vm, commands: commands, selection: $sidebarSelection,
+                                           showTemplatePicker: $showTemplatePicker))
+        .modifier(W2ShellWindowRegistration(vm: vm, commands: commands))
+        .modifier(W2ShellHiddenRelock(vm: vm))
+        .modifier(W2ShellMainWindowTitle(vm: vm, selection: sidebarSelection))
         .modifier(ShellEntryCommands(vm: vm, selection: $sidebarSelection))
         .modifier(AskJournalPresenter(vm: vm, selection: $sidebarSelection))
         .modifier(ShellLifecycle(vm: vm, selection: $sidebarSelection, showTemplatePicker: $showTemplatePicker,
@@ -395,31 +405,35 @@ struct ShellEntryCommands: ViewModifier {
                 vm.importMarkdown(from: markdown)
                 return true
             }
-            .onReceive(NotificationCenter.default.publisher(for: .editSelectedEntry)) { _ in
-                guard selection != .trash, let entry = vm.selectedEntry, !entry.isTrashed else { return }
+            // Compatibility receivers: the menu bar now runs commands on the
+            // focused window directly (W2ShellWindowCommands). Posts from
+            // views still arrive here; only one window acts on each.
+            .onReceive(NotificationCenter.default.publisher(for: .editSelectedEntry)) { note in
+                guard accepts(note), selection != .trash, let entry = vm.selectedEntry, !entry.isTrashed else { return }
                 vm.startEditing(entry)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .togglePinSelected)) { _ in
-                if let entry = vm.selectedEntry, !entry.isTrashed { vm.togglePin(entry) }
+            .onReceive(NotificationCenter.default.publisher(for: .togglePinSelected)) { note in
+                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.togglePin(entry) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .toggleFavoriteSelected)) { _ in
-                if let entry = vm.selectedEntry, !entry.isTrashed { vm.toggleFavorite(entry) }
+            .onReceive(NotificationCenter.default.publisher(for: .toggleFavoriteSelected)) { note in
+                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.toggleFavorite(entry) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .toggleArchiveSelected)) { _ in
-                if let entry = vm.selectedEntry, !entry.isTrashed { vm.toggleArchive(entry) }
+            .onReceive(NotificationCenter.default.publisher(for: .toggleArchiveSelected)) { note in
+                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.toggleArchive(entry) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .duplicateSelected)) { _ in
-                if let entry = vm.selectedEntry, !entry.isTrashed { vm.duplicate(entry) }
+            .onReceive(NotificationCenter.default.publisher(for: .duplicateSelected)) { note in
+                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.duplicate(entry) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .exportSelected)) { _ in
-                if vm.selectedEntry != nil { ImportExportPanels.exportCurrentEntry(vm: vm) }
+            .onReceive(NotificationCenter.default.publisher(for: .exportSelected)) { note in
+                if accepts(note), vm.selectedEntry != nil { ImportExportPanels.exportCurrentEntry(vm: vm) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .quickCapture)) { _ in
                 vm.drainQuickCaptureInbox()
             }
             // Captures made before this window existed (launch gate) are queued.
             .onAppear { vm.drainQuickCaptureInbox() }
-            .onReceive(NotificationCenter.default.publisher(for: .findInEntryOrList)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .findInEntryOrList)) { note in
+                guard accepts(note) else { return }
                 if vm.editingEntryId != nil, NSApp.keyWindow?.firstResponder is NSTextView {
                     let item = NSMenuItem()
                     item.tag = Int(NSFindPanelAction.showFindPanel.rawValue)
@@ -427,7 +441,8 @@ struct ShellEntryCommands: ViewModifier {
                 }
                 focusListSearch()
             }
-            .onReceive(NotificationCenter.default.publisher(for: .searchAllEntries)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for: .searchAllEntries)) { note in
+                guard accepts(note) else { return }
                 vm.filter = .empty
                 focusListSearch(forceLibrary: true)
             }
@@ -440,9 +455,11 @@ struct ShellEntryCommands: ViewModifier {
             selection = .all
         }
         DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .focusSearch, object: nil)
+            W2ShellCommandRouting.post(.focusSearch, to: vm)
         }
     }
+
+    private func accepts(_ note: Notification) -> Bool { W2ShellCommandRouting.accepts(note, vm: vm) }
 }
 
 // MARK: - Navigation / lifecycle receivers
@@ -463,6 +480,7 @@ struct ShellLifecycle: ViewModifier {
         }
         .onChange(of: selection) { _, next in
             if let next { storedSelection = next.storageKey }
+            if next == .hidden { W2ShellTips.hiddenEntriesOpened() }
             // A bulk selection is meaningful only within the collection in
             // which it was made. Never carry it into another library/storage
             // destination or a reflective workspace.
@@ -471,40 +489,53 @@ struct ShellLifecycle: ViewModifier {
             vm.flushPendingSave()
             vm.stopEditing()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .newEntry)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .newEntry)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .all
             vm.createEntry()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .newFromTemplate)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .newFromTemplate)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .all
             showTemplatePicker = true
         }
-        .onReceive(NotificationCenter.default.publisher(for: .newFromPrompt)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .newFromPrompt)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .all
             vm.createEntryFromPrompt()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .toggleCommandPalette)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .toggleCommandPalette)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             vm.showCommandPalette.toggle()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .toggleZenMode)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .toggleZenMode)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             if vm.editingEntryId != nil { vm.isZenMode.toggle() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .showToday)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .showToday)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .today
         }
-        .onReceive(NotificationCenter.default.publisher(for: .showJournal)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .showJournal)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .all
         }
-        .onReceive(NotificationCenter.default.publisher(for: .showInsights)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .showInsights)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .insights
         }
-        .onReceive(NotificationCenter.default.publisher(for: .showCalendar)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .showCalendar)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .calendar
         }
-        .onReceive(NotificationCenter.default.publisher(for: .importEntries)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .importEntries)) { note in
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             ImportExportPanels.showImportPanel(vm: vm)
         }
         .onReceive(NotificationCenter.default.publisher(for: .lockHiddenEntries)) { _ in
+            // Every window obeys: the first locks the shared session, the
+            // others close a hidden entry's editor (W2ShellHiddenRelock).
+            W2ShellWindowRegistry.closeHiddenEditor(vm)
             vm.lockHiddenEntries()
         }
 

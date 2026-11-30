@@ -1,0 +1,332 @@
+import AppKit
+import SwiftUI
+import OmegaJournalCore
+
+// MARK: - Live journal windows
+//
+// Several things used to be single slots that the last window to appear took
+// over: the quit guard (`QuitGuard.check`), the database error hook
+// (`db.onError`) and the Siri/Shortcuts bridge (`IntentJournalBridge`). With
+// two windows, closing the newer one left the quit guard pointing at nothing
+// (quit stopped asking about unsaved text) and database errors were swallowed.
+// Every journal window (and every one-entry window) registers here instead;
+// quit asks all of them, errors go to the window in front, and broadcast
+// notifications are obeyed by one window only (`isCommandTarget`).
+
+@MainActor
+final class W2ShellWindowRegistry {
+    static let shared = W2ShellWindowRegistry()
+
+    enum Kind: Equatable { case journal, entry }
+
+    private final class Slot {
+        weak var vm: JournalViewModel?
+        weak var window: NSWindow?
+        weak var commands: W2ShellWindowCommands?
+        let kind: Kind
+        var stamp: Int
+        init(vm: JournalViewModel, kind: Kind, commands: W2ShellWindowCommands?, stamp: Int) {
+            self.vm = vm; self.kind = kind; self.commands = commands; self.stamp = stamp
+        }
+    }
+
+    private var slots: [Slot] = []
+    /// Windows reported before their model registered (the probe view can
+    /// move into its window before `onAppear`).
+    private var pendingWindows: [ObjectIdentifier: WeakWindow] = [:]
+    private final class WeakWindow { weak var window: NSWindow?; init(_ w: NSWindow?) { window = w } }
+    private var clock = 0
+    private var keyObserver: NSObjectProtocol?
+    /// Test seams: which window AppKit considers key / main.
+    var keyWindow: () -> NSWindow? = { NSApp?.keyWindow }
+    var mainWindow: () -> NSWindow? = { NSApp?.mainWindow }
+
+    init(observeKeyWindows: Bool = true) {
+        guard observeKeyWindows else { return }
+        keyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated { self?.windowBecameKey(window) }
+        }
+    }
+
+    // MARK: Registration
+
+    func register(_ vm: JournalViewModel, kind: Kind = .journal, commands: W2ShellWindowCommands? = nil) {
+        prune()
+        clock += 1
+        if let slot = slots.first(where: { $0.vm === vm }) {
+            slot.stamp = clock
+            if let commands { slot.commands = commands }
+        } else {
+            slots.append(Slot(vm: vm, kind: kind, commands: commands, stamp: clock))
+        }
+        if let pending = pendingWindows.removeValue(forKey: ObjectIdentifier(vm)), let window = pending.window {
+            attach(window: window, to: vm)
+        }
+        installErrorRouter(on: vm.db)
+    }
+
+    func unregister(_ vm: JournalViewModel) {
+        let db = vm.db
+        slots.removeAll { $0.vm == nil || $0.vm === vm }
+        pendingWindows[ObjectIdentifier(vm)] = nil
+        // Nobody left to show this database's errors: let it buffer them for
+        // the next window (`DatabaseManager.onError` buffers while nil).
+        if !slots.contains(where: { $0.vm?.db === db }) { db.onError = nil }
+    }
+
+    func attach(window: NSWindow?, to vm: JournalViewModel) {
+        guard let slot = slots.first(where: { $0.vm === vm }) else {
+            pendingWindows[ObjectIdentifier(vm)] = WeakWindow(window)
+            return
+        }
+        slot.window = window
+        if let window, window === keyWindow() { markActive(slot) }
+    }
+
+    func noteActivated(_ vm: JournalViewModel) {
+        guard let slot = slots.first(where: { $0.vm === vm }) else { return }
+        markActive(slot)
+    }
+
+    private func windowBecameKey(_ window: NSWindow?) {
+        guard let window, let slot = slots.first(where: { $0.window === window }) else { return }
+        markActive(slot)
+    }
+
+    private func markActive(_ slot: Slot) {
+        clock += 1
+        slot.stamp = clock
+    }
+
+    private func prune() { slots.removeAll { $0.vm == nil } }
+
+    // MARK: Queries
+
+    /// Live models, least recently used first.
+    func liveModels(kind: Kind? = nil) -> [JournalViewModel] {
+        prune()
+        return slots.filter { kind == nil || $0.kind == kind }.sorted { $0.stamp < $1.stamp }.compactMap(\.vm)
+    }
+
+    var hasLiveWindows: Bool { !liveModels().isEmpty }
+
+    func isRegistered(_ vm: JournalViewModel) -> Bool { slots.contains { $0.vm === vm } }
+
+    /// The journal window that obeys app-wide requests (menu commands with no
+    /// focused window, the Dock menu, the global hotkey, broadcasts from views):
+    /// the key window, else the main window, else the most recently used one.
+    func commandTarget(kind: Kind = .journal) -> JournalViewModel? {
+        prune()
+        let candidates = slots.filter { $0.kind == kind && $0.vm != nil }
+        if let key = keyWindow(), let slot = candidates.first(where: { $0.window === key }) { return slot.vm }
+        if let main = mainWindow(), let slot = candidates.first(where: { $0.window === main }) { return slot.vm }
+        return candidates.max { $0.stamp < $1.stamp }?.vm
+    }
+
+    func commands(for vm: JournalViewModel?) -> W2ShellWindowCommands? {
+        guard let vm else { return nil }
+        return slots.first { $0.vm === vm }?.commands
+    }
+
+    /// Whether `vm`'s window should act on a broadcast notification. A model
+    /// that never registered (tests, a window still appearing) keeps the old
+    /// behaviour and acts.
+    func isCommandTarget(_ vm: JournalViewModel) -> Bool {
+        guard let slot = slots.first(where: { $0.vm === vm }) else { return true }
+        guard let target = commandTarget(kind: slot.kind) else { return true }
+        return target === vm
+    }
+
+    func window(for vm: JournalViewModel) -> NSWindow? { slots.first { $0.vm === vm }?.window }
+
+    // MARK: Quit and errors
+
+    /// Flushes and retries every window's autosave; asks only if something,
+    /// in any window, is still unsaved.
+    func quitDecision() -> SaveQuitDecision {
+        var unsaved = 0
+        for vm in liveModels() {
+            if case .confirm(let count) = vm.quitDecision() { unsaved += count }
+        }
+        return SaveQuitDecision.decide(unsavedCount: unsaved)
+    }
+
+    func flushAll() {
+        for vm in liveModels() { vm.flushPendingSave() }
+    }
+
+    /// Points `db.onError` at whichever registered window is in front.
+    /// `JournalViewModel.init` installs its own closure; registering again
+    /// (every window does on appear) puts the router back.
+    func installErrorRouter(on db: DatabaseManager) {
+        db.onError = { [weak self, weak db] message in
+            guard let self, let db else { return }
+            MainActor.assumeIsolated { self.routeError(message, from: db) }
+        }
+    }
+
+    func routeError(_ message: String, from db: DatabaseManager) {
+        let sameDB = liveModels().filter { $0.db === db }
+        guard !sameDB.isEmpty else {
+            db.pendingErrors.append(message)
+            return
+        }
+        let target = commandTarget(kind: .journal).flatMap { t in sameDB.first { $0 === t } } ?? sameDB.last
+        target?.showToast(message, isError: true)
+    }
+
+    /// Re-masks hidden entries in every window. `lockHiddenEntries()` returns
+    /// early once the shared session is locked, so the other windows' open
+    /// hidden editors are closed here first.
+    func lockHiddenEntriesEverywhere(in models: [JournalViewModel]? = nil) {
+        let all = models ?? liveModels()
+        for vm in all { Self.closeHiddenEditor(vm) }
+        (commandTarget(kind: .journal) ?? all.last)?.lockHiddenEntries()
+    }
+
+    static func closeHiddenEditor(_ vm: JournalViewModel) {
+        guard let editing = vm.editingEntry, editing.isHidden else { return }
+        vm.flushPendingSave()
+        vm.stopEditing()
+    }
+}
+
+// MARK: - Window registration modifier
+
+/// Registers a window's model while it is on screen and tracks its NSWindow.
+struct W2ShellWindowRegistration: ViewModifier {
+    let vm: JournalViewModel
+    var kind: W2ShellWindowRegistry.Kind = .journal
+    var commands: W2ShellWindowCommands?
+    var registry: W2ShellWindowRegistry = .shared
+
+    func body(content: Content) -> some View {
+        content
+            .background(W2ShellWindowAccessor { window in registry.attach(window: window, to: vm) })
+            .onAppear {
+                registry.register(vm, kind: kind, commands: commands)
+                IntentJournalBridge.attach(vm)
+                // Dock / hotkey New Entry asked for while no window was open.
+                if kind == .journal, W2ShellAppWideRequest.takePendingNewEntry() {
+                    DispatchQueue.main.async { commands?.perform(.newEntry) }
+                }
+            }
+            .onDisappear {
+                vm.flushPendingSave()
+                registry.unregister(vm)
+                IntentJournalBridge.detach(vm)
+            }
+    }
+}
+
+/// Reports the NSWindow hosting a SwiftUI view (nil until it is in a window).
+struct W2ShellWindowAccessor: NSViewRepresentable {
+    let onWindow: (NSWindow?) -> Void
+
+    func makeNSView(context: Context) -> W2ShellWindowProbeView {
+        let view = W2ShellWindowProbeView()
+        view.onWindow = onWindow
+        return view
+    }
+
+    func updateNSView(_ nsView: W2ShellWindowProbeView, context: Context) {
+        nsView.onWindow = onWindow
+    }
+}
+
+final class W2ShellWindowProbeView: NSView {
+    var onWindow: ((NSWindow?) -> Void)?
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        onWindow?(window)
+    }
+}
+
+// MARK: - Launch state
+
+/// Process-wide facts the AppDelegate may read without touching the database.
+@MainActor
+enum W2ShellLaunchState {
+    /// A launch gate adopted the key and built a journal window, so the
+    /// database may be opened. Quit-time work checks this first.
+    private(set) static var gatePassed = false
+
+    static func markGatePassed() {
+        guard !gatePassed else { return }
+        gatePassed = true
+        // Services that read the database (App Lock settings) start only now.
+        guard !BiometricAuth.isTestRunnerProcess else { return }
+        W2ShellActivityMonitor.install()
+        W2ShellQuickCaptureKeeper.install()
+    }
+
+    #if DEBUG
+    static func resetForTesting(_ value: Bool) { gatePassed = value }
+    #endif
+}
+
+// MARK: - Quit
+
+/// What `applicationWillTerminate` does, as a testable unit.
+@MainActor
+enum W2ShellQuitWork {
+    /// - Returns: true when the database was touched.
+    @discardableResult
+    static func run(gatePassed: Bool = W2ShellLaunchState.gatePassed,
+                    registry: W2ShellWindowRegistry = .shared,
+                    drainQuickCaptures: () -> Void = { W2ShellQuickCaptureKeeper.drainWithoutWindow() },
+                    finishDatabase: () -> Void = {
+                        DatabaseManager.shared.purgeExpiredTrash()
+                        // PATCH (data): call `DatabaseManager.shutdown()` here once it exists.
+                    }) -> Bool {
+        guard W2ShellLifecyclePolicy.touchesDatabaseAtQuit(launchGatePassed: gatePassed) else { return false }
+        registry.flushAll()
+        // Kept for views that still listen for it (harmless second flush).
+        NotificationCenter.default.post(name: .quitTimeSave, object: nil)
+        if QuickCaptureInbox.pendingCount > 0 { drainQuickCaptures() }
+        finishDatabase()
+        return true
+    }
+}
+
+// MARK: - Quick Capture with no window open
+
+/// With the menu bar item on, the app stays running after its last window
+/// closes. A capture made then has no window to save it, so a short-lived
+/// model saves it (the key is already adopted — a window existed before).
+@MainActor
+enum W2ShellQuickCaptureKeeper {
+    private static var observer: NSObjectProtocol?
+
+    static func install() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: .quickCapture, object: nil, queue: .main) { _ in
+            // Let any live window's own receiver drain first.
+            DispatchQueue.main.async { MainActor.assumeIsolated { drainIfNoWindow() } }
+        }
+    }
+
+    static func drainIfNoWindow(registry: W2ShellWindowRegistry = .shared,
+                                gatePassed: Bool = W2ShellLaunchState.gatePassed) {
+        guard QuickCaptureInbox.pendingCount > 0, gatePassed, !registry.hasLiveWindows else { return }
+        drainWithoutWindow()
+    }
+
+    /// Saves queued captures through a temporary model on the shared journal.
+    static func drainWithoutWindow(makeModel: () -> JournalViewModel = { JournalViewModel() },
+                                   registry: W2ShellWindowRegistry = .shared) {
+        guard QuickCaptureInbox.pendingCount > 0 else { return }
+        let vm = makeModel()
+        vm.drainQuickCaptureInbox()
+        vm.flushPendingSave()
+        // The temporary model's init took over `db.onError`; hand it back.
+        if registry.liveModels().contains(where: { $0.db === vm.db }) {
+            registry.installErrorRouter(on: vm.db)
+        } else {
+            vm.db.onError = nil
+        }
+    }
+}

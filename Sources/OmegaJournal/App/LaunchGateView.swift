@@ -21,6 +21,12 @@ final class LaunchGate {
     func start() {
         guard !started else { return }
         started = true
+        // A later window (second journal window, an entry window): the key is
+        // already adopted, so there is nothing to wait for.
+        if W2ShellLaunchState.gatePassed {
+            isReady = true
+            return
+        }
         // Surface a hint only if the Keychain prompt is actually holding us up.
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(900))
@@ -31,6 +37,7 @@ final class LaunchGate {
                 JournalCrypto.fetchExistingAppKey()
             }.value
             JournalCrypto.adoptPrefetchedKey(key)
+            W2ShellLaunchState.markGatePassed()
             self?.isReady = true
         }
     }

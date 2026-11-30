@@ -107,6 +107,10 @@ final class NotificationManager {
         reminderEnabled = db.bool(SettingKey.reminderEnabled)
         reminderHour = db.int(SettingKey.reminderHour, default: 20)
         reminderMinute = db.int(SettingKey.reminderMinute, default: 0)
+        // The daily reminder has had no switch since 1.0; retire it (idempotent).
+        if Self.migrateLegacyReminder(db: db, scheduleReviews: false) != .nothing {
+            reminderEnabled = false
+        }
         loadReviewSchedule()
         guard Self.centerAvailable else { return }
         NotificationDelegateInstaller.install()   // normally already done at launch; idempotent
@@ -218,6 +222,50 @@ final class NotificationManager {
         guard Self.centerAvailable else { return }
         let ids = [Self.legacyIdentifier]
             + (0..<Self.upcomingReminderCount).map { "\(Self.requestIdentifierPrefix)\($0)" }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
+    // MARK: - Legacy daily reminder migration
+
+    /// One-time note for the window after `migrateLegacyReminder` changed
+    /// something; the first journal window shows it as a toast and clears it.
+    static var pendingMigrationNotice: String?
+
+    /// Retires the pre-1.0 daily reminder (see `W2ShellLegacyReminderPlan`):
+    /// cancels its pending requests, turns it off, and — when no review
+    /// reminder is on — switches the weekly review reminder on at its time.
+    /// Touches only the `settings` table of `db`; safe to call every launch.
+    @discardableResult
+    static func migrateLegacyReminder(db: DatabaseManager, scheduleReviews: Bool = true) -> W2ShellLegacyReminderPlan {
+        let plan = W2ShellLegacyReminderPlan.plan(
+            legacyEnabled: db.bool(SettingKey.reminderEnabled),
+            legacyHour: db.int(SettingKey.reminderHour, default: 20),
+            legacyMinute: db.int(SettingKey.reminderMinute, default: 0),
+            weeklyReviewEnabled: db.getSetting("reviewWeeklyEnabled", defaultValue: "false") == "true",
+            monthlyReviewEnabled: db.getSetting("reviewMonthlyEnabled", defaultValue: "false") == "true")
+        switch plan {
+        case .nothing:
+            return plan
+        case .disable:
+            break
+        case .foldIntoWeeklyReview(let hour, let minute):
+            db.setSetting("reviewWeeklyEnabled", value: "true")
+            db.setSetting("reviewHour", value: "\(hour)")
+            db.setSetting("reviewMinute", value: "\(minute)")
+        }
+        db.setSetting("reminderEnabled", value: "false")
+        cancelLegacyReminderRequests()
+        pendingMigrationNotice = plan.userMessage
+        if scheduleReviews, centerAvailable, db === DatabaseManager.shared {
+            shared.loadReviewSchedule()
+            shared.scheduleReviews()
+        }
+        return plan
+    }
+
+    private static func cancelLegacyReminderRequests() {
+        guard centerAvailable else { return }
+        let ids = [legacyIdentifier] + (0..<upcomingReminderCount).map { "\(requestIdentifierPrefix)\($0)" }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
     }
 

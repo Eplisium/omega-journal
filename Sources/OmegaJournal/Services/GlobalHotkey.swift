@@ -21,8 +21,9 @@ final class GlobalHotkey {
         InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
             DispatchQueue.main.async {
                 NSApp.activate(ignoringOtherApps: true)
-                NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
-                NotificationCenter.default.post(name: .newEntry, object: nil)
+                // One entry, in the front journal window (a broadcast made one
+                // per window); opens a window when none is left.
+                MainActor.assumeIsolated { W2ShellAppWideRequest.newEntry() }
             }
             return noErr
         }, 1, &spec, nil, &handlerRef)
