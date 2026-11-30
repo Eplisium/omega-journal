@@ -54,7 +54,10 @@ struct WindowToastHost: ViewModifier {
                 // window it would also animate whatever changed alongside it.
                 ZStack(alignment: .top) {
                     if stack.isFrontmost(hostID, owner: owner), let toast = vm.toast {
-                        ToastView(toast: toast) { Self.handleAction(toast, vm: vm) }
+                        ToastView(toast: toast,
+                                  undoShortcutActive: W2ShellToastAnnouncement.undoShortcutActive(
+                                      hasAction: toast.actionLabel != nil, isEditing: vm.isEditing,
+                                      paletteOpen: vm.showCommandPalette)) { Self.handleAction(toast, vm: vm) }
                             .padding(.top, 14)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
@@ -63,6 +66,21 @@ struct WindowToastHost: ViewModifier {
             }
             .onAppear { stack.push(hostID, owner: owner) }
             .onDisappear { stack.remove(hostID, owner: owner) }
+            // A toast is on screen for seconds: VoiceOver reads it as it
+            // appears (once — only the frontmost host announces).
+            .onChange(of: vm.toast) { _, toast in
+                guard let toast, stack.isFrontmost(hostID, owner: owner) else { return }
+                Self.announce(toast)
+            }
+    }
+
+    /// Text VoiceOver speaks for a toast.
+    static func announcement(for toast: JournalViewModel.Toast) -> String {
+        W2ShellToastAnnouncement.text(message: toast.message, actionLabel: toast.actionLabel, isError: toast.isError)
+    }
+
+    static func announce(_ toast: JournalViewModel.Toast) {
+        AccessibilityNotification.Announcement(announcement(for: toast)).post()
     }
 
     /// The toast's button: runs Undo when the toast carries an action, then
@@ -78,24 +96,41 @@ struct WindowToastHost: ViewModifier {
 
 struct ToastView: View {
     let toast: JournalViewModel.Toast
+    /// ⌘Z runs the toast's action. Only while nothing in the window edits
+    /// text, so it never takes ⌘Z from the editor or the palette field.
+    var undoShortcutActive = false
     let onAction: () -> Void
     private let theme = ThemeManager.shared
+
+    init(toast: JournalViewModel.Toast, undoShortcutActive: Bool = false, onAction: @escaping () -> Void) {
+        self.toast = toast
+        self.undoShortcutActive = undoShortcutActive
+        self.onAction = onAction
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: toast.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(OmegaTheme.font(.caption))
                 .foregroundColor(toast.isError ? .orange : .green)
+                .accessibilityHidden(true)
             Text(toast.message)
                 .font(OmegaTheme.font(.caption, .medium))
                 .foregroundColor(theme.titleTextColor)
+                .accessibilityLabel(toast.isError ? "Error: \(toast.message)" : toast.message)
             if let label = toast.actionLabel {
                 Button(label, action: onAction)
                     .buttonStyle(.plain)
                     .font(OmegaTheme.font(.meta, .semibold))
                     .foregroundColor(theme.accentColor)
+                    // Tab-reachable with Full Keyboard Access; ⌘Z otherwise.
+                    .keyboardShortcut(undoShortcutActive && label.lowercased() == "undo"
+                                      ? KeyboardShortcut("z", modifiers: .command) : nil)
+                    .help(undoShortcutActive ? "\(label) (⌘Z)" : label)
+                    .accessibilityHint(undoShortcutActive ? "Or press Command-Z" : "")
             }
         }
+        .accessibilityElement(children: .contain)
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
         .ojGlass(.floatingPanel, in: Capsule(), tint: theme.accentColor) { toast in
