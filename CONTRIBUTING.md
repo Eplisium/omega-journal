@@ -66,17 +66,25 @@ dual tag store, the launch gate). Please skim it before touching `Data/` or
 
 - We use **Swift Testing** (`@Suite`, `@Test`, `#expect`) — please don't add XCTest.
 - Prefer putting new logic in `OmegaJournalCore` so it can be tested without UI.
-- **Critical:** any test that creates `DatabaseManager()` or `JournalViewModel()`
-  must first point `OMEGA_JOURNAL_TEST_DATABASE_PATH` (and
-  `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH`) at a unique temp directory. See
-  `Tests/OmegaJournalTests/ArchiveTrashLifecycleTests.swift` for the pattern.
-  Database suites use `.serialized`.
+- **Critical:** tests must never open your real journal. A suite that may reach
+  `DatabaseManager.shared` or `JournalViewModel()` calls `TestSharedEnvironment.pin()`
+  first, which points `OMEGA_JOURNAL_TEST_DATABASE_PATH` and
+  `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH` at a temporary folder for the run. A test that
+  counts rows builds its own `DatabaseManager(databasePath:attachmentsPath:)` (see
+  `Tests/OmegaJournalTests/ArchiveTrashLifecycleTests.swift`). Database suites use
+  `.serialized`.
+- Don't sleep for a fixed time to wait for autosave: use `TestWait.until { … }` or
+  `TestWait.pendingAutosave(vm)` with `TestWait.settled(_:)`.
+- Changing the schema? Add the version to `scripts/make_migration_fixtures.py`, run it,
+  and commit the new fixture. CI checks they match.
 - Bug fixes should come with a test that fails before the fix.
 
 ## Pull requests
 
 1. Fork, create a branch, make your change.
-2. Run `swift build && swift test` — CI runs the same on every PR.
+2. Run `swift build && swift test` — CI runs the same on every PR, plus SwiftLint
+   (new findings fail; `swiftlint lint --strict --baseline scripts/swiftlint-baseline.json`)
+   and ShellCheck on scripts.
 3. For UI changes, include a before/after screenshot. **Use demo content only —
    never screenshots of a real journal.**
 4. Use a conventional commit prefix (`feat:`, `fix:`, `docs:`, `test:`) and

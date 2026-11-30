@@ -18,10 +18,20 @@ In scope: entry/attachment encryption, Keychain key handling, hidden-entry
 locking, backups and restore, import/export, and anything that leaks content
 to disk, logs, or Spotlight unexpectedly.
 
-The README's "Privacy and security" section documents known boundaries (for
-example, titles, tags and moods are stored as plain metadata). Reports that
-improve on those boundaries are welcome as normal issues or PRs.
+Also in scope: the update check (direct download only), which must never send
+anything but its one request, and the local diagnostics folder, which must
+never hold journal content.
+
+[docs/security.md](docs/security.md) describes what is encrypted, what isn't,
+and everything the app sends over the network. Known boundaries listed there
+(for example, titles, tags and moods are stored as plain metadata) are not
+vulnerabilities, but reports that improve on them are welcome as normal issues
+or PRs.
 
 ## Supported versions
 
-Fixes land on `main` and ship in the next release.
+Fixes land on `main` and ship in the next release. Only the latest release
+(see [Releases](https://github.com/Eplisium/omega-journal/releases) and
+[CHANGELOG.md](CHANGELOG.md)) gets security fixes. Release downloads are
+signed with a Developer ID and notarized by Apple; each DMG has a `.sha256`
+checksum next to it.

@@ -72,7 +72,7 @@ With [Homebrew](https://brew.sh):
 brew install --cask eplisium/tap/omega-journal
 ```
 
-Update later with `brew upgrade --cask omega-journal`. The cask lives in [Eplisium/homebrew-tap](https://github.com/Eplisium/homebrew-tap).
+Update later with `brew upgrade --cask omega-journal`. The cask lives in [Eplisium/homebrew-tap](https://github.com/Eplisium/homebrew-tap). `brew uninstall --zap --cask omega-journal` also deletes your journal, so back it up first.
 
 Or by hand:
 
@@ -82,10 +82,13 @@ Or by hand:
 
 Requires macOS 14 Sonoma or later.
 
-**Honest about privacy:** some metadata (titles, tags, moods, dates, check-ins) is stored unencrypted so search stays fast, and automatic backups don't include attachment files. See [Privacy and security](#privacy-and-security), [Backups and recovery](#backups-and-recovery), and [Current limitations](#current-limitations).
+**Updates.** Homebrew updates with `brew upgrade`. For the DMG, watch [Releases](https://github.com/Eplisium/omega-journal/releases) for now; the next release adds an optional once-a-day update check (Help › Check for Updates…, off by default, direct download only). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+
+**Honest about privacy:** some metadata (titles, tags, moods, dates, check-ins) is stored unencrypted so search stays fast, and automatic backups don't include attachment files. See [Privacy and security](#privacy-and-security), the plain-language [security and privacy write-up](docs/security.md), [Backups and recovery](#backups-and-recovery), and [Current limitations](#current-limitations).
 
 ## Contents
 
+- [Coming in 1.3](#coming-in-13)
 - [Build from source](#build-from-source)
 - [Workspaces](#workspaces)
 - [Writing and reading](#writing-and-reading)
@@ -101,6 +104,13 @@ Requires macOS 14 Sonoma or later.
 - [Contributing](#contributing)
 
 This README describes the current source implementation, not a claim that every feature has passed a fresh end-to-end or accessibility audit. Partially integrated features are called out explicitly.
+
+## Coming in 1.3
+
+On `main` now, or in progress for the next release. [CHANGELOG.md](CHANGELOG.md) tracks each item, and *(planned)* ones are checked again before release.
+
+- **On `main`:** Ask your journal, on-device writing help and memo transcripts, the Map, Add context, EPUB book export, Apple Journal import, more Shortcuts, app-wide text size, a calmer Today, a native Settings window, and faster search, saving and bulk edits.
+- **Planned:** portable passphrase backups with attachments, a complete archive export, backups while the app runs with daily/weekly/monthly retention, Undo for trash/archive/hide/pin, reading fonts and line width, App Lock after idle time, faster typing in long entries, shortcuts that no longer clash with macOS, correct menu commands with several windows, an optional update check for the DMG and local diagnostics.
 
 ## Build from source
 
@@ -132,7 +142,15 @@ Every channel embeds the widget extension (`Contents/PlugIns/OmegaJournalWidgets
 
 App Store submission steps, metadata and review notes are in [`docs/app-store/`](docs/app-store/SUBMISSION.md).
 
-After publishing a release, bump the Homebrew cask: in [Eplisium/homebrew-tap](https://github.com/Eplisium/homebrew-tap) set `version` and `sha256` in `Casks/omega-journal.rb` to the new DMG (its `.sha256` file has the hash), then run `brew audit --cask --online eplisium/tap/omega-journal`.
+### Releasing
+
+`scripts/make_release.sh <version>` refuses to start unless the tree is clean, `HEAD` is `main` and equal to `origin/main`, tag `v<version>` doesn't exist locally or on GitHub, `VERSION` matches, and CI passed for `HEAD` (`gh run list --commit`). `--preflight-only` runs just those checks; `OMEGA_JOURNAL_SKIP_PREFLIGHT=1` skips them for a local test build. A release writes:
+
+- `dist/Omega-Journal-<version>.dmg` and `.dmg.sha256`, to upload;
+- `dist/Omega-Journal-<version>.dSYM.zip`, debug symbols to keep (not to upload) so crash reports can be symbolicated (`make_mas.sh` writes `dist/OmegaJournal-<version>-<build>.dSYM.zip` for App Store Connect);
+- `dist/homebrew/omega-journal.rb`, the updated cask from [`packaging/homebrew/omega-journal.rb.template`](packaging/homebrew/omega-journal.rb.template). `scripts/make_cask_bump.sh [version]` regenerates it from the DMG.
+
+After the GitHub release is published, copy the cask to `Casks/omega-journal.rb` in [Eplisium/homebrew-tap](https://github.com/Eplisium/homebrew-tap) and run `brew style`, `brew audit --cask --online eplisium/tap/omega-journal` and `brew fetch --cask eplisium/tap/omega-journal` before pushing.
 
 ## Workspaces
 
@@ -316,7 +334,15 @@ Reflection requires explicit private inclusion as well as authentication. Full e
 
 Opening an attachment in another application creates a decrypted temporary copy in a private directory. Cleanup runs on launch and quit; the receiving application may make its own copies.
 
-**Add context** is the one feature that contacts a service: when the Place source is on and you add context, your current coordinate is sent to Apple Maps to look up the place name. The place and coordinates are then stored inside the encrypted entry body. Calendar events and photos are read locally.
+**What contacts a service.** None of these sends what you write:
+
+- **Add context → Place:** when the Place source is on and you add context, your current coordinate is sent to Apple Maps to look up the place name. The place and coordinates are then stored inside the encrypted entry body. Calendar events and photos are read locally.
+- **The Map** loads map tiles from Apple Maps for the area on screen.
+- **Update check** (next release, direct download only, off by default): one HTTPS request to the GitHub Releases API at most once a day, with no identifiers except the app version in the User-Agent. The App Store build has no network entitlement and no update check.
+
+**Diagnostics** (next release) are local only: macOS MetricKit reports (hangs, crashes, CPU and disk use, no journal content) are kept as the newest 30 JSON files in `Application Support/OmegaJournal/Diagnostics` (folder `0700`, files `0600`). Help › Reveal Diagnostics opens the folder so you can attach them to a bug report. Nothing is uploaded.
+
+The full write-up, including what is *not* protected, is [docs/security.md](docs/security.md).
 
 Ordinary Markdown, JSON, HTML, PDF, and EPUB exports contain readable content. They do not inherit the journal's at-rest encryption. An optional extra backup folder may be cloud-synced by another service, and opening links uses external applications; local-first does not mean user-directed exports can never leave the machine.
 
@@ -409,7 +435,7 @@ These are source-level integration/behavior findings, not promises of fixes or a
 
 SQLite uses WAL mode, foreign keys, transactions, and secure deletion. WAL/shared-memory sidecars may be present. Encryption key material is held separately in Keychain; preferences also use database settings and UserDefaults.
 
-The current schema is **V12**, tracked in the `schema_version` table, not `PRAGMA user_version`. The JSON entry export format is **V6**. For authoritative values, see [`DatabaseManager.currentSchemaVersion`](Sources/OmegaJournal/DatabaseManager.swift) and [`ExportManager.formatVersion`](Sources/OmegaJournal/ExportManager.swift).
+The schema version is tracked in the `schema_version` table, not `PRAGMA user_version`, and each release can raise it (1.0 and 1.1 shipped schema 12, 1.2 shipped 14). The source of truth is [`DatabaseManager.currentSchemaVersion`](Sources/OmegaJournal/Data/DatabaseManager.swift); the JSON entry export format is versioned separately by [`ExportManager.formatVersion`](Sources/OmegaJournal/Data/ExportManager.swift). Migration tests open journals saved at every schema since V9 ([fixtures](Tests/OmegaJournalTests/Fixtures/migrations)).
 
 ```text
 Sources/
@@ -424,11 +450,11 @@ SQLite  ←→  JournalViewModel  ←→  SwiftUI
 
 Key implementation areas:
 
-- [`DatabaseManager.swift`](Sources/OmegaJournal/DatabaseManager.swift) and `DatabaseManager+*.swift`: connection, migrations, entries, tags, notebooks, FTS, attachments, check-ins, backups.
-- [`JournalViewModel.swift`](Sources/OmegaJournal/JournalViewModel.swift) and extensions: published state, mutations, imports, search, reflection.
-- [`EditorView.swift`](Sources/OmegaJournal/EditorView.swift), [`MarkdownTextEditor.swift`](Sources/OmegaJournal/MarkdownTextEditor.swift), and [`ReadView.swift`](Sources/OmegaJournal/ReadView.swift): writing and reading.
-- [`Encryption.swift`](Sources/OmegaJournal/Encryption.swift), [`BiometricAuth.swift`](Sources/OmegaJournal/BiometricAuth.swift), and [`BackupRestorePanel.swift`](Sources/OmegaJournal/BackupRestorePanel.swift): encryption, hidden authentication, safety/settings UI.
-- [`InsightsWorkspaceView.swift`](Sources/OmegaJournal/InsightsWorkspaceView.swift) and [`SmartInsightsSections.swift`](Sources/OmegaJournal/SmartInsightsSections.swift): active analytics dashboard.
+- [`DatabaseManager.swift`](Sources/OmegaJournal/Data/DatabaseManager.swift) and `DatabaseManager+*.swift`: connection, migrations, entries, tags, notebooks, FTS, attachments, check-ins, backups.
+- [`JournalViewModel.swift`](Sources/OmegaJournal/ViewModels/JournalViewModel.swift) and extensions: published state, mutations, imports, search, reflection.
+- [`EditorView.swift`](Sources/OmegaJournal/Views/Editor/EditorView.swift), [`MarkdownTextEditor.swift`](Sources/OmegaJournal/Views/Editor/MarkdownTextEditor.swift), and [`ReadView.swift`](Sources/OmegaJournal/Views/Reading/ReadView.swift): writing and reading.
+- [`Encryption.swift`](Sources/OmegaJournal/Data/Encryption.swift), [`BiometricAuth.swift`](Sources/OmegaJournal/Services/BiometricAuth.swift), and [`BackupRestorePanel.swift`](Sources/OmegaJournal/Views/Settings/BackupRestorePanel.swift): encryption, hidden authentication, safety/settings UI.
+- [`InsightsWorkspaceView.swift`](Sources/OmegaJournal/Views/Insights/InsightsWorkspaceView.swift) and [`SmartInsightsSections.swift`](Sources/OmegaJournal/Views/Insights/SmartInsightsSections.swift): active analytics dashboard.
 - [`Package.swift`](Package.swift): libraries, app and widget executables, and test target; Swift 6 language mode with main-actor default isolation for the app; no third-party package dependencies.
 
 Apple frameworks provide SwiftUI/AppKit, SQLite3, CryptoKit/Security, LocalAuthentication, NaturalLanguage, and system integrations. FoundationModels (writing help, Ask your journal) and Speech (memo transcription) are used only on macOS 26+, on-device; MapKit, CoreLocation, EventKit and Photos back the opt-in Add context sources and the Map.
@@ -446,9 +472,9 @@ swift test
 bash build_app.sh
 ```
 
-The test suite uses **Swift Testing**, not XCTest. Coverage includes core parsing/rendering, search, organization, encryption, data safety, archive/trash lifecycle, autosave/export round-trips, tag reconciliation, revisions, and reflection calculations.
+The test suite uses **Swift Testing**, not XCTest. Coverage includes core parsing/rendering, search, organization, encryption, data safety, archive/trash lifecycle, autosave/export round-trips, tag reconciliation, revisions, reflection calculations, migrations from every schema since V9, packaging and the release scripts.
 
-**Never run database tests against a personal journal.** Tests constructing a database/view model must use isolated disposable paths (`OMEGA_JOURNAL_TEST_DATABASE_PATH`, `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH`) before the shared instance initializes. [AGENTS.md](AGENTS.md) documents the deeper architecture rules: flushing pending autosave before immediate mutations, transactional multi-statement writes, keeping tag stores synchronized, and idempotent migrations.
+**Never run database tests against a personal journal.** A suite that may reach a `.shared` singleton calls `TestSharedEnvironment.pin()` first, which points `OMEGA_JOURNAL_TEST_DATABASE_PATH` and `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH` at a per-run temp folder; a test that counts rows builds its own `DatabaseManager(databasePath:attachmentsPath:)`. Wait for autosave with `TestWait.until { … }` / `TestWait.pendingAutosave(vm)`, not fixed sleeps. [AGENTS.md](AGENTS.md) documents the deeper architecture rules: flushing pending autosave before immediate mutations, transactional multi-statement writes, keeping tag stores synchronized, and idempotent migrations.
 
 Please report security issues privately — see [SECURITY.md](SECURITY.md).
 

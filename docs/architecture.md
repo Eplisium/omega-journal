@@ -35,7 +35,9 @@ privacy manifest are templates in `packaging/`.
   smart folders and writing.
 - `Views/`: Browse, Calendar, Editor, Insights, Reading, Settings, Today and shared components.
 - `Services/`: hidden-entry lock (`BiometricAuth`), App Lock, notifications, Spotlight,
-  global hotkey, on-device AI (`SmartAssist`), writing goals and audio.
+  global hotkey, on-device AI (`SmartAssist`), writing goals and audio, the direct-channel
+  update check (`W2EngUpdateChecker`) and local diagnostics (`W2EngDiagnostics`,
+  `OJSignpost`).
 - `Intents/`: App Intents (Siri and Shortcuts), the command inbox and the widget snapshot
   publisher.
 
@@ -119,8 +121,15 @@ read-only with an explanation.
   isn't available. Insights "Themes & tone" uses Apple's NaturalLanguage framework on the Mac.
 - Spotlight indexing is opt-in and indexes non-hidden titles only. It never indexes bodies
   or tags.
-- The app has no networking code. Nothing leaves the Mac unless the user exports, shares
-  or prints. `packaging/PrivacyInfo.xcprivacy` declares no tracking and no collected data.
+- The only networking code the app owns is the update check: direct channel only, off by
+  default, one ephemeral HTTPS GET to the GitHub Releases API at most daily, state in
+  UserDefaults. The pure parts (semver, JSON, trusted hosts, schedule) are in
+  `OmegaJournalCore/W2EngUpdatePolicy.swift` and tested without a network. MapKit (the Map
+  and Add context's place lookup) talks to Apple. No journal content leaves the Mac unless
+  the user exports, shares or prints. `packaging/PrivacyInfo.xcprivacy` declares no
+  tracking and no collected data.
+- MetricKit payloads are stored locally (newest 30, `0700`/`0600`), never sent.
+  [security.md](security.md) is the user-facing version of this section.
 
 ## Testing
 
@@ -131,8 +140,16 @@ touch the real journal or the real Keychain.
 - **Test mode.** When `OMEGA_JOURNAL_TEST_DATABASE_PATH` is set, `.shared` singletons open
   that path, and `JournalCrypto` uses an ephemeral in-memory key.
   `TestSharedEnvironment.pin()` points both test variables at a single directory for the
-  whole run, which is never deleted mid-run. Every suite that may reach a `.shared`
-  singleton calls it first.
+  whole run (`<tmp>/oj-tests-shared-<uid>-<checkout hash>/run-<pid>`), which is never
+  deleted mid-run. Folders of finished runs are removed at the next start. Every suite that
+  may reach a `.shared` singleton calls it first.
+- **Waiting.** `TestWait.until { … }` polls (10 ms) instead of sleeping past the 700 ms
+  autosave debounce; `TestWait.pendingAutosave(vm)` + `settled(_:)` waits for the queued
+  save itself. `TestClock.awayFromMidnight()` keeps wall-clock tests off a day boundary.
+- **Migrations.** `Fixtures/migrations/schema-vNN.sql` (V9–V14, made-up content) are
+  journals as each schema left them; `W2EngMigrationFixtureTests` seals the bodies with the
+  test key, opens each with `DatabaseManager` and checks every row survives.
+  `scripts/make_migration_fixtures.py --check` keeps them in step with the generator.
 - **Private journals.** A test that asserts on counts, empty lists or settings builds its
   own `DatabaseManager(databasePath:attachmentsPath:)`, passes it to
   `JournalViewModel(database:)`, and deletes the directory afterwards.
@@ -149,7 +166,8 @@ kept honest. CI still runs `swift test --no-parallel`: parallel runs are proven 
 developer Mac but not yet on the smaller CI runners, and new suites must be checked for
 `.lockState` first. Drop the flag once parallel CI has run green for a while.
 
-CI (`.github/workflows/ci.yml`) runs on `macos-26` with a pinned Xcode and has four jobs:
+CI (`.github/workflows/ci.yml`) runs on `macos-26` with a pinned Xcode. Every action is
+pinned to a commit SHA (tag in a comment). Jobs:
 
 - **Build and test.** Builds with the warnings gate (`scripts/check_warnings.sh`, baseline
   in `scripts/warnings-baseline.txt`), then runs the tests. `.build` is cached per
@@ -157,6 +175,18 @@ CI (`.github/workflows/ci.yml`) runs on `macos-26` with a pinned Xcode and has f
 - **Package.** Builds `build_app.sh` and `make_mas.sh --dev` ad-hoc signed, with no
   secrets, and checks both bundles with `scripts/verify_bundle.sh`. That script also runs
   locally on any built app.
-- **SwiftLint.** `.swiftlint.yml` enables correctness rules only. The job reports findings
-  and never fails.
-- **Script checks.** ShellCheck and Python syntax checks for the CI scripts.
+- **SwiftLint.** `.swiftlint.yml` enables correctness rules only. `--strict` against
+  `scripts/swiftlint-baseline.json`: findings already in the baseline are reported, new
+  ones fail.
+- **Script checks.** ShellCheck on every script (release pipeline included), Python
+  syntax, migration fixtures vs. generator, and `scripts/check_deployment_target.sh`.
+- **Test on macOS 15** (oldest hosted macOS, Xcode 26.3 / Swift 6.2) and **Thread
+  Sanitizer** (`swift test --sanitize=thread`). Both are allowed to fail until they have
+  run green on `main`.
+
+**macOS 14.** The deployment target is macOS 14, but GitHub no longer hosts macOS 14
+runners and Xcode 26 (Swift 6.2, the manifest's tools version) needs macOS 15.6 or later, so
+no CI job runs on 14. The compiler enforces API availability against the 14.0 target, and
+`check_deployment_target.sh` fails if `Package.swift`, either Info.plist template,
+`verify_bundle.sh`, the cask or the README disagree, or if a built bundle's
+`LC_BUILD_VERSION` minos isn't 14.0. Test on a real macOS 14 machine before a release.
