@@ -45,7 +45,7 @@ struct SmartFolderEditor: View {
                             if on { folder.moods.removeAll { $0 == m.rawValue } } else { folder.moods.append(m.rawValue) }
                         }
                     }
-                }.padding(6)
+                }.padding(OmegaTheme.Spacing.sm)
             }
             GroupBox("Tags (any of)") {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -61,13 +61,13 @@ struct SmartFolderEditor: View {
                             .accessibilityValue(A11yDescriptions.filterChipValue(isOn: on))
                         }
                         if vm.allTags.isEmpty && folder.tags.isEmpty { Text("No tags yet").font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor) }
-                    }.padding(6)
+                    }.padding(OmegaTheme.Spacing.sm)
                 }
             }
             HStack {
                 Picker("Date", selection: $folder.dateRange) {
                     ForEach(SmartFolder.DateRange.allCases, id: \.self) { Text($0.label).tag($0) }
-                }.frame(maxWidth: 220)
+                }.frame(maxWidth: OmegaTheme.scaled(220))
                 Toggle("Pin to top", isOn: $folder.isPinned)
                 Toggle("Has attachment", isOn: $folder.hasAttachment)
                 Stepper("Min words: \(folder.minWords)", value: $folder.minWords, in: 0...5000, step: 50)
@@ -88,7 +88,7 @@ struct SmartFolderEditor: View {
             }
         }
         .padding(OmegaTheme.Spacing.xl)
-        .frame(width: 520)
+        .frame(width: OmegaTheme.scaled(520))
         .background(theme.backgroundColor)
     }
 }
@@ -127,7 +127,7 @@ struct NotebookEditor: View {
             }
         }
         .padding(OmegaTheme.Spacing.xl)
-        .frame(width: 380)
+        .frame(width: OmegaTheme.scaled(380))
         .background(theme.backgroundColor)
     }
 }
@@ -149,7 +149,7 @@ struct ColorSwatchRow: View {
             ForEach(TagColors.palette, id: \.self) { hex in
                 let rgb = TagColors.rgb(hex: hex)!
                 Button { selectedHex = hex } label: {
-                    Circle().fill(Color(red: rgb.r, green: rgb.g, blue: rgb.b)).frame(width: 18, height: 18)
+                    Circle().fill(Color(red: rgb.r, green: rgb.g, blue: rgb.b)).frame(width: OmegaTheme.scaled(18), height: OmegaTheme.scaled(18))
                         .overlay(Circle().strokeBorder(theme.titleTextColor, lineWidth: selectedHex == hex ? 2 : 0).padding(-3))
                 }
                 .buttonStyle(.plain)
@@ -193,7 +193,7 @@ struct TagManagerView: View {
             }
         }
         .padding(OmegaTheme.Spacing.xl)
-        .frame(width: 560, height: 520)
+        .frame(width: OmegaTheme.scaled(560), height: OmegaTheme.scaled(520))
         .background(theme.backgroundColor)
         .alert("Rename tag", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("New name", text: $renameText)
@@ -230,7 +230,7 @@ struct TagManagerView: View {
             } label: { Image(systemName: "arrow.triangle.merge") }
                 .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Merge \(node.path) into another tag")
             Button { deleting = node.path } label: { Image(systemName: "trash") }
-                .buttonStyle(.plain).foregroundColor(.red).accessibilityLabel("Delete \(node.path)")
+                .buttonStyle(.plain).foregroundColor(theme.dangerColor).accessibilityLabel("Delete \(node.path)")
         }
     }
 }

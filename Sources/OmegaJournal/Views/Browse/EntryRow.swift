@@ -63,36 +63,36 @@ struct EntryRow: View {
                     if density != .compact || hover { metaLine }
                 }
 
-                if density != .compact, !isContentLocked, let thumb = thumbnail {
-                    Image(nsImage: thumb)
-                        .resizable().aspectRatio(contentMode: .fill)
-                        .frame(width: density == .cards ? 64 : 44, height: density == .cards ? 64 : 44)
-                        .clipShape(RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous))
-                        .accessibilityHidden(true)
+                if density != .compact, let att = thumbnailAttachment {
+                    // Async + downsampled + cached off the main actor (was a
+                    // full decrypt/decode in body on every redraw).
+                    W2BrowseAttachmentThumbnail(attachment: att, db: vm.db,
+                                                side: OmegaTheme.scaled(density == .cards ? 64 : 44),
+                                                isHidden: entry.isHidden)
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, OmegaTheme.Spacing.ms)
             .padding(.vertical, density == .compact ? 4 : (density == .cards ? 12 : 8))
         }
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.card, style: .continuous)
                 .fill(rowBackground)
         )
         .overlay(alignment: .topTrailing) {
-            if hover && !isBulkSelecting && !isTrash { quickActions.padding(6).transition(.opacity) }
+            if hover && !isBulkSelecting && !isTrash { quickActions.padding(OmegaTheme.Spacing.sm).transition(.opacity) }
         }
         .hoverGlow(radius: 11, glow: density == .cards ? 0.12 : 0.06, border: 0.15, lift: false)
         .opacity(isContentLocked ? 0.82 : 1)
         .contentShape(Rectangle())
         .draggable(EntryDragPayload.encode(vm.dragIDs(for: entry))) {
             Text(isContentLocked ? "Hidden entry" : entry.displayTitle)
-                .font(OmegaTheme.font(.caption)).padding(8)
-                .background(RoundedRectangle(cornerRadius: 8).fill(theme.cardColor))
+                .font(OmegaTheme.font(.caption)).padding(OmegaTheme.Spacing.s)
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control).fill(theme.cardColor))
         }
         .overlay(
             // Visible selection edge (not just a faint fill) so keyboard
             // navigation with ↑/↓ shows where the cursor is. No edge at rest.
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.card, style: .continuous)
                 .strokeBorder(rowBorder, lineWidth: isSelected ? 1.5 : 1)
                 .accessibilityHidden(true)
         )
@@ -108,18 +108,10 @@ struct EntryRow: View {
         .modifier(EntryRowAccessibilityActions(actions: isBulkSelecting ? [] : A11yEntryRowAction.available(isTrash: isTrash),
                                                entry: entry, perform: perform))
         .onHover { hover = $0 }
-        .onTapGesture(count: 2) {
-            if !isTrash && !isBulkSelecting { vm.startEditing(entry) }
-        }
-        .onTapGesture {
-            if isBulkSelecting {
-                vm.toggleBulkSelection(entry.id)
-            } else {
-                // Clicking never deselects: the selection stays put so the
-                // reader pane doesn't vanish on an accidental re-click.
-                vm.select(entry)
-            }
-        }
+        // ONE tap gesture routed by click count: a count-2 gesture stacked on
+        // a single tap made every click wait out the double-click interval.
+        // Now the first click selects instantly; the second opens the editor.
+        .onTapGesture { handleClick(clickCount: NSApp.currentEvent?.clickCount ?? 1) }
         .contextMenu { contextMenu }
         .confirmationDialog(
             "Delete this entry forever?",
@@ -150,7 +142,7 @@ struct EntryRow: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(OmegaTheme.font(.meta))
                     .foregroundColor(theme.dangerColor)
-                    .help("Not saved")
+                    .omegaTooltip("Not saved")
                     .accessibilityLabel(SaveUnsavedPresentation.countLabel(1) ?? "Not saved")
             }
             if entry.isPinned {
@@ -173,7 +165,7 @@ struct EntryRow: View {
                     .lineLimit(1).fixedSize()
             }
             if entry.isFavorite {
-                Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundColor(.yellow)
+                Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundColor(theme.favoriteColor)
             }
             // Attachment presence is body-derived: hidden while locked.
             if !entry.attachments.isEmpty && canShowContent {
@@ -189,13 +181,13 @@ struct EntryRow: View {
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor.opacity(0.55))
                 .lineLimit(1)
-        } else if let snippet = vm.searchSnippet(for: entry) {
+        } else if let snippet = Self.plainSnippet(for: entry, vm: vm) {
             Text(Self.highlighted(snippet, accent: theme.accentColor, base: theme.secondaryTextColor))
                 .font(OmegaTheme.font(.meta))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
         } else {
-            Text(entry.preview)
+            Text(entry.rowPreview)
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)
                 .lineLimit(density == .cards ? 4 : 2)
@@ -278,7 +270,7 @@ struct EntryRow: View {
             .lineLimit(1)
             .fixedSize()
             .accessibilityLabel(label ?? "")
-            .help(label ?? "")
+            .omegaTooltip(label ?? "")
     }
 
     /// Hover quick actions: pin, favorite, archive. Each is a real labelled button.
@@ -288,7 +280,7 @@ struct EntryRow: View {
             quick(entry.isFavorite ? "star.slash" : "star", entry.isFavorite ? "Unfavorite" : "Favorite") { vm.toggleFavorite(entry) }
             quick(entry.isArchived ? "tray.and.arrow.up" : "archivebox", entry.isArchived ? "Unarchive" : "Archive") { vm.toggleArchive(entry) }
         }
-        .padding(2)
+        .padding(OmegaTheme.Spacing.xxs)
         .background(Capsule().fill(theme.cardColor.opacity(0.95)))
         .overlay(Capsule().strokeBorder(theme.borderColor, lineWidth: 1))
     }
@@ -298,7 +290,7 @@ struct EntryRow: View {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta, .medium))
                 .foregroundColor(theme.bodyTextColor)
-                .frame(width: 22, height: 22)
+                .frame(width: OmegaTheme.scaled(22), height: OmegaTheme.scaled(22))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -306,14 +298,28 @@ struct EntryRow: View {
         .omegaTooltip(label)
     }
 
-    /// First image attachment, decoded small and cached. Never built for locked hidden entries.
-    var thumbnail: NSImage? {
-        guard canShowContent, let att = entry.attachments.first(where: \.isImage) else { return nil }
-        if let hit = AttachmentPreview.cached(att.id) { return hit }
-        guard let data = vm.db.readAttachmentData(att),
-              let image = AttachmentPreview.thumbnail(from: data, maxPixel: 132) else { return nil }
-        AttachmentPreview.store(image, for: att.id)
-        return image
+    /// Search snippet cut from the entry's plain text (no `- [ ]`, `##`).
+    static func plainSnippet(for entry: JournalEntry, vm: JournalViewModel) -> SearchSnippet? {
+        let terms = vm.parsedSearch.terms
+        guard !terms.isEmpty else { return nil }
+        return W2BrowseSnippet.forRecord(entry.searchRecord, terms: terms, hiddenLocked: vm.hiddenLocked)
+    }
+
+    func handleClick(clickCount: Int) {
+        switch W2BrowseRowClick.action(clickCount: clickCount, isBulkSelecting: isBulkSelecting, isTrash: isTrash) {
+        case .toggleBulk: vm.toggleBulkSelection(entry.id)
+        // Clicking never deselects: the selection stays put so the reader
+        // pane doesn't vanish on an accidental re-click.
+        case .select: vm.select(entry)
+        case .edit: vm.startEditing(entry)
+        case .none: break
+        }
+    }
+
+    /// First image attachment for the row thumbnail. Never offered for locked hidden entries.
+    var thumbnailAttachment: Attachment? {
+        guard canShowContent else { return nil }
+        return entry.attachments.first(where: \.isImage)
     }
 
     static func highlighted(_ snippet: SearchSnippet, accent: Color, base: Color) -> AttributedString {

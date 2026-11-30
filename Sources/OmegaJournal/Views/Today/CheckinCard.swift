@@ -29,12 +29,12 @@ struct CheckinCard: View {
                         Image(systemName: metric.icon)
                             .font(OmegaTheme.font(.caption, .semibold))
                             .foregroundColor(theme.accentColor)
-                            .frame(width: 18)
+                            .frame(width: OmegaTheme.scaled(18))
                             .accessibilityHidden(true)
                         Text(metric.name)
                             .font(OmegaTheme.bodyFont)
                             .foregroundColor(theme.titleTextColor)
-                            .frame(width: 84, alignment: .leading)
+                            .frame(width: OmegaTheme.scaled(84), alignment: .leading)
                         MetricInput(metric: metric, store: store)
                         Spacer(minLength: 0)
                         if isEditing {
@@ -76,7 +76,7 @@ struct CheckinCard: View {
             }
         }
         .padding(OmegaTheme.Spacing.xl)
-        .frame(width: 340)
+        .frame(width: OmegaTheme.scaled(340))
         .background(theme.backgroundColor)
     }
 }
@@ -98,7 +98,7 @@ private struct MetricInput: View {
                     } label: {
                         Text("\(n)")
                             .font(OmegaTheme.font(.caption, .semibold, design: .rounded))
-                            .frame(width: 26, height: 26)
+                            .frame(width: OmegaTheme.scaled(26), height: OmegaTheme.scaled(26))
                             .foregroundColor(selected ? theme.onAccentColor : theme.secondaryTextColor)
                             .background(Circle().fill(selected ? theme.accentColor : theme.surface2))
                     }
@@ -111,7 +111,7 @@ private struct MetricInput: View {
             HStack(spacing: 6) {
                 TextField("–", text: $text)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 64)
+                    .frame(width: OmegaTheme.scaled(64))
                     // The placeholder is a dash; VoiceOver would read "en dash".
                     .accessibilityLabel(metric.unit.isEmpty ? metric.name : "\(metric.name) (\(metric.unit))")
                     .onSubmit(commit)
@@ -178,7 +178,7 @@ struct HabitStrip: View {
                                 }
                                 .font(OmegaTheme.font(.caption, .medium))
                                 .foregroundColor(done ? theme.onAccentColor : theme.titleTextColor)
-                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .padding(.horizontal, OmegaTheme.Spacing.ms).padding(.vertical, OmegaTheme.Spacing.sm)
                                 .background(Capsule().fill(done ? theme.accentColor : theme.surface2))
                             }
                             .buttonStyle(.plain)

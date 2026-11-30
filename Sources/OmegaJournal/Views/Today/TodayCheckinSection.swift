@@ -47,10 +47,10 @@ struct TodayCheckinSection: View {
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                         .accessibilityHidden(true)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
+                .padding(.horizontal, OmegaTheme.Spacing.lg)
+                .padding(.vertical, OmegaTheme.Spacing.ml)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.cardColor.opacity(0.42)))
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous).fill(theme.cardColor.opacity(0.42)))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -63,8 +63,8 @@ struct TodayCheckinSection: View {
             if expanded {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 14) {
-                        CheckinCard(store: store).frame(minWidth: 380, maxWidth: .infinity)
-                        HabitStrip(store: store).frame(minWidth: 260, maxWidth: .infinity)
+                        CheckinCard(store: store).frame(minWidth: OmegaTheme.scaled(380), maxWidth: .infinity)
+                        HabitStrip(store: store).frame(minWidth: OmegaTheme.scaled(260), maxWidth: .infinity)
                     }
                     VStack(alignment: .leading, spacing: 14) {
                         CheckinCard(store: store)

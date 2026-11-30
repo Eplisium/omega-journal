@@ -58,7 +58,7 @@ struct OnThisDayCarousel: View {
                     .font(OmegaTheme.serifTitleFont)
                     .foregroundColor(theme.titleTextColor)
                     .lineLimit(2)
-                Text(entry.isHidden ? "Hidden entry" : entry.preview)
+                Text(entry.isHidden ? "Hidden entry" : entry.rowPreview)
                     .font(OmegaTheme.captionFont)
                     .foregroundColor(theme.secondaryTextColor)
                     .lineLimit(4)
@@ -67,7 +67,7 @@ struct OnThisDayCarousel: View {
                     .font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
             }
             .padding(OmegaTheme.Spacing.m)
-            .frame(width: 230, height: 150, alignment: .topLeading)
+            .frame(width: OmegaTheme.scaled(230), height: OmegaTheme.scaled(150), alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.card, style: .continuous).fill(theme.surface2))
             .overlay(RoundedRectangle(cornerRadius: OmegaTheme.Radius.card, style: .continuous).strokeBorder(theme.borderColor))
         }

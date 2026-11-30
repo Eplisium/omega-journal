@@ -103,8 +103,15 @@ struct EntryListView: View {
 
     var isHiddenSection: Bool { selection == .hidden }
 
+    /// How many times `displayed` ran (perf seam: `body` must evaluate it
+    /// once per render, not once per subview that shows a count).
+    static var displayedEvaluations = 0
+
     /// Entries for the currently selected sidebar item, after the filter bar is applied.
+    /// Filters (and for smart folders, evaluates rules over) the whole library —
+    /// `body` computes it ONCE and passes the result down; don't call it from subviews.
     var displayed: [JournalEntry] {
+        Self.displayedEvaluations += 1
         let base: [JournalEntry]
         switch selection {
         case .favorites: base = vm.libraryEntries.filter(\.isFavorite)
@@ -126,8 +133,6 @@ struct EntryListView: View {
         return base.filter { vm.filter.matches($0, hiddenLocked: locked) }
     }
 
-    var displayedIDs: [String] { displayed.map(\.id) }
-
     var isSearchingCurrentCollection: Bool {
         !vm.searchText.trimmingCharacters(in: .whitespaces).isEmpty
     }
@@ -148,17 +153,25 @@ struct EntryListView: View {
     }
 
     /// Grouped sections for the currently displayed set.
-    var sections: [JournalViewModel.EntrySection] {
+    var sections: [JournalViewModel.EntrySection] { sections(for: displayed) }
+
+    func sections(for list: [JournalEntry]) -> [JournalViewModel.EntrySection] {
         // Pinned entries always lead. The main library gets date sections for
         // chronological sorts; collections stay one continuous list.
         let isLibrary = selection == .all || selection == nil
-        return vm.sections(for: displayed, fallbackTitle: collectionTitle,
+        return vm.sections(for: list, fallbackTitle: collectionTitle,
                            groupByDate: isLibrary && vm.groupsByDate)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            collectionHeader
+        // Filtered + grouped ONCE per render. The count badge, the list, the
+        // empty state and the bulk-selection pruning all read these locals —
+        // they used to re-run the library filter ~8× per body (more with
+        // several sections: every section header re-grouped the list).
+        let list = displayed
+        let grouped = sections(for: list)
+        return VStack(spacing: 0) {
+            collectionHeader(count: list.count)
             if isHiddenSection {
                 hiddenBanner
             }
@@ -174,7 +187,7 @@ struct EntryListView: View {
             if vm.isBulkSelecting { bulkActionBar.transition(.move(edge: .top).combined(with: .opacity)) }
             if isTrash && !vm.trashedEntries.isEmpty { trashBanner }
             Divider().opacity(0.25)
-            listBody
+            listBody(list, sections: grouped)
                 // Search syntax helpers float over the top of the list while
                 // the field has focus. Inserting them into the column pushed
                 // every row down the moment the field was clicked.
@@ -216,7 +229,7 @@ struct EntryListView: View {
             vm.importMarkdown(from: markdown)
             return true
         }
-        .onChange(of: displayedIDs) { _, ids in
+        .onChange(of: list.map(\.id)) { _, ids in
             vm.retainBulkSelection(in: ids)
         }
         .confirmationDialog(
@@ -247,7 +260,7 @@ struct EntryListView: View {
 
     // MARK: Collection header
 
-    var collectionHeader: some View {
+    func collectionHeader(count: Int) -> some View {
         // Subtitle spans the full column under the title row, so the notebook
         // pill and count only compete with the (short) title — beside the
         // pill the subtitle was truncated to "Search results · 1 fi…".
@@ -260,13 +273,13 @@ struct EntryListView: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if let journal = vm.activeJournal { notebookScopePill(journal) }
-                Text("\(displayed.count)")
+                Text("\(count)")
                     .font(OmegaTheme.font(.meta, .semibold, design: .rounded))
                     .foregroundColor(theme.accentColor)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, OmegaTheme.Spacing.s)
+                    .padding(.vertical, OmegaTheme.Spacing.xs)
                     .background(Capsule().fill(theme.accentColor.opacity(0.12)))
-                    .accessibilityLabel("\(displayed.count) entries")
+                    .accessibilityLabel("\(count) \(count == 1 ? "entry" : "entries")")
             }
             Text(collectionSubtitle)
                 .font(OmegaTheme.font(.meta))
@@ -274,9 +287,9 @@ struct EntryListView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 14)
-        .padding(.bottom, 6)
+        .padding(.horizontal, OmegaTheme.Spacing.ml)
+        .padding(.top, OmegaTheme.Spacing.ml)
+        .padding(.bottom, OmegaTheme.Spacing.sm)
     }
 
     /// The notebook scope, drawn as a removable pill in the notebook's color so
@@ -293,9 +306,9 @@ struct EntryListView: View {
             }
             .font(OmegaTheme.font(.meta, .medium))
             .foregroundColor(theme.bodyTextColor)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .frame(maxWidth: 120)
+            .padding(.horizontal, OmegaTheme.Spacing.s)
+            .padding(.vertical, OmegaTheme.Spacing.xs)
+            .frame(maxWidth: OmegaTheme.scaled(120))
             .background(Capsule().strokeBorder(color.opacity(0.7), lineWidth: 1))
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -350,16 +363,16 @@ struct EntryListView: View {
             }
         }
         .foregroundColor(theme.secondaryTextColor)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.horizontal, OmegaTheme.Spacing.m)
+        .padding(.vertical, OmegaTheme.Spacing.s)
         .background(theme.accentColor.opacity(0.08))
     }
 
     // MARK: List
 
     @ViewBuilder
-    var listBody: some View {
-        if displayed.isEmpty {
+    func listBody(_ list: [JournalEntry], sections: [JournalViewModel.EntrySection]) -> some View {
+        if list.isEmpty {
             emptyState
         } else {
             ScrollView {
@@ -380,8 +393,8 @@ struct EntryListView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .padding(.horizontal, OmegaTheme.Spacing.ms)
+                .padding(.vertical, OmegaTheme.Spacing.s)
             }
             .scrollContentBackground(.hidden)
             .focusable()
@@ -429,8 +442,8 @@ struct EntryListView: View {
                 .foregroundColor(theme.secondaryTextColor.opacity(0.6))
             Spacer()
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
+        .padding(.horizontal, OmegaTheme.Spacing.sm)
+        .padding(.vertical, OmegaTheme.Spacing.sm)
         .background(theme.backgroundColor.opacity(0.96))
     }
 
@@ -470,7 +483,7 @@ struct EntryListView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, OmegaTheme.Spacing.xl)
     }
 
     @ViewBuilder
@@ -479,7 +492,7 @@ struct EntryListView: View {
             Text(action.title)
                 .font(OmegaTheme.font(.meta, .medium))
                 .foregroundColor(primary ? theme.onAccentColor : theme.accentColor)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, OmegaTheme.Spacing.m)
                 .padding(.vertical, primary ? 6 : 2)
                 .background(Capsule().fill(primary ? theme.accentColor : .clear))
         }

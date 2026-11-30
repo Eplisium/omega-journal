@@ -32,6 +32,7 @@ struct SidebarView: View {
     /// Tags shown before "Show all" — keeps the sidebar scannable.
     static let collapsedTagLimit = 6
     @FocusState private var sidebarFocused: Bool
+    @State private var typeSelect = W2BrowseTypeSelect()
 
     struct JournalDraft: Identifiable { let id = UUID(); var journal: Journal? }
 
@@ -92,23 +93,51 @@ struct SidebarView: View {
 
                     goalsCard
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 10)
+                .padding(.horizontal, OmegaTheme.Spacing.ms)
+                .padding(.top, OmegaTheme.Spacing.ms)
+                // Room for the last row to scroll fully clear of the fade.
+                .padding(.bottom, Self.bottomFade + OmegaTheme.Spacing.s)
             }
             .scrollContentBackground(.hidden)
+            // Scroll-edge fade: rows dissolve into the footer instead of being
+            // cut in half by it (the last tag row looked hidden behind the
+            // New Entry bar).
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.bottomFade)
+                }
+            }
             .focusable()
             // Keeps ↑/↓ selection, but no focus ring boxing the whole sidebar
             // on every click — the selected row's highlight already shows
             // where you are.
             .focusEffectDisabled()
             .focused($sidebarFocused)
-            .onKeyPress(.upArrow) { moveSelection(-1); return .handled }
-            .onKeyPress(.downArrow) { moveSelection(1); return .handled }
+            // Keys belong to the command palette while it's open (it floats
+            // over the sidebar, which may still hold keyboard focus).
+            .onKeyPress(.upArrow) {
+                guard !vm.showCommandPalette else { return .ignored }
+                moveSelection(-1); return .handled
+            }
+            .onKeyPress(.downArrow) {
+                guard !vm.showCommandPalette else { return .ignored }
+                moveSelection(1); return .handled
+            }
+            .onKeyPress(.home) { vm.showCommandPalette ? .ignored : jump(toFirst: true) }
+            .onKeyPress(.end) { vm.showCommandPalette ? .ignored : jump(toFirst: false) }
+            // Type-select like a system sidebar: "ca" → Calendar, "t" "t" cycles.
+            .onKeyPress(characters: .alphanumerics, phases: .down) { press in
+                guard !vm.showCommandPalette,
+                      press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
+                return typeSelect(press.characters)
+            }
 
             Divider().opacity(0.25)
             footer
         }
-        .background(theme.sidebarColor)
+        .background(W2BrowseSidebarBackground(tint: theme.sidebarColor))
         .sheet(item: $smartFolderDraft) { draft in
             SmartFolderEditor(vm: vm, folder: draft) { saved in
                 if let saved { selection = .smartFolder(saved.id) }
@@ -152,6 +181,35 @@ struct SidebarView: View {
         return ShellSidebarKeyboard.order(groups, current: selection)
     }
 
+    /// Fade height at the bottom edge of the sidebar scroll view.
+    static let bottomFade: CGFloat = 18
+
+    private func jump(toFirst: Bool) -> KeyPress.Result {
+        let order = keyboardOrder
+        guard let target = toFirst ? order.first : order.last, target != selection else { return .ignored }
+        selection = target
+        vm.selectedEntryId = nil
+        return .handled
+    }
+
+    private func typeSelectTitle(_ item: SidebarItem) -> String {
+        if case .smartFolder(let id) = item { return vm.smartFolder(id: id)?.name ?? item.title }
+        return item.title
+    }
+
+    private func typeSelect(_ text: String) -> KeyPress.Result {
+        let order = keyboardOrder
+        let current = selection.flatMap { order.firstIndex(of: $0) }
+        guard let index = typeSelect.type(text, at: ProcessInfo.processInfo.systemUptime,
+                                          titles: order.map(typeSelectTitle), current: current) else { return .ignored }
+        let target = order[index]
+        if target != selection {
+            selection = target
+            vm.selectedEntryId = nil
+        }
+        return .handled
+    }
+
     private func moveSelection(_ delta: Int) {
         guard let next = ShellSidebarKeyboard.step(delta, from: selection, in: keyboardOrder),
               next != selection else { return }
@@ -171,7 +229,7 @@ struct SidebarView: View {
                 Text("Counts exclude hidden entries while locked.")
                     .font(OmegaTheme.font(.meta))
                     .foregroundColor(theme.secondaryTextColor.opacity(0.8))
-                    .padding(.horizontal, 8).padding(.top, 2)
+                    .padding(.horizontal, OmegaTheme.Spacing.s).padding(.top, OmegaTheme.Spacing.xxs)
             }
         }
     }
@@ -238,7 +296,7 @@ struct SidebarView: View {
                 Text("Save a search or build a folder from tags, moods, dates and more.")
                     .font(OmegaTheme.font(.meta))
                     .foregroundColor(theme.secondaryTextColor)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .padding(.horizontal, OmegaTheme.Spacing.s).padding(.vertical, OmegaTheme.Spacing.xs)
             }
             ForEach(vm.smartFolders.filter { !$0.isPinned }) { folder in
                 row(.smartFolder(folder.id), badge: vm.smartFolderCounts[folder.id] ?? 0)
@@ -264,8 +322,8 @@ struct SidebarView: View {
                     Text(showAllTags ? "Show fewer" : "Show all \(total) tags")
                         .font(OmegaTheme.font(.meta, .medium))
                         .foregroundColor(theme.accentColor)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, OmegaTheme.Spacing.s)
+                        .padding(.vertical, OmegaTheme.Spacing.xs)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -330,17 +388,18 @@ struct SidebarView: View {
     private var header: some View {
         HStack(spacing: 9) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
                     .fill(
                         LinearGradient(
                             colors: [theme.accentColor, theme.accentColor.opacity(0.55)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 26, height: 26)
+                    .frame(width: OmegaTheme.scaled(26), height: OmegaTheme.scaled(26))
                 Text("Ω")
                     .font(OmegaTheme.font(.bodyLarge, .bold, design: .serif))
                     .foregroundColor(theme.onAccentColor)
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text("Omega Journal")
@@ -352,8 +411,8 @@ struct SidebarView: View {
             }
             Spacer()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, OmegaTheme.Spacing.ml)
+        .padding(.vertical, OmegaTheme.Spacing.m)
     }
 
     // MARK: Goals card
@@ -364,14 +423,15 @@ struct SidebarView: View {
                 .font(OmegaTheme.font(.meta, .semibold))
                 .foregroundColor(theme.secondaryTextColor)
                 .tracking(0.7)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, OmegaTheme.Spacing.xs)
 
             ForEach(goals.goals.filter { $0.type == .dailyWords || $0.type == .dailyEntries }) { goal in
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         Image(systemName: goal.isComplete ? "checkmark.circle.fill" : goal.type.icon)
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(goal.isComplete ? .green : theme.accentColor)
+                            .foregroundColor(goal.isComplete ? theme.successColor : theme.accentColor)
+                            .accessibilityHidden(true)
                         Text(goal.type.rawValue)
                             .font(OmegaTheme.font(.meta, .medium))
                             .foregroundColor(theme.bodyTextColor)
@@ -384,17 +444,17 @@ struct SidebarView: View {
                         ZStack(alignment: .leading) {
                             Capsule().fill(theme.secondaryTextColor.opacity(0.15))
                             Capsule()
-                                .fill(goal.isComplete ? Color.green : theme.accentColor)
+                                .fill(goal.isComplete ? theme.successColor : theme.accentColor)
                                 .frame(width: max(2, geo.size.width * goal.progress))
                         }
                     }
                     .frame(height: 4)
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, OmegaTheme.Spacing.xs)
             }
         }
-        .padding(.vertical, 10)
-        .padding(.top, 6)
+        .padding(.vertical, OmegaTheme.Spacing.ms)
+        .padding(.top, OmegaTheme.Spacing.sm)
     }
 
     // MARK: Footer
@@ -413,9 +473,9 @@ struct SidebarView: View {
                 .frame(maxWidth: .infinity)
                 .ojUnlessGlass(.primaryAction) { label in
                     label
-                        .padding(.vertical, 7)
+                        .padding(.vertical, OmegaTheme.Spacing.s)
                         .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
                                 .fill(theme.accentColor)
                         )
                 }
@@ -429,9 +489,9 @@ struct SidebarView: View {
                     .foregroundColor(theme.secondaryTextColor)
                     .ojUnlessGlass(.toolbarControl) { icon in
                         icon
-                            .frame(width: 28, height: 28)
+                            .frame(width: OmegaTheme.scaled(28), height: OmegaTheme.scaled(28))
                             .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
                                     .fill(theme.cardColor.opacity(0.6))
                             )
                     }
@@ -440,8 +500,8 @@ struct SidebarView: View {
             .accessibilityLabel("Settings")
             .omegaTooltip("Settings (⌘,)")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
+        .padding(.horizontal, OmegaTheme.Spacing.ms)
+        .padding(.vertical, OmegaTheme.Spacing.ms)
     }
 
     // MARK: Building blocks
@@ -453,9 +513,9 @@ struct SidebarView: View {
                 .font(OmegaTheme.font(.meta, .semibold))
                 .foregroundColor(theme.secondaryTextColor)
                 .tracking(0.7)
-                .padding(.horizontal, 8)
-                .padding(.top, 10)
-                .padding(.bottom, 3)
+                .padding(.horizontal, OmegaTheme.Spacing.s)
+                .padding(.top, OmegaTheme.Spacing.ms)
+                .padding(.bottom, OmegaTheme.Spacing.xs)
                 .accessibilityAddTraits(.isHeader)
             content()
         }
@@ -489,9 +549,9 @@ struct SidebarView: View {
                 .accessibilityHint("Double tap to \(isExpanded.wrappedValue ? "collapse" : "expand")")
                 if isExpanded.wrappedValue { trailing() }
             }
-            .padding(.horizontal, 8)
-            .padding(.top, 10)
-            .padding(.bottom, 3)
+            .padding(.horizontal, OmegaTheme.Spacing.s)
+            .padding(.top, OmegaTheme.Spacing.ms)
+            .padding(.bottom, OmegaTheme.Spacing.xs)
 
             if isExpanded.wrappedValue { content() }
         }
@@ -502,7 +562,7 @@ struct SidebarView: View {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta, .semibold))
                 .foregroundColor(theme.secondaryTextColor)
-                .frame(width: 20, height: 18)
+                .frame(width: OmegaTheme.scaled(20), height: OmegaTheme.scaled(18))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -540,7 +600,7 @@ struct SidebarView: View {
 
     private func tint(for item: SidebarItem) -> Color {
         if case .mood(let m) = item { return m.color }
-        if case .trash = item { return .red }
+        if case .trash = item { return theme.dangerColor }
         return theme.accentColor
     }
 }
@@ -583,23 +643,23 @@ struct SidebarRowButton: View {
                         .font(OmegaTheme.font(.meta, .bold))
                         .foregroundColor(theme.secondaryTextColor)
                         .rotationEffect(.degrees(disclosure == .expanded ? 90 : 0))
-                        .frame(width: 12, height: 16)
+                        .frame(width: OmegaTheme.scaled(12), height: OmegaTheme.scaled(16))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(disclosure == .expanded ? "Collapse \(title)" : "Expand \(title)")
             } else if dot != nil {
-                Spacer().frame(width: 12)
+                Spacer().frame(width: OmegaTheme.scaled(12))
             }
             Button(action: action) {
                 HStack(spacing: 8) {
                     if let dot {
-                        Circle().fill(dot).frame(width: 8, height: 8).frame(width: 15)
+                        Circle().fill(dot).frame(width: 8, height: 8).frame(width: OmegaTheme.scaled(15))
                     } else if let icon {
                         Image(systemName: icon)
                             .font(OmegaTheme.font(.meta, .medium))
                             .foregroundColor(isSelected ? tint : theme.secondaryTextColor)
-                            .frame(width: 15)
+                            .frame(width: OmegaTheme.scaled(15))
                     }
                     Text(title)
                         .font(OmegaTheme.font(.caption, isSelected ? .semibold : .regular))
@@ -624,21 +684,21 @@ struct SidebarRowButton: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, OmegaTheme.Spacing.s)
+        .padding(.vertical, OmegaTheme.Spacing.sm)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous)
                 .fill(isDropTarget ? tint.opacity(0.28) : (showsFill ? tint.opacity(0.16) : (hover ? theme.titleTextColor.opacity(0.05) : .clear)))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous)
                 .strokeBorder(isDropTarget ? tint.opacity(0.8) : .clear, lineWidth: 1.5)
         )
         .overlay(alignment: .leading) {
             if showsFill {
-                RoundedRectangle(cornerRadius: 1.5)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.hairline)
                     .fill(tint)
-                    .frame(width: 2.5, height: 14)
+                    .frame(width: 2.5, height: OmegaTheme.scaled(14))
                     .offset(x: -1)
             }
         }

@@ -33,7 +33,7 @@ extension EntryListView {
             // macOS 26: a glass search capsule like the system search field.
             .ojGlass(.toolbarControl, in: Capsule()) { field in
                 field.background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
                         .fill(theme.cardColor.opacity(0.7))
                 )
             }
@@ -42,106 +42,99 @@ extension EntryListView {
                     .strokeBorder(searchFocused ? theme.accentColor.opacity(0.5) : .clear, lineWidth: 1)
             )
 
-            HStack(spacing: 6) {
-                // The header badge already shows the count, so in a narrow
-                // list this label is dropped instead of wrapping to "No /
-                // entries" (taller row), truncating to "No…", or pushing the
-                // controls out of the column (seen at the 940pt window).
+            // One row of equal-weight controls (same font, colour, height and
+            // shape; accent only marks an ACTIVE state). Labels show when the
+            // column is wide enough, icons-only otherwise — every control keeps
+            // an accessibility label and a tooltip either way. The entry count
+            // lives once, in the header badge.
+            HStack(spacing: 0) {
                 ViewThatFits(in: .horizontal) {
-                    Text(displayed.isEmpty ? "No entries" : "\(displayed.count) \(displayed.count == 1 ? "entry" : "entries")")
-                        .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
-                        .lineLimit(1)
-                        .fixedSize()
-                    Color.clear.frame(width: 0, height: 0)
+                    listControls(labeled: true)
+                    listControls(labeled: false)
                 }
-
-                Spacer()
-
-                Menu {
-                    Picker("Density", selection: $densityRaw) {
-                        ForEach(ListDensity.allCases) { d in Label(d.label, systemImage: d.icon).tag(d.rawValue) }
-                    }
-                } label: {
-                    Image(systemName: (ListDensity(rawValue: densityRaw) ?? .comfortable).icon)
-                        .font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
-                }
-                .menuStyle(.borderlessButton).fixedSize()
-                .accessibilityLabel("List density")
-                .omegaTooltip("List density")
-
-                Button {
-                    withAnimation(reduceMotion ? nil : .default) { showFilters.toggle() }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "line.3.horizontal.decrease.circle\(vm.filter.isActive ? ".fill" : "")")
-                        Text(vm.filter.activeCount > 0 ? "Filters \(vm.filter.activeCount)" : "Filters")
-                    }
-                    .font(OmegaTheme.font(.meta, .medium))
-                    .fixedSize()
-                    .foregroundColor(vm.filter.isActive ? theme.accentColor : theme.secondaryTextColor)
-                }
-                .buttonStyle(.plain)
-                .omegaTooltip("Filters")
-                .accessibilityLabel(vm.filter.isActive ? "Filters, \(vm.filter.activeCount) active" : "Filters")
-
-                if !vm.searchText.trimmingCharacters(in: .whitespaces).isEmpty || vm.filter.isActive {
-                    Button {
-                        savedSearchName = vm.searchText.trimmingCharacters(in: .whitespaces)
-                        showSaveSearch = true
-                        vm.recordRecentSearch(vm.searchText)
-                    } label: {
-                        Image(systemName: "bookmark")
-                            .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.secondaryTextColor)
-                    }
-                    .buttonStyle(.plain)
-                    .omegaTooltip("Save this search")
-                    .accessibilityLabel("Save this search")
-                }
-
-                sortMenu
-
-                Button {
-                    withAnimation(reduceMotion ? nil : .default) {
-                        vm.isBulkSelecting.toggle()
-                        if !vm.isBulkSelecting { vm.clearBulkSelection() }
-                    }
-                } label: {
-                    Image(systemName: vm.isBulkSelecting ? "checkmark.circle.fill" : "checkmark.circle")
-                        .font(OmegaTheme.font(.meta))
-                        .foregroundColor(vm.isBulkSelecting ? theme.accentColor : theme.secondaryTextColor)
-                }
-                .buttonStyle(.plain)
-                .omegaTooltip("Select multiple")
-                .accessibilityLabel("Select multiple entries")
-                .accessibilityAddTraits(vm.isBulkSelecting ? [.isSelected] : [])
-
-                if biometricAuth.isAuthenticated && vm.hiddenCount > 0 {
-                    Button {
-                        vm.lockHiddenEntries()
-                    } label: {
-                        Image(systemName: "lock.fill")
-                            .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.accentColor)
-                    }
-                    .buttonStyle(.plain)
-                    .omegaTooltip("Lock hidden entries (⌘L)")
-                    .accessibilityLabel("Lock hidden entries")
-                }
+                Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.horizontal, OmegaTheme.Spacing.m)
+        .padding(.top, OmegaTheme.Spacing.ms)
+        .padding(.bottom, OmegaTheme.Spacing.s)
     }
 
-    // MARK: Sort menu
+    // MARK: List controls
 
-    /// One compact, labeled menu instead of a three-button strip. It also
-    /// exposes every sort the app supports (length, mood, recently edited…),
-    /// which the old strip silently hid.
-    var sortMenu: some View {
+    @ViewBuilder
+    func listControls(labeled: Bool) -> some View {
+        let density = ListDensity(rawValue: densityRaw) ?? .comfortable
+        HStack(spacing: OmegaTheme.Spacing.xxs) {
+            Menu {
+                Picker("Density", selection: $densityRaw) {
+                    ForEach(ListDensity.allCases) { d in Label(d.label, systemImage: d.icon).tag(d.rawValue) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                W2BrowseToolbarLabel(icon: density.icon, title: density.label, labeled: labeled)
+            }
+            .w2BrowsePlainMenu()
+            .omegaTooltip("List density: \(density.label)")
+            .accessibilityLabel("List density")
+            .accessibilityValue(density.label)
+
+            Button {
+                withAnimation(reduceMotion ? nil : .default) { showFilters.toggle() }
+            } label: {
+                W2BrowseToolbarLabel(icon: "line.3.horizontal.decrease.circle\(vm.filter.isActive ? ".fill" : "")",
+                                     title: vm.filter.activeCount > 0 ? "Filters \(vm.filter.activeCount)" : "Filters",
+                                     labeled: labeled, isActive: vm.filter.isActive || showFilters)
+            }
+            .buttonStyle(.plain)
+            .omegaTooltip(showFilters ? "Hide filters" : "Show filters")
+            .accessibilityLabel(vm.filter.isActive ? "Filters, \(vm.filter.activeCount) active" : "Filters")
+
+            sortMenu(labeled: labeled)
+
+            Button {
+                withAnimation(reduceMotion ? nil : .default) {
+                    vm.isBulkSelecting.toggle()
+                    if !vm.isBulkSelecting { vm.clearBulkSelection() }
+                }
+            } label: {
+                W2BrowseToolbarLabel(icon: vm.isBulkSelecting ? "checkmark.circle.fill" : "checkmark.circle",
+                                     title: "Select", labeled: labeled, isActive: vm.isBulkSelecting)
+            }
+            .buttonStyle(.plain)
+            .omegaTooltip(vm.isBulkSelecting ? "Done selecting" : "Select multiple entries")
+            .accessibilityLabel("Select multiple entries")
+            .accessibilityAddTraits(vm.isBulkSelecting ? [.isSelected] : [])
+
+            if !vm.searchText.trimmingCharacters(in: .whitespaces).isEmpty || vm.filter.isActive {
+                Button {
+                    savedSearchName = vm.searchText.trimmingCharacters(in: .whitespaces)
+                    showSaveSearch = true
+                    vm.recordRecentSearch(vm.searchText)
+                } label: {
+                    W2BrowseToolbarLabel(icon: "bookmark", title: "Save", labeled: labeled)
+                }
+                .buttonStyle(.plain)
+                .omegaTooltip("Save this search as a smart folder")
+                .accessibilityLabel("Save this search")
+            }
+
+            if biometricAuth.isAuthenticated && vm.hiddenCount > 0 {
+                Button {
+                    vm.lockHiddenEntries()
+                } label: {
+                    W2BrowseToolbarLabel(icon: "lock.fill", title: "Lock", labeled: labeled)
+                }
+                .buttonStyle(.plain)
+                .omegaTooltip("Lock hidden entries (⌘L)")
+                .accessibilityLabel("Lock hidden entries")
+            }
+        }
+        .fixedSize()
+    }
+
+    /// Every sort the app supports in one menu, drawn like its neighbours.
+    func sortMenu(labeled: Bool) -> some View {
         Menu {
             Picker("Sort by", selection: Binding(get: { vm.sortOrder }, set: { vm.setSortOrder($0) })) {
                 ForEach(SortOrder.allCases) { order in
@@ -150,16 +143,9 @@ extension EntryListView {
             }
             .pickerStyle(.inline)
         } label: {
-            HStack(spacing: 3) {
-                Image(systemName: "arrow.up.arrow.down")
-                Text(vm.sortOrder.shortLabel)
-            }
-            .font(OmegaTheme.font(.meta, .medium))
-            .foregroundColor(theme.secondaryTextColor)
+            W2BrowseToolbarLabel(icon: "arrow.up.arrow.down", title: vm.sortOrder.shortLabel, labeled: labeled)
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .w2BrowsePlainMenu()
         .omegaTooltip("Sort: \(vm.sortOrder.rawValue)")
         .accessibilityLabel("Sort entries")
         .accessibilityValue(vm.sortOrder.rawValue)
@@ -183,8 +169,8 @@ extension EntryListView {
                             }
                             .font(OmegaTheme.font(.meta, .medium))
                             .foregroundColor(theme.accentColor)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, OmegaTheme.Spacing.s)
+                            .padding(.vertical, OmegaTheme.Spacing.xs)
                             .background(Capsule().fill(theme.accentColor.opacity(0.16)))
                         }
                         .buttonStyle(.plain)
@@ -199,9 +185,9 @@ extension EntryListView {
                         .accessibilityLabel(ShellListConstraints.clearAllLabel(
                             hasSearch: isSearchingCurrentCollection, filterCount: vm.filter.activeCount))
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, OmegaTheme.Spacing.m)
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, OmegaTheme.Spacing.sm)
         }
     }
 
@@ -273,13 +259,13 @@ extension EntryListView {
                     .font(OmegaTheme.font(.meta, .medium))
                     .foregroundColor(theme.accentColor)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(RoundedRectangle(cornerRadius: 6).fill(theme.backgroundColor.opacity(0.6)))
+                .padding(.horizontal, OmegaTheme.Spacing.s)
+                .padding(.vertical, OmegaTheme.Spacing.sm)
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip).fill(theme.backgroundColor.opacity(0.6)))
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, OmegaTheme.Spacing.m)
+        .padding(.vertical, OmegaTheme.Spacing.s)
         .background(theme.accentColor.opacity(0.1))
     }
 
@@ -309,13 +295,13 @@ extension EntryListView {
         Button(action: action) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(destructive ? .red : theme.accentColor)
-                .frame(width: 22, height: 22)
+                .foregroundColor(destructive ? theme.dangerColor : theme.accentColor)
+                .frame(width: OmegaTheme.scaled(22), height: OmegaTheme.scaled(22))
         }
         .buttonStyle(.plain)
         .disabled(vm.bulkSelection.isEmpty)
         .opacity(vm.bulkSelection.isEmpty ? 0.4 : 1)
-        .omegaTooltip(help, accent: destructive ? .red : nil)
+        .omegaTooltip(help, accent: destructive ? theme.dangerColor : nil)
         .accessibilityLabel(help)
     }
 
@@ -328,11 +314,11 @@ extension EntryListView {
             Button("Empty Trash") { showEmptyTrashConfirmation = true }
                 .buttonStyle(.plain)
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(.red)
+                .foregroundColor(theme.dangerColor)
         }
         .foregroundColor(theme.secondaryTextColor)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(Color.red.opacity(0.08))
+        .padding(.horizontal, OmegaTheme.Spacing.m)
+        .padding(.vertical, OmegaTheme.Spacing.s)
+        .background(theme.dangerColor.opacity(0.08))
     }
 }

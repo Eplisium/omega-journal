@@ -12,6 +12,20 @@ struct CommandPaletteView: View {
 
     @State private var query = ""
     @State private var highlighted = 0
+    /// Results for the current query + library state. ↑/↓ only move the
+    /// highlight; they no longer rebuild every command and re-run body search.
+    @State private var resultsMemo = W2BrowseMemo<ResultsKey, [Command]>()
+
+    /// Everything `results` depends on besides the static command list.
+    struct ResultsKey: Equatable {
+        let query: String
+        let selectedEntryId: String?
+        let hiddenLocked: Bool
+        let sessionUnlocked: Bool
+        let entryCount: Int
+        let firstEntryIds: [String]
+        let sortOrder: String
+    }
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -259,6 +273,17 @@ struct CommandPaletteView: View {
     }
 
     private var results: [Command] {
+        let key = ResultsKey(query: query.trimmingCharacters(in: .whitespaces),
+                             selectedEntryId: vm.selectedEntryId,
+                             hiddenLocked: vm.hiddenLocked,
+                             sessionUnlocked: BiometricAuth.shared.isAuthenticated,
+                             entryCount: vm.entries.count,
+                             firstEntryIds: vm.entries.prefix(3).map(\.id),
+                             sortOrder: vm.sortOrder.rawValue)
+        return resultsMemo.value(for: key) { buildResults() }
+    }
+
+    private func buildResults() -> [Command] {
         let q = query.trimmingCharacters(in: .whitespaces)
         let all = commands   // build once per results pass
         guard !q.isEmpty else {
@@ -275,7 +300,12 @@ struct CommandPaletteView: View {
         // Content matches (body/tags/operators). Masked while locked: hidden entries match title only
         // and never contribute a body snippet.
         let titled = Set(scored.filter { $0.0.group == "Entries" }.map { $0.0.id.replacingOccurrences(of: "Entries|", with: "") })
-        for (rank, hit) in vm.contentSearchHits(q, limit: 8).enumerated() where !titled.contains(hit.entry.id) {
+        let snippetTerms = SearchQuery.parse(q).terms
+        for (rank, raw) in vm.contentSearchHits(q, limit: 8).enumerated() where !titled.contains(raw.entry.id) {
+            // Snippet from the entry's plain text, not raw Markdown.
+            let hit = (entry: raw.entry,
+                       snippet: W2BrowseSnippet.forRecord(raw.entry.searchRecord, terms: snippetTerms,
+                                                          hiddenLocked: vm.hiddenLocked) ?? raw.snippet)
             var cmd = Command(title: hit.entry.displayTitle,
                               subtitle: hit.snippet?.text ?? "\(hit.entry.mood.face) \(hit.entry.createdAt.formatted(date: .abbreviated, time: .omitted))",
                               icon: "text.magnifyingglass", group: "In entries", key: hit.entry.id) {
@@ -329,12 +359,12 @@ struct CommandPaletteView: View {
                     Text("esc")
                         .font(OmegaTheme.font(.meta, design: .rounded))
                         .foregroundColor(theme.secondaryTextColor)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(theme.secondaryTextColor.opacity(0.15)))
+                        .padding(.horizontal, OmegaTheme.Spacing.sm)
+                        .padding(.vertical, OmegaTheme.Spacing.xxs)
+                        .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.xs).fill(theme.secondaryTextColor.opacity(0.15)))
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .padding(.horizontal, OmegaTheme.Spacing.l)
+                .padding(.vertical, OmegaTheme.Spacing.ml)
 
                 Divider().opacity(0.3)
 
@@ -344,21 +374,24 @@ struct CommandPaletteView: View {
                         LazyVStack(alignment: .leading, spacing: 1) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, cmd in
                                 resultRow(cmd, index: index)
-                                    .id(index)
                             }
                             if rows.isEmpty {
                                 Text("No matching commands")
                                     .font(OmegaTheme.font(.caption))
                                     .foregroundColor(theme.secondaryTextColor)
                                     .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 24)
+                                    .padding(.vertical, OmegaTheme.Spacing.xl)
                             }
                         }
-                        .padding(6)
+                        .padding(OmegaTheme.Spacing.sm)
                     }
-                    .frame(maxHeight: 380)
+                    .frame(maxHeight: OmegaTheme.scaled(380))
                     .onChange(of: highlighted) { _, new in
-                        if reduceMotion { proxy.scrollTo(new, anchor: .center) } else { withAnimation(.easeOut(duration: 0.1)) { proxy.scrollTo(new, anchor: .center) } }
+                        // Scroll by the row's own identity (an `.id(index)`
+                        // used to override ForEach's id and churn every row).
+                        guard rows.indices.contains(new) else { return }
+                        let target = rows[new].id
+                        if reduceMotion { proxy.scrollTo(target, anchor: .center) } else { withAnimation(.easeOut(duration: 0.1)) { proxy.scrollTo(target, anchor: .center) } }
                     }
                 }
 
@@ -375,33 +408,33 @@ struct CommandPaletteView: View {
                         .font(OmegaTheme.font(.meta))
                         .foregroundColor(theme.secondaryTextColor)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
+                .padding(.horizontal, OmegaTheme.Spacing.ml)
+                .padding(.vertical, OmegaTheme.Spacing.s)
             }
-            .frame(width: 620)
+            .frame(width: OmegaTheme.scaled(620))
             // A dense list of text: a partly opaque theme wash under the
             // rows keeps them legible over busy content behind the glass.
             .background {
                 if GlassSupport.usesGlass(.floatingPanel) {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: OmegaTheme.Radius.sheet, style: .continuous)
                         .fill(theme.cardColor.opacity(reduceTransparency ? 0.9 : 0.6))
                 }
             }
             // Floating layer: Liquid Glass on macOS 26, the solid card before.
-            .ojGlass(.floatingPanel, in: RoundedRectangle(cornerRadius: 18, style: .continuous),
+            .ojGlass(.floatingPanel, in: RoundedRectangle(cornerRadius: OmegaTheme.Radius.sheet, style: .continuous),
                      tint: theme.accentColor) { panel in
                 panel
                     .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
                             .fill(theme.cardColor)
                             .shadow(color: .black.opacity(0.4), radius: 30, y: 12)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
                             .strokeBorder(theme.accentColor.opacity(0.25), lineWidth: 1)
                     )
             }
-            .padding(.top, 90)
+            .padding(.top, OmegaTheme.Spacing.xxxl)
         }
         .background {
             // ⌘↩ runs the highlighted row's secondary action (entries: edit).
@@ -410,7 +443,18 @@ struct CommandPaletteView: View {
                 .opacity(0).frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
-        .onAppear { focused = true; highlighted = 0 }
+        .onAppear {
+            highlighted = 0
+            focused = true
+            // The overlay is inserted while another view (the sidebar list)
+            // still owns first responder; a focus request made in the same
+            // update can be dropped, leaving typing and ↑/↓ with the view
+            // underneath. Ask again once the field is in the window.
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                if !focused { focused = true }
+            }
+        }
         .onExitCommand { vm.showCommandPalette = false }
         .onKeyPress(.upArrow) {
             highlighted = max(0, highlighted - 1)
@@ -437,7 +481,7 @@ struct CommandPaletteView: View {
                 Image(systemName: cmd.icon)
                     .font(OmegaTheme.font(.caption))
                     .foregroundColor(isOn ? theme.accentColor : theme.secondaryTextColor)
-                    .frame(width: 18)
+                    .frame(width: OmegaTheme.scaled(18))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Self.highlightedTitle(cmd.title, ranges: cmd.titleRanges,
                                                accent: theme.accentColor, base: theme.titleTextColor))
@@ -458,12 +502,12 @@ struct CommandPaletteView: View {
                 Text(cmd.group)
                     .font(OmegaTheme.font(.meta))
                     .foregroundColor(theme.secondaryTextColor.opacity(0.7))
-                    .padding(.horizontal, 5)
+                    .padding(.horizontal, OmegaTheme.Spacing.sm)
                     .padding(.vertical, 1.5)
                     .background(Capsule().fill(theme.secondaryTextColor.opacity(0.1)))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.horizontal, OmegaTheme.Spacing.ms)
+            .padding(.vertical, OmegaTheme.Spacing.s)
             .background(
                 // Concentric with the glass panel's larger corners.
                 RoundedRectangle(cornerRadius: GlassSupport.usesGlass(.floatingPanel) ? 12 : 7, style: .continuous)
@@ -483,9 +527,9 @@ struct CommandPaletteView: View {
             Text(key)
                 .font(OmegaTheme.font(.meta, design: .rounded))
                 .foregroundColor(theme.bodyTextColor)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, OmegaTheme.Spacing.xs)
                 .padding(.vertical, 1)
-                .background(RoundedRectangle(cornerRadius: 3).fill(theme.secondaryTextColor.opacity(0.15)))
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.xs).fill(theme.secondaryTextColor.opacity(0.15)))
             Text(label)
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)

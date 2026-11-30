@@ -24,7 +24,7 @@ struct SearchOperatorBar: View {
                     }
                     OmegaChip(title: "Tips", systemImage: "questionmark.circle") { showTips.toggle() }
                         .accessibilityLabel("Search tips")
-                        .help("How to search: phrases, exclusions and filters")
+                        .omegaTooltip("How to search: phrases, exclusions and filters")
                         .popover(isPresented: $showTips, arrowEdge: .bottom) { SearchTipsView() }
                     if empty {
                         ForEach(vm.recentSearches, id: \.self) { q in
@@ -103,8 +103,8 @@ struct SearchTipsView: View {
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)
         }
-        .padding(14)
-        .frame(width: 420, alignment: .leading)
+        .padding(OmegaTheme.Spacing.ml)
+        .frame(width: OmegaTheme.scaled(420), alignment: .leading)
     }
 }
 
@@ -116,9 +116,9 @@ private struct FloatingGlassStrip: ViewModifier {
     func body(content: Content) -> some View {
         if enabled && GlassSupport.usesGlass(.floatingPanel) {
             content
-                .ojGlass(.floatingPanel, in: RoundedRectangle(cornerRadius: 14, style: .continuous), tint: tint)
-                .padding(.horizontal, 8)
-                .padding(.top, 4)
+                .ojGlass(.floatingPanel, in: RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous), tint: tint)
+                .padding(.horizontal, OmegaTheme.Spacing.s)
+                .padding(.top, OmegaTheme.Spacing.xs)
         } else {
             content
         }

@@ -40,7 +40,7 @@ struct EntryDrillThroughSheet: View {
             Divider().opacity(0.25)
             sheetContent
         }
-        .frame(minWidth: 760, minHeight: 560)
+        .frame(minWidth: OmegaTheme.scaled(760), minHeight: OmegaTheme.scaled(560))
         .background(theme.backgroundColor)
     }
 
@@ -54,15 +54,15 @@ struct EntryDrillThroughSheet: View {
                 Label("Close", systemImage: "xmark")
                     .font(OmegaTheme.font(.meta, .semibold))
                     .foregroundColor(theme.accentColor)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, OmegaTheme.Spacing.ms)
+                    .padding(.vertical, OmegaTheme.Spacing.sm)
                     .background(Capsule().fill(theme.accentColor.opacity(0.14)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close \(contextTitle)")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, OmegaTheme.Spacing.l)
+        .padding(.vertical, OmegaTheme.Spacing.ms)
         .background(theme.cardColor.opacity(0.22))
     }
 
@@ -88,13 +88,13 @@ struct EntryDrillThroughSheet: View {
                     .font(OmegaTheme.font(.caption))
                     .foregroundColor(theme.secondaryTextColor)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 310)
+                    .frame(maxWidth: OmegaTheme.scaled(310))
                 Button("Close", action: { dismiss() })
                     .buttonStyle(.bordered)
                     .tint(theme.accentColor)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(32)
+            .padding(OmegaTheme.Spacing.xxl)
         }
     }
 }

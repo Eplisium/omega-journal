@@ -46,7 +46,7 @@ struct OnThisDayView: View {
                     }
                 }
             }
-            .padding(32)
+            .padding(OmegaTheme.Spacing.xxl)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(theme.backgroundColor)
@@ -61,7 +61,7 @@ struct OnThisDayView: View {
             ZStack {
                 Circle()
                     .fill(Color.teal.opacity(0.12))
-                    .frame(width: 90, height: 90)
+                    .frame(width: OmegaTheme.scaled(90), height: OmegaTheme.scaled(90))
                 Image(systemName: "calendar.badge.clock")
                     .font(OmegaTheme.font(.display, .light))
                     .foregroundColor(.teal.opacity(0.7))
@@ -74,7 +74,7 @@ struct OnThisDayView: View {
                     .font(OmegaTheme.font(.body))
                     .foregroundColor(.secondary.opacity(0.7))
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 360)
+                    .frame(maxWidth: OmegaTheme.scaled(360))
             }
             HStack(spacing: 10) {
                 if let onWriteToday {
@@ -91,7 +91,7 @@ struct OnThisDayView: View {
                         Label("Browse the calendar", systemImage: "calendar")
                             .font(OmegaTheme.font(.body, .medium))
                             .foregroundColor(theme.accentColor)
-                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .padding(.horizontal, OmegaTheme.Spacing.ml).padding(.vertical, OmegaTheme.Spacing.ms)
                             .background(Capsule().strokeBorder(theme.accentColor.opacity(0.45), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
@@ -99,7 +99,7 @@ struct OnThisDayView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.top, 40)
+        .padding(.top, OmegaTheme.Spacing.xxxl)
     }
 
     private func memoryCard(_ entry: JournalEntry) -> some View {
@@ -138,21 +138,21 @@ struct OnThisDayView: View {
                         Text("#\(tag)")
                             .font(OmegaTheme.font(.meta, .medium))
                             .foregroundColor(theme.accentColor.opacity(0.85))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, OmegaTheme.Spacing.s)
+                            .padding(.vertical, OmegaTheme.Spacing.xs)
                             .background(theme.accentColor.opacity(0.10))
                             .clipShape(Capsule())
                     }
                 }
             }
 
-            Text(entry.isHidden && !biometricAuth.isAuthenticated ? "Hidden · unlock to read" : entry.preview)
+            Text(entry.isHidden && !biometricAuth.isAuthenticated ? "Hidden · unlock to read" : entry.rowPreview)
                 .font(OmegaTheme.font(.bodyLarge))
                 .foregroundColor(.secondary)
                 .lineLimit(4)
                 .lineSpacing(3)
         }
-        .padding(20)
+        .padding(OmegaTheme.Spacing.lg)
         .background(
             RoundedRectangle(cornerRadius: OmegaTheme.cardRadius)
                 .fill(theme.cardColor.opacity(0.5))

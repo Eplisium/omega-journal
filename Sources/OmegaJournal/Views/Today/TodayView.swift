@@ -17,7 +17,7 @@ struct TodayHeroContent: Equatable {
 
     init(entry: JournalEntry, hiddenLocked: Bool) {
         isMasked = !ContentMasking.canShowContent(isHidden: entry.isHidden, hiddenLocked: hiddenLocked)
-        preview = isMasked ? Self.maskedPreview : entry.preview
+        preview = isMasked ? Self.maskedPreview : entry.rowPreview
         tags = isMasked ? [] : entry.tags
         let words = entry.wordCount
         wordCountText = isMasked ? nil : "\(words.formatted()) \(words == 1 ? "word" : "words")"
@@ -72,10 +72,10 @@ struct TodayView: View {
 
                 if !recent.isEmpty { recentWriting(recent) }
             }
-            .padding(.horizontal, 40)
-            .padding(.vertical, 36)
+            .padding(.horizontal, OmegaTheme.Spacing.xxxl)
+            .padding(.vertical, OmegaTheme.Spacing.xxxl)
             // A readable column, centred: the page no longer stretches cards edge to edge.
-            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: OmegaTheme.scaled(760), alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollContentBackground(.hidden)
@@ -170,14 +170,14 @@ struct TodayView: View {
 
             goalProgress
         }
-        .padding(26)
+        .padding(OmegaTheme.Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.sheet, style: .continuous)
                 .fill(theme.cardColor.opacity(0.62))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.sheet, style: .continuous)
                 .strokeBorder(theme.accentColor.opacity(0.16), lineWidth: 1)
         )
     }
@@ -249,14 +249,14 @@ struct TodayView: View {
 
             goalProgress
         }
-        .padding(24)
+        .padding(OmegaTheme.Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.sheet, style: .continuous)
                 .fill(theme.cardColor.opacity(0.62))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.sheet, style: .continuous)
                 .strokeBorder(theme.accentColor.opacity(0.16), lineWidth: 1)
         )
     }
@@ -299,7 +299,7 @@ struct TodayView: View {
             }
             VStack(spacing: 0) {
                 ForEach(Array(recentEntries.enumerated()), id: \.element.id) { index, entry in
-                    if index > 0 { Divider().opacity(0.18).padding(.leading, 34) }
+                    if index > 0 { Divider().opacity(0.18).padding(.leading, OmegaTheme.Spacing.xxl) }
                     TodayQuietRow(face: entry.mood.face,
                                   title: entry.displayTitle,
                                   trailing: UIRowMetaFormat.dateText(for: entry.createdAt),
@@ -307,7 +307,7 @@ struct TodayView: View {
                         .accessibilityLabel("Open \(entry.displayTitle)")
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.cardColor.opacity(0.32)))
+            .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous).fill(theme.cardColor.opacity(0.32)))
         }
     }
 
@@ -316,7 +316,7 @@ struct TodayView: View {
                       title: "On this day: \(entry.displayTitle)",
                       trailing: entry.createdAt.formatted(.dateTime.year()),
                       isFavorite: false) { openEntry(entry) }
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.cardColor.opacity(0.32)))
+            .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous).fill(theme.cardColor.opacity(0.32)))
             .accessibilityLabel("Open memory from this day: \(entry.displayTitle)")
     }
 
@@ -389,14 +389,14 @@ private struct TodayQuietRow: View {
                             .foregroundColor(theme.accentColor)
                     }
                 }
-                .frame(width: 22)
+                .frame(width: OmegaTheme.scaled(22))
                 .accessibilityHidden(true)
                 Text(title)
                     .font(OmegaTheme.font(.body, .medium, design: .serif))
                     .foregroundColor(theme.titleTextColor)
                     .lineLimit(1)
                 if isFavorite {
-                    Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundColor(.yellow)
+                    Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundColor(theme.favoriteColor)
                         .accessibilityHidden(true)
                 }
                 Spacer(minLength: 8)
@@ -409,10 +409,10 @@ private struct TodayQuietRow: View {
                     .foregroundColor(theme.secondaryTextColor.opacity(hover ? 0.9 : 0.4))
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
+            .padding(.horizontal, OmegaTheme.Spacing.ml)
+            .padding(.vertical, OmegaTheme.Spacing.m)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
                     .fill(hover ? theme.cardColor.opacity(0.55) : .clear)
             )
             .contentShape(Rectangle())
@@ -431,7 +431,8 @@ private struct TodayGoalRow: View {
             HStack(spacing: 6) {
                 Image(systemName: goal.isComplete ? "checkmark.circle.fill" : goal.type.icon)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(goal.isComplete ? .green : theme.accentColor)
+                    .foregroundColor(goal.isComplete ? theme.successColor : theme.accentColor)
+                    .accessibilityHidden(true)
                 Text(goal.type.rawValue)
                     .font(OmegaTheme.font(.meta, .medium))
                     .foregroundColor(theme.bodyTextColor)
@@ -444,7 +445,7 @@ private struct TodayGoalRow: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(theme.secondaryTextColor.opacity(0.15))
                     Capsule()
-                        .fill(goal.isComplete ? Color.green : theme.accentColor)
+                        .fill(goal.isComplete ? theme.successColor : theme.accentColor)
                         .frame(width: max(2, proxy.size.width * goal.progress))
                 }
             }

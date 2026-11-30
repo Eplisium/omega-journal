@@ -40,13 +40,13 @@ struct FilterBar: View {
                     } label: {
                         Text(mood.face)
                             .font(OmegaTheme.font(.caption))
-                            .frame(width: 24, height: 22)
+                            .frame(width: OmegaTheme.scaled(24), height: OmegaTheme.scaled(22))
                             .background(
-                                RoundedRectangle(cornerRadius: 5)
+                                RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip)
                                     .fill(on ? mood.color.opacity(0.28) : theme.cardColor.opacity(0.5))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 5)
+                                RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip)
                                     .strokeBorder(on ? mood.color.opacity(0.7) : .clear, lineWidth: 1)
                             )
                     }
@@ -110,8 +110,8 @@ struct FilterBar: View {
                                 Text("#\(tag)")
                                     .font(OmegaTheme.font(.meta, on ? .semibold : .regular))
                                     .foregroundColor(on ? theme.accentColor : theme.secondaryTextColor)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2.5)
+                                    .padding(.horizontal, OmegaTheme.Spacing.sm)
+                                    .padding(.vertical, OmegaTheme.Spacing.xxs)
                                     .background(
                                         Capsule().fill(on ? theme.accentColor.opacity(0.2) : theme.cardColor.opacity(0.5))
                                     )
@@ -125,8 +125,8 @@ struct FilterBar: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, OmegaTheme.Spacing.m)
+        .padding(.vertical, OmegaTheme.Spacing.ms)
         .background(theme.cardColor.opacity(0.35))
     }
 
@@ -139,8 +139,8 @@ struct FilterBar: View {
             }
             .fixedSize()
             .foregroundColor(binding.wrappedValue ? theme.accentColor : theme.secondaryTextColor)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
+            .padding(.horizontal, OmegaTheme.Spacing.sm)
+            .padding(.vertical, OmegaTheme.Spacing.xs)
             .background(
                 Capsule().fill(binding.wrappedValue ? theme.accentColor.opacity(0.18) : theme.cardColor.opacity(0.5))
             )
