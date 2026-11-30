@@ -230,6 +230,8 @@ struct W2EngReleaseToolingTests {
             #expect(!files.contains(cruft), "\(cruft) is tracked")
         }
         #expect(!files.contains { $0.hasPrefix("dist/") || $0.hasSuffix(".dSYM.zip") || $0.hasSuffix(".log") })
+        // Agent plans and notes can quote real journal text (.hermes/ is ignored for that reason).
+        #expect(!files.contains { $0.hasPrefix(".hermes/") || $0.hasPrefix(".windop/") }, "agent state is tracked")
     }
 
     @Test("migration fixtures are up to date with their generator")
