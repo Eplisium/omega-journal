@@ -99,19 +99,37 @@ enum SmartAssist {
         return nil
     }
 
+    /// The opt-in that lets writing help and Ask read hidden entries while
+    /// they are unlocked (default off).
+    static func includesHidden(_ db: DatabaseManager = .shared) -> Bool {
+        db.bool(W2EditAssistPrivacy.includeHiddenKey)
+    }
+
+    static func setIncludesHidden(_ on: Bool, db: DatabaseManager = .shared) {
+        db.setBool(W2EditAssistPrivacy.includeHiddenKey, on)
+        NotificationCenter.default.post(name: .smartAssistSettingChanged, object: nil)
+    }
+
+    /// The one hidden-entry rule of every assist surface, right now.
+    static func hiddenAllowed(_ db: DatabaseManager = .shared, unlocked: Bool? = nil) -> Bool {
+        W2EditAssistPrivacy.allowsHidden(unlocked: unlocked ?? BiometricAuth.shared.isAuthenticated,
+                                         optedIn: includesHidden(db))
+    }
+
     /// Whether the editor should show writing help for this entry at all.
     static func isOffered(for entry: JournalEntry, db: DatabaseManager = .shared) -> Bool {
-        AssistEntryPoint.isOffered(enabled: isEnabled(db), available: availability.isAvailable, isHidden: entry.isHidden)
+        AssistEntryPoint.isOffered(enabled: isEnabled(db), available: availability.isAvailable,
+                                   isHidden: entry.isHidden && !hiddenAllowed(db))
     }
 
     /// Pure gate used before any text reaches the model — tested directly.
-    static func gate(entry: JournalEntry, enabled: Bool) throws {
-        try gate(body: entry.body, isHidden: entry.isHidden, enabled: enabled)
+    static func gate(entry: JournalEntry, enabled: Bool, hiddenAllowed: Bool = false) throws {
+        try gate(body: entry.body, isHidden: entry.isHidden, enabled: enabled, hiddenAllowed: hiddenAllowed)
     }
 
-    static func gate(body: String, isHidden: Bool, enabled: Bool) throws {
+    static func gate(body: String, isHidden: Bool, enabled: Bool, hiddenAllowed: Bool = false) throws {
         guard enabled else { throw SmartAssistError.disabled }
-        guard !isHidden else { throw SmartAssistError.hiddenEntry }
+        guard !isHidden || hiddenAllowed else { throw SmartAssistError.hiddenEntry }
         guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SmartAssistError.emptyEntry }
     }
 
@@ -125,35 +143,37 @@ enum SmartAssist {
         TITLE: a short title (max 8 words)
         TAGS: up to 4 lowercase single-word tags, comma separated
         SUMMARY: one gentle sentence summarising the entry, speaking to the writer as "you"
+        \(W2EditAssistPrivacy.dataOnlyInstruction)
         """
 
     static let followUpInstructions = """
         You help a person reflect in their private journal. Read their entry and reply with up to three short, \
         open, kind follow-up questions that would help them explore what they wrote more deeply. \
-        Speak to them as "you". One question per line, nothing else: no numbering, no preamble.
+        Speak to them as "you". One question per line, nothing else: no numbering, no preamble. \
+        \(W2EditAssistPrivacy.dataOnlyInstruction)
         """
 
     // MARK: Requests
 
     /// Title, tags and a one-line summary for the draft body (never the title or stamp).
-    static func suggestTitleTags(body: String, isHidden: Bool, enabled: Bool,
+    static func suggestTitleTags(body: String, isHidden: Bool, enabled: Bool, hiddenAllowed: Bool = false,
                                  availability: SmartAssistAvailability = SmartAssist.availability,
                                  model: AssistLanguageModel? = nil) async throws -> AssistTitleTagSuggestion {
-        try gate(body: body, isHidden: isHidden, enabled: enabled)
+        try gate(body: body, isHidden: isHidden, enabled: enabled, hiddenAllowed: hiddenAllowed)
         let model = try resolve(model, availability: availability)
-        let raw = try await run(model, instructions: titleTagsInstructions, prompt: AssistEntryPoint.modelInput(body: body))
+        let raw = try await run(model, instructions: titleTagsInstructions, prompt: W2EditAssistPrivacy.entryBlock(AssistEntryPoint.modelInput(body: body)))
         let parsed = AssistResponseParser.parseTitleTags(raw)
         if parsed.isEmpty { throw SmartAssistError.failed("Writing help didn't come up with anything this time. Try again.") }
         return parsed
     }
 
     /// 1–3 follow-up questions about the draft body.
-    static func followUpQuestions(body: String, isHidden: Bool, enabled: Bool,
+    static func followUpQuestions(body: String, isHidden: Bool, enabled: Bool, hiddenAllowed: Bool = false,
                                   availability: SmartAssistAvailability = SmartAssist.availability,
                                   model: AssistLanguageModel? = nil) async throws -> [String] {
-        try gate(body: body, isHidden: isHidden, enabled: enabled)
+        try gate(body: body, isHidden: isHidden, enabled: enabled, hiddenAllowed: hiddenAllowed)
         let model = try resolve(model, availability: availability)
-        let raw = try await run(model, instructions: followUpInstructions, prompt: AssistEntryPoint.modelInput(body: body))
+        let raw = try await run(model, instructions: followUpInstructions, prompt: W2EditAssistPrivacy.entryBlock(AssistEntryPoint.modelInput(body: body)))
         let questions = AssistFollowUps.parse(raw)
         if questions.isEmpty { throw SmartAssistError.failed("No questions came up this time. Try again.") }
         return questions
@@ -175,7 +195,7 @@ enum SmartAssist {
     /// Legacy entry point: suggestion for a stored entry.
     static func suggest(for entry: JournalEntry, db: DatabaseManager = .shared) async throws -> SmartSuggestion {
         try await suggestTitleTags(body: EntryStampCodec.split(entry.body).rest, isHidden: entry.isHidden,
-                                   enabled: isEnabled(db))
+                                   enabled: isEnabled(db), hiddenAllowed: hiddenAllowed(db))
     }
 
     // MARK: Plumbing

@@ -29,7 +29,7 @@ extension JournalViewModel {
         let stored = db.getSetting(Self.activeJournalSettingKey)
         activeJournalId = (!stored.isEmpty && journals.contains { $0.id == stored }) ? stored : nil
         smartFolders = SmartFolderStore.decode(db.getSetting(SmartFolderStore.settingKey))
-        recentSearches = RecentSearches.decode(db.getSetting(RecentSearches.settingKey))
+        loadRecentSearches()
         // Saved searches become smart folders once (idempotent): later deletions of a folder
         // also delete its saved search, so nothing is resurrected.
         let moodValues = Dictionary(uniqueKeysWithValues: Mood.allCases.map { ($0.label, $0.rawValue) })
@@ -43,12 +43,26 @@ extension JournalViewModel {
     }
 
     /// Recomputes derived organization state (tag colors/tree, smart-folder and journal counts).
+    /// Each published value is only assigned when it really changed: every
+    /// write wakes the sidebar and the window shell.
     func refreshOrganization() {
-        tagColors = db.tagColors()
+        let colors = db.tagColors()
+        if colors != tagColors { tagColors = colors }
         let locked = hiddenLocked
         organizationDerivedLocked = locked
         let visible = entries.filter { ContentMasking.canShowContent(isHidden: $0.isHidden, hiddenLocked: locked) }
-        tagTree = TagTree.build(entryTags: visible.map(\.tags))
+        let tree = TagTree.build(entryTags: visible.map(\.tags))
+        if tree != tagTree { tagTree = tree }
+        refreshSmartFolderCounts()
+        let notebookCounts = db.journalEntryCounts(includeHidden: !locked)
+        if notebookCounts != journalCounts { journalCounts = notebookCounts }
+        SpotlightIndexer.shared.scheduleReindex(db: db)
+    }
+
+    /// Smart-folder badge counts only (a saved prose edit can move them; it
+    /// cannot move tags, the tag tree or notebook counts).
+    func refreshSmartFolderCounts() {
+        let locked = hiddenLocked
         var counts: [String: Int] = [:]
         if !smartFolders.isEmpty {
             let records = entries.map(\.searchRecord)
@@ -56,9 +70,7 @@ extension JournalViewModel {
                 counts[folder.id] = Self.smartFolderMatches(folder, records: records, pool: entries, hiddenLocked: locked).count
             }
         }
-        smartFolderCounts = counts
-        journalCounts = db.journalEntryCounts(includeHidden: !locked)
-        SpotlightIndexer.shared.scheduleReindex(db: db)
+        if counts != smartFolderCounts { smartFolderCounts = counts }
     }
 
     // MARK: - Smart folders
@@ -136,12 +148,12 @@ extension JournalViewModel {
         let next = RecentSearches.adding(query, to: recentSearches)
         guard next != recentSearches else { return }
         recentSearches = next
-        db.setSetting(RecentSearches.settingKey, value: RecentSearches.encode(next))
+        persistRecentSearches(next)
     }
 
     func clearRecentSearches() {
         recentSearches = []
-        db.setSetting(RecentSearches.settingKey, value: "[]")
+        persistRecentSearches([])
     }
 
     // MARK: - Operator search

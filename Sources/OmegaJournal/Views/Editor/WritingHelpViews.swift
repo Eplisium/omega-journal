@@ -35,13 +35,15 @@ final class WritingHelpModel {
         self.availabilityOverride = availability
     }
 
-    func start(body: String, isHidden: Bool, enabled: Bool, currentTitle: String, currentTags: [String]) {
+    func start(body: String, isHidden: Bool, enabled: Bool, currentTitle: String, currentTags: [String],
+               hiddenAllowed: Bool = false) {
         task?.cancel()
         phase = .loading
         let availability = availabilityOverride ?? SmartAssist.availability
         task = Task { [model] in
             do {
                 let s = try await SmartAssist.suggestTitleTags(body: body, isHidden: isHidden, enabled: enabled,
+                                                               hiddenAllowed: hiddenAllowed,
                                                                availability: availability, model: model)
                 guard !Task.isCancelled else { return }
                 choice = .defaults(for: s, currentTitle: currentTitle, currentTags: currentTags)
@@ -89,13 +91,14 @@ final class GoDeeperModel {
         self.availabilityOverride = availability
     }
 
-    func start(body: String, isHidden: Bool, enabled: Bool) {
+    func start(body: String, isHidden: Bool, enabled: Bool, hiddenAllowed: Bool = false) {
         task?.cancel()
         phase = .loading
         let availability = availabilityOverride ?? SmartAssist.availability
         task = Task { [model] in
             do {
                 let q = try await SmartAssist.followUpQuestions(body: body, isHidden: isHidden, enabled: enabled,
+                                                                hiddenAllowed: hiddenAllowed,
                                                                 availability: availability, model: model)
                 guard !Task.isCancelled else { return }
                 phase = .ready(q)

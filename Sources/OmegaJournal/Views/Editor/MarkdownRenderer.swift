@@ -23,6 +23,9 @@ nonisolated struct MarkdownRenderStyle {
     var resolvedLinkTitles: Set<String>? = nil
     /// Font design for body text (serif by default).
     var fontDesign: Font.Design = .serif
+    /// Multiplies every text size (1 = the reader's 16 pt body). The reader
+    /// sets it from the editor's text size so both modes show the same size.
+    var textScale: CGFloat = 1
 
     static let `default` = MarkdownRenderStyle()
 
@@ -124,18 +127,18 @@ nonisolated enum MarkdownRenderer {
             let glyphs = ["\u{2022}", "\u{25E6}", "\u{25AA}"]
             var marker = AttributedString(indent(level) + glyphs[level % glyphs.count] + "  ")
             marker.foregroundColor = style.mutedColor
-            marker.font = .system(size: 16, design: style.fontDesign)
+            marker.font = .system(size: 16 * style.textScale, design: style.fontDesign)
             return marker + inline(text, size: 16, weight: .regular, style: style)
 
         case let .ordered(level, number, delimiter, text):
             var marker = AttributedString(indent(level) + number + delimiter + " ")
             marker.foregroundColor = style.mutedColor
-            marker.font = .system(size: 16, design: style.fontDesign)
+            marker.font = .system(size: 16 * style.textScale, design: style.fontDesign)
             return marker + inline(text, size: 16, weight: .regular, style: style)
 
         case let .task(level, done, text):
             var box = AttributedString(indent(level) + (done ? "\u{2611}" : "\u{2610}"))
-            box.font = .system(size: 16, design: style.fontDesign)
+            box.font = .system(size: 16 * style.textScale, design: style.fontDesign)
             box.foregroundColor = done ? style.mutedColor : style.linkColor
             if style.interactiveTasks, let url = MarkdownLogic.taskURL(line: item.line) {
                 box.link = url
@@ -149,7 +152,7 @@ nonisolated enum MarkdownRenderer {
 
         case let .codeFence(_, lines):
             var out = AttributedString(lines.isEmpty ? " " : lines.map { $0.isEmpty ? " " : $0 }.joined(separator: "\n"))
-            out.font = .system(size: 14, design: .monospaced)
+            out.font = .system(size: 14 * style.textScale, design: .monospaced)
             out.foregroundColor = style.codeColor
             out.backgroundColor = style.codeColor.opacity(0.08)
             return out
@@ -220,6 +223,7 @@ nonisolated enum MarkdownRenderer {
         var edits: [(Range<AttributedString.Index>, InlinePresentationIntent?, URL?)] = []
         for run in attr.runs { edits.append((run.range, run.inlinePresentationIntent, run.link)) }
 
+        let size = size * style.textScale
         for (range, intent, link) in edits {
             let i = intent ?? []
             if i.contains(.code) {

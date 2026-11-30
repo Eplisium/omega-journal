@@ -133,7 +133,9 @@ struct W1EditorAskJournalTests {
     func clearsOnLock() async {
         var locked = false
         let fake = W1EditorFakeModel(reply: "It was a secret [1].")
-        let model = AskJournalModel(model: fake, availability: .available, isHiddenLocked: { locked })
+        // Hidden entries feed Ask only while unlocked AND opted in (W2 editor rule).
+        let model = AskJournalModel(model: fake, availability: .available, isHiddenLocked: { locked },
+                                    includesHidden: { true })
         model.question = "secret"
         model.ask(records: Self.records, enabled: true, now: Self.now)
         await model.waitForCompletion()

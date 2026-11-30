@@ -3,7 +3,7 @@ import OmegaJournalCore
 
 // MARK: - Writing Goals
 
-struct WritingGoal: Identifiable {
+struct WritingGoal: Identifiable, Equatable {
     enum GoalType: String, CaseIterable {
         case dailyWords = "Daily Words"
         case dailyEntries = "Daily Entries"
@@ -148,12 +148,13 @@ final class GoalManager {
         let weeklyWords = db.wordCountSum(since: weekStart, until: end, includeHidden: unlocked)
         let weeklyEntryCount = db.entryCount(since: weekStart, until: end, includeHidden: unlocked)
 
-        goals = [
+        let next: [WritingGoal] = [
             .goal(for: .dailyWords, target: dailyWordsTarget, current: dailyWords),
             .goal(for: .dailyEntries, target: dailyEntriesTarget, current: dailyEntryCount),
             .goal(for: .weeklyEntries, target: weeklyEntriesTarget, current: weeklyEntryCount),
             .goal(for: .weeklyWords, target: weeklyWordsTarget, current: weeklyWords),
         ]
+        if next != goals { goals = next }
     }
 
     func updateGoal(type: WritingGoal.GoalType, target: Int) {

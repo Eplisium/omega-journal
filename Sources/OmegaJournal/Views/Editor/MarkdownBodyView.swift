@@ -13,6 +13,9 @@ struct MarkdownBodyView: View {
     var db: DatabaseManager? = nil
     /// (source line, new width) — nil disables the resize menu (e.g. trash).
     var onResizeImage: ((Int, Int?) -> Void)? = nil
+    /// Generation of `style.resolvedLinkTitles` (`W2EditReaderCache`). Non-nil
+    /// turns on the render cache: the same text + styling is parsed once.
+    var titlesGeneration: Int? = nil
 
     private enum Piece: Identifiable {
         case markdown(line: Int, text: String)
@@ -47,7 +50,7 @@ struct MarkdownBodyView: View {
             ForEach(pieces()) { piece in
                 switch piece {
                 case let .markdown(line, text):
-                    segmentsView(MarkdownRenderer.renderSegments(text, style: style, lineOffset: line))
+                    segmentsView(renderedSegments(text, lineOffset: line))
                 case let .image(line, ref):
                     if let db {
                         InlineAttachmentImage(
@@ -61,6 +64,14 @@ struct MarkdownBodyView: View {
                 }
             }
         }
+    }
+
+    private func renderedSegments(_ text: String, lineOffset: Int) -> [MarkdownRenderer.Segment] {
+        guard let titlesGeneration else {
+            return MarkdownRenderer.renderSegments(text, style: style, lineOffset: lineOffset)
+        }
+        return W2EditReaderCache.renderSegments(text, style: style, lineOffset: lineOffset,
+                                                titlesGeneration: titlesGeneration)
     }
 
     @ViewBuilder

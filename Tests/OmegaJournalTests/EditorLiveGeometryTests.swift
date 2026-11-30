@@ -93,7 +93,11 @@ struct EditorLiveGeometryTests {
             settle(window, hosting)
             let (scroll, text) = try #require(editor(in: hosting))
             #expect(abs(text.frame.width - scroll.contentSize.width) <= 1, "size \(size): text view \(text.frame.width) vs \(scroll.contentSize.width)")
-            let used = text.layoutManager!.usedRect(for: text.textContainer!)
+            // The editor runs on TextKit 2; reading `layoutManager` would
+            // switch it to TextKit 1, so measure through the TextKit 2 API.
+            let tlm = try #require(text.textLayoutManager, "editor fell back to TextKit 1")
+            tlm.ensureLayout(for: tlm.documentRange)
+            let used = tlm.usageBoundsForTextContainer
             #expect(used.maxX <= text.textContainer!.size.width + 1, "size \(size): glyphs past the container")
         }
     }

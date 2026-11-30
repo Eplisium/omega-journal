@@ -416,13 +416,30 @@ enum MemoTranscription {
 /// the Mac. The decrypted audio is written to the private temp folder for the
 /// recognizer and deleted as soon as it finishes.
 final class SpeechMemoTranscriber: MemoTranscriber {
+    /// Test seams: the recognizer call (default: on-device `SFSpeechRecognizer`)
+    /// and whether availability / permission are checked first.
+    typealias Recognize = @Sendable (URL) async throws -> String
+    private let recognizeOverride: Recognize?
+    private let checksAccess: Bool
+
+    init(recognize: Recognize? = nil, checksAccess: Bool = true) {
+        recognizeOverride = recognize
+        self.checksAccess = checksAccess
+    }
+
+    /// Cancelling the calling task cancels the recognition task and deletes
+    /// the decrypted audio at once (it used to keep running, holding the
+    /// plaintext file, until the recognizer finished on its own).
     func transcribe(audio: Data) async throws -> String {
-        if case .unavailable(let why) = MemoTranscription.availability { throw MemoTranscriptionError.unavailable(why) }
-        switch await Self.authorization() {
-        case .authorized: break
-        case .denied, .restricted: throw MemoTranscriptionError.denied
-        default: throw MemoTranscriptionError.denied
+        if checksAccess {
+            if case .unavailable(let why) = MemoTranscription.availability { throw MemoTranscriptionError.unavailable(why) }
+            switch await Self.authorization() {
+            case .authorized: break
+            case .denied, .restricted: throw MemoTranscriptionError.denied
+            default: throw MemoTranscriptionError.denied
+            }
         }
+        try Task.checkCancellation()
         let url = try MemoTempFiles.makeURL(prefix: MemoTempFiles.transcribePrefix)
         MemoTempFiles.markActive(url)
         defer {
@@ -431,6 +448,8 @@ final class SpeechMemoTranscriber: MemoTranscriber {
         }
         do { try audio.write(to: url, options: .atomic) } catch { throw MemoTranscriptionError.unreadable }
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        try Task.checkCancellation()
+        if let recognizeOverride { return try await recognizeOverride(url) }
         return try await Self.recognize(fileURL: url, locale: .current)
     }
 
@@ -451,26 +470,20 @@ final class SpeechMemoTranscriber: MemoTranscriber {
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         request.addsPunctuation = true
-        let once = ResumeOnce()
-        return try await withCheckedThrowingContinuation { continuation in
-            _ = recognizer.recognitionTask(with: request) { result, error in
+        return try await W2EditCancellableRecognition.run { finish in
+            let task = recognizer.recognitionTask(with: request) { result, error in
                 if let result, result.isFinal {
-                    if once.claim() { continuation.resume(returning: result.bestTranscription.formattedString) }
+                    finish(.success(result.bestTranscription.formattedString))
                 } else if error != nil {
                     // "No speech detected" also arrives as an error.
-                    if once.claim() { continuation.resume(throwing: MemoTranscriptionError.nothingHeard) }
+                    finish(.failure(MemoTranscriptionError.nothingHeard))
                 }
                 withExtendedLifetime(recognizer) {}
             }
+            return { task.cancel() }
         }
     }
 
-    /// Resumes a continuation exactly once from the recognizer's callback queue.
-    nonisolated private final class ResumeOnce: @unchecked Sendable {
-        private let lock = NSLock()
-        private var done = false
-        func claim() -> Bool { lock.withLock { if done { return false }; done = true; return true } }
-    }
 }
 
 /// State for one transcription request (memo row popover or editor sheet).

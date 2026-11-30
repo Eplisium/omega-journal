@@ -104,8 +104,11 @@ struct ArchiveTrashLifecycleTests {
         var renamedArchiveEntry = try #require(vm.editingEntry)
         renamedArchiveEntry.title = "Renamed lifecycle entry"
         vm.autoSave(renamedArchiveEntry)
-        #expect(vm.archivedEntries.first(where: { $0.id == first.id })?.title == "Renamed lifecycle entry")
+        // W2 editor: the keystroke path only queues the draft; readers by id
+        // see it at once, the Archive card is patched when the save lands.
+        #expect(vm.entry(id: first.id)?.title == "Renamed lifecycle entry")
         vm.flushPendingSave()
+        #expect(vm.archivedEntries.first(where: { $0.id == first.id })?.title == "Renamed lifecycle entry")
         #expect(vm.db.fetchEntry(id: first.id)?.title == "Renamed lifecycle entry")
         vm.stopEditing()
 

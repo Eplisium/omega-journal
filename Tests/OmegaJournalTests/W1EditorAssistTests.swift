@@ -148,7 +148,8 @@ struct W1EditorAssistTests {
         let s = try await SmartAssist.suggestTitleTags(body: "I walked to the river.", isHidden: false, enabled: true,
                                                        availability: .available, model: fake)
         #expect(s.title == "Walk" && s.tags == ["walk"])
-        #expect(fake.prompts == ["I walked to the river."])
+        // Journal text travels as data inside an <entry> block (W2 editor).
+        #expect(fake.prompts == [W2EditAssistPrivacy.entryBlock("I walked to the river.")])
 
         await #expect(throws: SmartAssistError.hiddenEntry) {
             _ = try await SmartAssist.suggestTitleTags(body: "secret", isHidden: true, enabled: true, availability: .available, model: fake)

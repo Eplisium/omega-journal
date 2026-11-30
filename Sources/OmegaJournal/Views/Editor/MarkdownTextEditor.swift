@@ -250,6 +250,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
     var isFocusMode: Bool = false
     /// Max text column width in points (0 = fill the pane); the column is centred.
     var columnWidth: Double = 0
+    /// See `OmegaTextView.minimumSideInset`.
+    var minimumSideInset: CGFloat = 8
     /// Slash / `[[` popover state changes (nil = hide).
     var onSuggestion: ((EditorSuggestion?) -> Void)?
     /// Navigation keys while a popover is showing. Return true when consumed.
@@ -293,7 +295,13 @@ struct MarkdownTextEditor: NSViewRepresentable {
     static func makeScrollableTextView() -> (NSScrollView, OmegaTextView) {
         let scrollView = WrappingScrollView()
         let contentSize = scrollView.contentSize
-        let textView = OmegaTextView(frame: NSRect(origin: .zero, size: contentSize))
+        // TextKit 2 explicitly: viewport-based (non-contiguous) layout, so a
+        // long entry is never laid out end to end on open or per keystroke.
+        // Nothing below may touch `layoutManager` — that silently swaps the
+        // view back to TextKit 1 (see `W2EditTextKit`).
+        let textView = OmegaTextView(usingTextLayoutManager: true)
+        textView.frame = NSRect(origin: .zero, size: contentSize)
+        textView.installTextKit1FallbackHook()
         textView.minSize = NSSize(width: 0, height: contentSize.height)
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.isVerticallyResizable = true
@@ -327,6 +335,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 8, height: 12)
         textView.columnWidth = columnWidth
+        textView.minimumSideInset = minimumSideInset
         textView.padsForTypewriter = isTypewriterMode
         textView.string = text
         textView.selectionMemoryKey = selectionMemoryKey
@@ -374,6 +383,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         if let omega = textView as? OmegaTextView {
             omega.columnWidth = columnWidth
+            omega.minimumSideInset = minimumSideInset
             omega.padsForTypewriter = isTypewriterMode
         }
         context.coordinator.applyFocusDimming(to: textView)
@@ -451,16 +461,53 @@ struct MarkdownTextEditor: NSViewRepresentable {
                     return false
                 }
             }
-            noteEdit(range: affectedCharRange, replacementLength: (replacementString as NSString?)?.length ?? 0)
+            let removed = affectedCharRange.length > 0 && NSMaxRange(affectedCharRange) <= (textView.string as NSString).length
+                ? (textView.string as NSString).substring(with: affectedCharRange) : ""
+            noteEdit(range: affectedCharRange, replacementLength: (replacementString as NSString?)?.length ?? 0,
+                     fenceSensitive: W2EditFenceScan.hasFenceCharacter(removed)
+                        || W2EditFenceScan.hasFenceCharacter(replacementString ?? ""))
             return true
         }
 
         /// Records an edit (pre-edit `range` replaced by `replacementLength` UTF-16
         /// units) so the next highlight pass restyles only what changed.
-        func noteEdit(range: NSRange, replacementLength: Int) {
+        /// `fenceSensitive`: whether the removed or inserted text holds a
+        /// backtick or tilde (nil = unknown, e.g. a programmatic edit). An
+        /// edit known not to is the only kind that may skip the
+        /// whole-document fence scan.
+        func noteEdit(range: NSRange, replacementLength: Int, fenceSensitive: Bool? = nil) {
             let newRange = NSRange(location: range.location, length: replacementLength)
             if let d = dirtyRange { dirtyRange = NSUnionRange(d, newRange) } else { dirtyRange = newRange }
             pendingEdits.append((range.location, range.length, replacementLength))
+            if fenceSensitive != false { pendingEditsMayTouchFences = true }
+        }
+
+        /// Set by any pending edit that may have added or removed fence text.
+        private var pendingEditsMayTouchFences = false
+        /// Whole-document fence scans run / skipped (tests).
+        private(set) var fenceScanCount = 0
+        private(set) var fenceScanSkips = 0
+
+        /// The fence ranges after the pending edits without rescanning the
+        /// document, or nil when only a scan can tell: the edits may have
+        /// touched fence text (removed / inserted, or on the edited lines),
+        /// moved a range boundary, or touched a block that runs to the end of
+        /// the text (an open fence grows with typing at the end).
+        private func fastCodeRanges(in ns: NSString) -> [NSRange]? {
+            guard !pendingEditsMayTouchFences, !pendingEdits.isEmpty, let dirty = dirtyRange,
+                  NSMaxRange(dirty) <= ns.length else { return nil }
+            var textLen = lastTextLength
+            var ranges = lastCodeRanges
+            for e in pendingEdits {
+                if let last = ranges.last, NSMaxRange(last) == textLen, e.loc + e.oldLen >= last.location { return nil }
+                guard let moved = W2EditFenceScan.shift(ranges, editAt: e.loc, oldLength: e.oldLen,
+                                                        newLength: e.newLen) else { return nil }
+                ranges = moved
+                textLen += e.newLen - e.oldLen
+            }
+            guard textLen == ns.length else { return nil }
+            if W2EditFenceScan.hasFenceCharacter(ns.substring(with: ns.lineRange(for: dirty))) { return nil }
+            return ranges
         }
 
         /// Edits since the last pass, used to predict where unchanged code
@@ -567,13 +614,12 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         /// Caret rectangle in the scroll view's top-left-origin space.
         private func caretRect(in tv: NSTextView, at caret: Int) -> CGRect {
-            guard let lm = tv.layoutManager, let tc = tv.textContainer, let sv = tv.enclosingScrollView else { return .zero }
+            guard let sv = tv.enclosingScrollView else { return .zero }
             let length = (tv.string as NSString).length
             let ch = min(max(caret - 1, 0), max(length - 1, 0))
             var rect = CGRect.zero
-            if length > 0 {
-                let glyphs = lm.glyphRange(forCharacterRange: NSRange(location: ch, length: 1), actualCharacterRange: nil)
-                rect = lm.boundingRect(forGlyphRange: glyphs, in: tc)
+            if length > 0, let r = W2EditTextKit.boundingRect(in: tv, characterRange: NSRange(location: ch, length: 1)) {
+                rect = r
                 rect.origin.x = caret == 0 ? rect.minX : rect.maxX
             }
             rect.origin.x += tv.textContainerOrigin.x
@@ -593,17 +639,30 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         // MARK: Focus dimming (non-destructive: temporary attributes only)
 
+        /// What the last dimming pass applied (nil = nothing dimmed). Focus
+        /// mode off and nothing dimmed costs nothing per keystroke; on, the
+        /// sweep only re-runs when the active paragraph or length moved.
+        private var dimmed: (active: NSRange, length: Int)?
+        private(set) var focusSweepCount = 0
+
         func applyFocusDimming(to tv: NSTextView) {
-            guard let lm = tv.layoutManager else { return }
             let ns = tv.string as NSString
-            let full = NSRange(location: 0, length: ns.length)
-            lm.removeTemporaryAttribute(.foregroundColor, forCharacterRange: full)
-            guard parent.isFocusMode, ns.length > 0 else { return }
-            let active = WritingFocusLogic.paragraphRange(in: tv.string, caret: tv.selectedRange().location)
-            let dim = parent.palette.text.withAlphaComponent(0.3)
-            for r in WritingFocusLogic.dimRanges(textLength: ns.length, active: active) where r.length > 0 {
-                lm.addTemporaryAttribute(.foregroundColor, value: dim, forCharacterRange: r)
+            guard parent.isFocusMode, ns.length > 0 else {
+                if dimmed != nil {
+                    W2EditTextKit.clearDimming(in: tv)
+                    dimmed = nil
+                    focusSweepCount += 1
+                }
+                return
             }
+            let active = WritingFocusLogic.paragraphRange(in: tv.string, caret: tv.selectedRange().location)
+            if let dimmed, dimmed.active == active, dimmed.length == ns.length { return }
+            focusSweepCount += 1
+            W2EditTextKit.clearDimming(in: tv)
+            let dim = parent.palette.text.withAlphaComponent(0.3)
+            W2EditTextKit.dim(WritingFocusLogic.dimRanges(textLength: ns.length, active: active).filter { $0.length > 0 },
+                              color: dim, in: tv)
+            dimmed = (active, ns.length)
         }
 
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -717,10 +776,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         /// Keeps the caret vertically centred (typewriter scrolling).
         func centerCaret(in textView: NSTextView, scrollView: NSScrollView) {
-            guard let layoutManager = textView.layoutManager, let container = textView.textContainer else { return }
             let caret = textView.selectedRange()
-            let glyphRange = layoutManager.glyphRange(forCharacterRange: caret, actualCharacterRange: nil)
-            let rect = layoutManager.boundingRect(forGlyphRange: glyphRange, in: container)
+            guard let rect = W2EditTextKit.boundingRect(in: textView, characterRange: caret) else { return }
             let clamped = WritingFocusLogic.typewriterOffset(
                 caretMidY: Double(rect.midY + textView.textContainerOrigin.y),
                 viewportHeight: Double(scrollView.contentView.bounds.height),
@@ -750,12 +807,21 @@ struct MarkdownTextEditor: NSViewRepresentable {
         private func runHighlight(_ storage: NSTextStorage) {
             let ns = storage.string as NSString
             let fullRange = NSRange(location: 0, length: ns.length)
-            let codeRanges = MarkdownLogic.codeBlockRanges(in: storage.string)
-            if codeRanges != lastCodeRanges, codeRanges != predictedCodeRanges(),
-               codeRanges != predictedCodeRanges(growTrailing: true) { needsFullPass = true }
+            let codeRanges: [NSRange]
+            if !needsFullPass, let fast = fastCodeRanges(in: ns) {
+                // Plain prose edit: the fences only moved with the text.
+                codeRanges = fast
+                fenceScanSkips += 1
+            } else {
+                codeRanges = MarkdownLogic.codeBlockRanges(in: storage.string)
+                fenceScanCount += 1
+                if codeRanges != lastCodeRanges, codeRanges != predictedCodeRanges(),
+                   codeRanges != predictedCodeRanges(growTrailing: true) { needsFullPass = true }
+            }
             lastCodeRanges = codeRanges
             lastTextLength = ns.length
             pendingEdits.removeAll()
+            pendingEditsMayTouchFences = false
 
             var target = fullRange
             if !needsFullPass, let dirty = dirtyRange, NSMaxRange(dirty) <= ns.length, dirty.length < 20_000 {
@@ -1013,6 +1079,10 @@ final class OmegaTextView: NSTextView {
     var columnWidth: Double = 0 { didSet { if oldValue != columnWidth { refreshInsets() } } }
     /// Typewriter mode pads the document so the first/last lines can reach the vertical centre.
     var padsForTypewriter = false { didSet { if oldValue != padsForTypewriter { refreshInsets() } } }
+    /// Smallest side inset (points) when the column is wider than the view.
+    /// The editor uses the reader's edge inset minus line-fragment padding so
+    /// text starts at the same x in both modes.
+    var minimumSideInset: CGFloat = 8 { didSet { if oldValue != minimumSideInset { refreshInsets() } } }
 
     override func setFrameSize(_ newSize: NSSize) {
         var size = newSize
@@ -1028,7 +1098,7 @@ final class OmegaTextView: NSTextView {
 
     func refreshInsets() {
         let col = WritingFocusLogic.clampedColumnWidth(columnWidth)
-        let width: CGFloat = col > 0 ? max(8, (bounds.width - CGFloat(col)) / 2) : 8
+        let width: CGFloat = col > 0 ? max(minimumSideInset, (bounds.width - CGFloat(col)) / 2) : minimumSideInset
         let viewport = enclosingScrollView?.contentView.bounds.height ?? 0
         let height: CGFloat = padsForTypewriter && viewport > 0 ? max(12, viewport / 2) : 12
         if abs(textContainerInset.width - width) > 0.5 || abs(textContainerInset.height - height) > 0.5 {

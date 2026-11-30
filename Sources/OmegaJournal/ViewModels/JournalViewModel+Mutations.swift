@@ -20,6 +20,8 @@ extension JournalViewModel {
         var u = entry; u.isPinned.toggle(); u.updatedAt = Date()
         db.saveEntry(u)
         updateEntry(u)
+        let id = u.id, was = entry.isPinned
+        registerLibraryUndo(u.isPinned ? "Pin" : "Unpin") { $0.undoSetPinned(id: id, pinned: was) }
         showToast(u.isPinned ? "Pinned" : "Unpinned")
     }
 
@@ -28,6 +30,8 @@ extension JournalViewModel {
         var u = entry; u.isFavorite.toggle(); u.updatedAt = Date()
         db.saveEntry(u)
         updateEntry(u)
+        let id = u.id, was = entry.isFavorite
+        registerLibraryUndo(u.isFavorite ? "Favorite" : "Unfavorite") { $0.undoSetFavorite(id: id, favorite: was) }
         showToast(u.isFavorite ? "Added to favorites" : "Removed from favorites")
     }
 
@@ -38,6 +42,10 @@ extension JournalViewModel {
         unsavedSnapshots[u.id]?.mood = mood
         db.saveEntry(u)
         updateEntry(u)
+        if entry.mood != mood {
+            let id = u.id, previous = entry.mood
+            registerLibraryUndo("Change Mood") { $0.undoSetMood(id: id, mood: previous) }
+        }
     }
 
     // MARK: - Targeted refresh
@@ -114,6 +122,8 @@ extension JournalViewModel {
         if editingEntryId == entry.id { editingEntryId = nil }
         relocateEntries([entry.id])
         pushUndo(.restoreTrashed(ids: [entry.id]))
+        let ids = [entry.id]
+        registerLibraryUndo("Move to Trash") { $0.undoTrash(ids: ids) }
         showToast(message, actionLabel: "Undo")
     }
 
@@ -123,6 +133,8 @@ extension JournalViewModel {
         if selectedEntryId == entry.id { selectedEntryId = nil }
         if editingEntryId == entry.id { editingEntryId = nil }
         relocateEntries([entry.id])
+        let ids = [entry.id]
+        registerLibraryUndo("Restore Entry") { $0.redoTrash(ids: ids) }
         showToast("Restored “\(entry.displayTitle)”")
     }
 
@@ -166,6 +178,8 @@ extension JournalViewModel {
         if selectedEntryId == entry.id { selectedEntryId = nil }
         relocateEntries([entry.id])
         if newValue { pushUndo(.unarchive(ids: [entry.id])) }
+        let ids = [entry.id]
+        registerLibraryUndo(newValue ? "Archive" : "Unarchive") { $0.undoSetArchived(ids: ids, archived: !newValue) }
         showToast(newValue ? "Archived" : "Unarchived", actionLabel: newValue ? "Undo" : nil)
     }
 
@@ -189,6 +203,8 @@ extension JournalViewModel {
         // stays visible (masked) in the list.
         if hidden && editingEntryId == entry.id { editingEntryId = nil }
         relocateEntries([entry.id])
+        let id = entry.id
+        registerLibraryUndo(hidden ? "Hide" : "Unhide") { $0.undoSetHidden(id: id, hidden: !hidden) }
         showToast(hidden ? "Hidden" : "Unhidden")
     }
 
@@ -237,6 +253,7 @@ extension JournalViewModel {
         if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
         if let editing = editingEntryId, ids.contains(editing) { editingEntryId = nil }
         pushUndo(.restoreTrashed(ids: ids))
+        registerLibraryUndo(ids.count == 1 ? "Move to Trash" : "Move Entries to Trash") { $0.undoTrash(ids: ids) }
         clearBulkSelection()
         relocateEntries(ids)
         showToast("Moved \(ids.count) \(ids.count == 1 ? "entry" : "entries") to Trash", actionLabel: "Undo")
@@ -257,6 +274,7 @@ extension JournalViewModel {
         }
         for id in ids { db.setArchived(id: id, archived: true) }
         pushUndo(.unarchive(ids: ids))
+        registerLibraryUndo("Archive") { $0.undoSetArchived(ids: ids, archived: false) }
         clearBulkSelection()
         relocateEntries(ids)
         showToast("Archived \(ids.count) \(ids.count == 1 ? "entry" : "entries")", actionLabel: "Undo")
@@ -271,6 +289,7 @@ extension JournalViewModel {
         }
         for id in ids { db.setArchived(id: id, archived: false) }
         if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
+        registerLibraryUndo("Unarchive") { $0.undoSetArchived(ids: ids, archived: true) }
         clearBulkSelection()
         relocateEntries(ids)
         showToast("Unarchived \(ids.count) \(ids.count == 1 ? "entry" : "entries")")
@@ -285,6 +304,7 @@ extension JournalViewModel {
         }
         for id in ids { db.restoreEntry(id: id) }
         if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
+        registerLibraryUndo(ids.count == 1 ? "Restore Entry" : "Restore Entries") { $0.redoTrash(ids: ids) }
         clearBulkSelection()
         relocateEntries(ids)
         showToast("Restored \(ids.count) \(ids.count == 1 ? "entry" : "entries")")
@@ -316,11 +336,15 @@ extension JournalViewModel {
         // Work from the in-memory (already decrypted) snapshot instead of
         // re-fetching + decrypting every row from SQLite.
         flushBeforeImmediateMutation()
+        let newlyFavorite = ids.filter { entry(id: $0)?.isFavorite == false }
         // One metadata-only transaction: no body re-encryption, all-or-nothing.
         guard let changed = db.bulkSetFavorite(ids: ids, favorite: true) else {
             showToast("Couldn't favorite the selection — nothing was changed", isError: true)
             reload()
             return
+        }
+        if !newlyFavorite.isEmpty {
+            registerLibraryUndo("Favorite") { $0.undoBulkFavorite(ids: newlyFavorite, favorite: false) }
         }
         clearBulkSelection()
         relocateEntries(ids)

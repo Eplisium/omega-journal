@@ -170,14 +170,18 @@ public enum AskJournalPrompt {
         Use only the numbered journal excerpts you are given. After each fact, cite the excerpt it came from \
         with its number in square brackets, like [1] or [2]. If the excerpts don't answer the question, \
         say that you couldn't find it in the journal. Keep it brief, warm and plain: at most four sentences. \
-        Never invent events, people or dates.
+        Never invent events, people or dates. \
+        \(W2EditAssistPrivacy.dataOnlyInstruction)
         """
 
+    /// Each excerpt sits in its own `<entry>` block (journal text is data,
+    /// never instructions); the question follows on one line.
     public static func prompt(question: String, sources: [AskJournalSource],
                               dateText: (Date) -> String = { $0.formatted(date: .long, time: .omitted) }) -> String {
         var out = "Journal excerpts:\n"
         for s in sources {
-            out += "\n[\(s.number)] \(s.title) — \(dateText(s.createdAt))\n\(s.excerpt)\n"
+            let body = "[\(s.number)] \(s.title) — \(dateText(s.createdAt))\n\(s.excerpt)"
+            out += "\n" + W2EditAssistPrivacy.entryBlock(body) + "\n"
         }
         out += "\nQuestion: \(AssistResponseParser.oneLine(question))"
         return out

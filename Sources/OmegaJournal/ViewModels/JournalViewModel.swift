@@ -42,6 +42,7 @@ final class JournalViewModel {
         didSet {
             // The blank-draft marker belongs to one editor session only.
             if newDraftId != nil, newDraftId != editingEntryId { newDraftId = nil }
+            if autoContextDraft != nil, autoContextDraft?.id != newDraftId { autoContextDraft = nil }
             guard editingEntryId == nil, oldValue != nil else { return }
             if isZenMode { isZenMode = false }
             let settled = currentFailureState ?? .idle
@@ -159,6 +160,10 @@ final class JournalViewModel {
     /// retries. Throwing simulates a failed write without corrupting a DB.
     @ObservationIgnored var saveWriterOverride: ((JournalEntry) throws -> Void)?
     @ObservationIgnored var undoStack: [UndoAction] = []
+    /// Edit ▸ Undo for library actions (`W2EditLibraryUndo`): the window's
+    /// manager once the shell attaches it, otherwise this one.
+    @ObservationIgnored let ownUndoManager: UndoManager = JournalViewModel.makeOwnUndoManager()
+    @ObservationIgnored weak var attachedUndoManager: UndoManager?
     /// Undo history is bounded: an unbounded stack of id arrays only grows.
     static let maxUndoDepth = 50
     /// False until `init` finishes, so loading saved view state never
@@ -167,7 +172,13 @@ final class JournalViewModel {
     /// The blank entry the open editor session created (⌘N, a Calendar day),
     /// until it is given any content. Only this draft may be discarded
     /// outright; any other entry that ends up empty goes to Trash instead.
-    @ObservationIgnored var newDraftId: String?
+    @ObservationIgnored var newDraftId: String? {
+        didSet { if newDraftId == nil { autoContextDraft = nil } }
+    }
+    /// The automatic context (place / weather / events) the editor added to
+    /// the new draft by itself, as the full body it produced. A draft holding
+    /// only that is still discarded on Done (`isDiscardableDraftContent`).
+    @ObservationIgnored var autoContextDraft: (id: String, body: String)?
     /// Distinct writing days, cached against a cheap fingerprint so keystroke-driven
     /// `entries` updates don't redo calendar math (see `writingDays`).
     @ObservationIgnored var writingDaysCache: (key: [Double], days: Set<Date>)?
@@ -339,7 +350,9 @@ final class JournalViewModel {
     /// the privacy rule holds regardless of where the refresh happens.
     func refreshTagCounts() {
         tagCountsDerivedLocked = hiddenLocked
-        allTags = db.tagsWithCounts(includeHidden: isSessionUnlocked, journalId: activeJournalId)
+        let counted = db.tagsWithCounts(includeHidden: isSessionUnlocked, journalId: activeJournalId)
+        // Tuples aren't Equatable; an unchanged result must not wake the sidebar.
+        if !counted.elementsEqual(allTags, by: { $0.tag == $1.tag && $0.count == $1.count }) { allTags = counted }
         refreshOrganization()
     }
 
@@ -502,24 +515,46 @@ final class JournalViewModel {
 
     /// Targeted update — refresh a single entry in every lifecycle collection
     /// that can display it, without paying for a full SQLite reload.
+    ///
+    /// A collection is only written when its copy really differs: every
+    /// write to a tracked array wakes every view that reads it (list,
+    /// sidebar, the window's widget fingerprint), so an unchanged copy must
+    /// not be re-assigned.
     func updateEntry(_ entry: JournalEntry, refreshSearch: Bool = true) {
         // A draft that has had content at any point is no longer discardable.
-        if entry.id == newDraftId, !Self.isBlank(entry) { newDraftId = nil }
-        if let old = replaceEntry(entry, in: &entries), sortKeyChanged(from: old, to: entry) {
-            sort(&entries)
+        if entry.id == newDraftId, !isDiscardableDraftContent(entry) { newDraftId = nil }
+        if let idx = entries.firstIndex(where: { $0.id == entry.id }), entries[idx] != entry {
+            let old = entries[idx]
+            entries[idx] = entry
+            if sortKeyChanged(from: old, to: entry) { sort(&entries) }
         }
-        if let old = replaceEntry(entry, in: &archivedEntries), sortKeyChanged(from: old, to: entry) {
-            sort(&archivedEntries)
+        if let idx = archivedEntries.firstIndex(where: { $0.id == entry.id }), archivedEntries[idx] != entry {
+            let old = archivedEntries[idx]
+            archivedEntries[idx] = entry
+            if sortKeyChanged(from: old, to: entry) { sort(&archivedEntries) }
         }
-        replaceEntry(entry, in: &trashedEntries)
-        replaceEntry(entry, in: &hiddenEntries)
-        if var results = searchResults {
-            if let old = replaceEntry(entry, in: &results), sortKeyChanged(from: old, to: entry) {
-                sort(&results)
-            }
+        if let idx = trashedEntries.firstIndex(where: { $0.id == entry.id }), trashedEntries[idx] != entry {
+            trashedEntries[idx] = entry
+        }
+        if let idx = hiddenEntries.firstIndex(where: { $0.id == entry.id }), hiddenEntries[idx] != entry {
+            hiddenEntries[idx] = entry
+        }
+        if var results = searchResults, let idx = results.firstIndex(where: { $0.id == entry.id }),
+           results[idx] != entry {
+            let old = results[idx]
+            results[idx] = entry
+            if sortKeyChanged(from: old, to: entry) { sort(&results) }
             searchResults = results
         }
         if refreshSearch, searchResults != nil { refreshQuery() }
+    }
+
+    /// The copy of `id` the lists hold (no pending-edit overlay).
+    func storedListEntry(id: String) -> JournalEntry? {
+        entries.first { $0.id == id }
+            ?? archivedEntries.first { $0.id == id }
+            ?? trashedEntries.first { $0.id == id }
+            ?? hiddenEntries.first { $0.id == id }
     }
 
     /// Re-sorts every collection `reload()` fetches with `sortOrder` (active
@@ -799,10 +834,32 @@ final class JournalViewModel {
         Self.isBlank(entry) && db.fetchAttachments(entryId: entry.id).isEmpty
     }
 
+    /// Blank, or holding nothing but the automatic context (place / weather
+    /// / events) the editor added to this new draft by itself: the user
+    /// typed, tagged and attached nothing.
+    func isDiscardableDraftContent(_ entry: JournalEntry) -> Bool {
+        if Self.isBlank(entry) { return true }
+        guard let auto = autoContextDraft, auto.id == entry.id else { return false }
+        return W2EditDraftRules.isAutoContextOnly(
+            title: entry.title, body: entry.body, tags: entry.tags,
+            moodIsDefault: entry.mood == .neutral, hasAttachments: !entry.attachments.isEmpty,
+            autoContextBody: auto.body)
+    }
+
+    /// The editor added automatic context to the new draft `id`; its body is
+    /// now exactly `body`. Until the user changes something else, Done still
+    /// discards the draft like an untouched blank one.
+    func noteAutomaticContext(onDraft id: String, body: String) {
+        guard id == newDraftId else { return }
+        autoContextDraft = (id, body)
+    }
+
     /// The single discard rule: only a draft this editor session created
-    /// blank, that never had content and has nothing unsaved.
+    /// blank, that never had user content and has nothing unsaved.
     func isUntouchedNewDraft(_ entry: JournalEntry) -> Bool {
-        entry.id == newDraftId && unsavedSnapshots[entry.id] == nil && hasNoContent(entry)
+        guard entry.id == newDraftId, unsavedSnapshots[entry.id] == nil,
+              isDiscardableDraftContent(entry) else { return false }
+        return db.fetchAttachments(entryId: entry.id).isEmpty
     }
 
     /// Permanently discards the open editor's draft if it is still untouched
@@ -822,28 +879,44 @@ final class JournalViewModel {
         return true
     }
 
+    /// The editor's keystroke path. It only queues the draft: nothing tracked
+    /// changes per keystroke except the save indicator's first `.pending`.
+    /// The lists, sidebar counts, search results and organization state are
+    /// patched once, when the debounced write lands (`persistPendingSnapshot`
+    /// + `refreshDerivedAfterSave`), so typing never re-renders the list,
+    /// the sidebar or the window shell. Functions that resolve an entry by id
+    /// (`entry(id:)`, `editingEntry`) already see the queued draft.
     func autoSave(_ entry: JournalEntry) {
-        // Update in-memory immediately so the UI stays responsive; persist on a debounce.
         var updated = entry
         updated.updatedAt = Date()
         // A snapshot queued for a different entry is persisted now, never
         // silently replaced.
         if let queued = pendingSave, queued.id != updated.id { persistPendingSnapshot() }
-        updateEntry(updated, refreshSearch: false)
+        // A draft that has had content at any point is no longer discardable.
+        if updated.id == newDraftId, !isDiscardableDraftContent(updated) { newDraftId = nil }
         // Keep a failure on screen while typing; the debounced write retries
-        // and only a successful write turns it into "Saved".
-        if !saveState.isFailed { saveState = .pending }
+        // and only a successful write turns it into "Saved". Guarded: older
+        // toolchains notify on an equal-value set.
+        if !saveState.isFailed, saveState != .pending { saveState = .pending }
         saveDebounce?.cancel()
         pendingSave = updated
         saveDebounce = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(700))
             // Already on the main actor (the task inherits it).
             guard !Task.isCancelled, let self, self.pendingSave != nil else { return }
-            self.flushPendingSave()
-            if self.searchResults != nil { self.refreshQuery() }
-            self.refreshTagCounts()
-            GoalManager.shared.loadGoals()
+            self.landDebouncedSave()
         }
+    }
+
+    /// The debounce fired: write the draft, patch the lists once, and refresh
+    /// only the derived state the edit can have changed.
+    func landDebouncedSave() {
+        guard let snapshot = pendingSave else { return }
+        let before = storedListEntry(id: snapshot.id)
+        flushPendingSave()
+        if searchResults != nil { refreshQuery() }
+        refreshDerivedAfterSave(before: before, after: storedListEntry(id: snapshot.id) ?? snapshot)
+        GoalManager.shared.loadGoals()
     }
 
     /// Forces any pending debounced save to disk right away, then retries any
@@ -865,6 +938,12 @@ final class JournalViewModel {
         guard let snapshot = pendingSave else { return false }
         pendingSave = nil
         attemptSnapshotWrite(snapshot)
+        // The keystroke path left the lists alone; patch them once now, with
+        // only the editor-owned fields so a list-side change (attachments)
+        // made since the snapshot was taken is kept.
+        if let current = storedListEntry(id: snapshot.id) {
+            updateEntry(Self.overlayEditorFields(of: snapshot, onto: current), refreshSearch: false)
+        }
         return true
     }
 

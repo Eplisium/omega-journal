@@ -21,10 +21,24 @@ struct ReadView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(ReadingPreferences.fontDesignKey) private var readingFontDesign = "default"
     @AppStorage(ReadingPreferences.maxWidthKey) private var readingMaxWidth = ReadingPreferences.defaultMaxWidth
+    @AppStorage(ReadingPreferences.textFamilyKey) private var textFamilyRaw = ""
+    @AppStorage(ReadingPreferences.lineWidthKey) private var lineWidthRaw = ""
+    @AppStorage(ReadingPreferences.editorLineHeightKey) private var lineHeight = WritingFocusLogic.defaultLineHeight
+    @State private var cover = W2EditCoverLoader()
 
     /// Reader column width from Settings › Reading › Maximum width, clamped
-    /// to the supported range (bad/zero stored values → the default).
-    var readerMaxWidth: CGFloat { CGFloat(ReadingPreferences.clampedWidth(readingMaxWidth)) }
+    /// to the supported range (bad/zero stored values → the default), or the
+    /// shared line width (Narrow / Medium / Wide) once one is chosen.
+    var readerMaxWidth: CGFloat {
+        CGFloat(ReadingPreferences.readerFrameWidth(lineWidth: lineWidthRaw, legacyMaxWidth: readingMaxWidth))
+    }
+
+    /// Body size and line height follow the editor's, so Read ↔ Edit keeps
+    /// the text the same size and leading.
+    private var editorFontSize: Double { vm.editorFontSize }
+    private var bodyLineSpacing: CGFloat {
+        CGFloat(WritingFocusLogic.lineSpacing(fontSize: editorFontSize, lineHeight: lineHeight))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -46,9 +60,12 @@ struct ReadView: View {
                             .foregroundColor(theme.secondaryTextColor)
                             .italic()
                     } else {
-                        MarkdownBodyView(markdown: bodyParts.rest, style: renderStyle, textColor: theme.bodyTextColor, lineSpacing: 6,
+                        let link = W2EditReaderCache.linkableTitles(vm)
+                        MarkdownBodyView(markdown: bodyParts.rest, style: renderStyle(titles: link.titles),
+                                         textColor: theme.bodyTextColor, lineSpacing: bodyLineSpacing,
                                          attachments: entry.attachments, db: vm.db,
-                                         onResizeImage: isTrash ? nil : { line, width in resizeImage(atLine: line, width: width) })
+                                         onResizeImage: isTrash ? nil : { line, width in resizeImage(atLine: line, width: width) },
+                                         titlesGeneration: link.generation)
                             .id("reader-body")
                             .environment(\.openURL, OpenURLAction { url in
                                 if let title = MarkdownLogic.wikiLinkTitle(from: url) {
@@ -66,10 +83,10 @@ struct ReadView: View {
                     }
 
                     if !isTrash && !isContentLocked {
-                        BacklinksPanel(vm: vm, entry: entry) { showGraph = true }
+                        BacklinksPanel(vm: vm, entry: entry, showsGraphButton: false) { showGraph = true }
                     }
                 }
-                .padding(.horizontal, 30)
+                .padding(.horizontal, CGFloat(W2EditTextColumn.edgeInset))
                 .padding(.vertical, 26)
                 // Readable measure: Settings › Reading › Maximum width.
                 .frame(maxWidth: readerMaxWidth, alignment: .leading)
@@ -82,6 +99,7 @@ struct ReadView: View {
         .sheet(isPresented: $showGraph) {
             GraphView(vm: vm) { vm.select($0) }
         }
+        .task(id: coverAttachment?.id) { cover.load(coverAttachment, db: vm.db) }
         .background(theme.backgroundColor)
         .sheet(isPresented: $showHistory) {
             RevisionHistoryView(vm: vm, entry: entry)
@@ -139,8 +157,8 @@ struct ReadView: View {
     /// First image attachment, wide and cropped. Never shown for a locked hidden entry.
     @ViewBuilder
     private var coverImage: some View {
-        if showCover, !isContentLocked, let att = entry.attachments.first(where: \.isImage),
-           let image = coverNSImage(att) {
+        if showCover, !isContentLocked, let att = coverAttachment, cover.attachmentId == att.id,
+           let image = cover.image {
             Image(nsImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
@@ -151,20 +169,18 @@ struct ReadView: View {
         }
     }
 
-    private func coverNSImage(_ att: Attachment) -> NSImage? {
-        let key = att.id + "#cover"
-        if let hit = AttachmentPreview.cached(key) { return hit }
-        guard let data = vm.db.readAttachmentData(att),
-              let img = AttachmentPreview.thumbnail(from: data, maxPixel: 1400) else { return nil }
-        AttachmentPreview.store(img, for: key)
-        return img
+    /// The attachment the cover shows (nil when off or locked); decoded off
+    /// the main thread by `cover` (`W2EditCoverLoader`).
+    private var coverAttachment: Attachment? {
+        guard showCover, !isContentLocked else { return nil }
+        return entry.attachments.first(where: \.isImage)
     }
 
     // MARK: Outline (table of contents)
 
     private var isContentLocked: Bool { entry.isHidden && !biometricAuth.isAuthenticated }
 
-    private var outline: [OutlineHeading] { MarkdownOutline.headings(in: entry.body) }
+    private var outline: [OutlineHeading] { W2EditReaderCache.outline(of: entry.body).headings }
 
     private var showsOutlineToggle: Bool {
         !isContentLocked && MarkdownOutline.shouldShow(headings: outline, wordCount: entry.wordCount)
@@ -173,7 +189,7 @@ struct ReadView: View {
     /// Jumps proportionally to where the heading sits in the text. The renderer emits one text run per
     /// block, so an exact per-heading anchor isn't available; this lands within a screen of the heading.
     private func outlineList(_ proxy: ScrollViewProxy) -> some View {
-        let lines = MarkdownOutline.lineCount(in: entry.body)
+        let lines = W2EditReaderCache.outline(of: entry.body).lines
         return VStack(alignment: .leading, spacing: 2) {
             Text("CONTENTS").font(OmegaTheme.font(.meta, .semibold)).tracking(0.7).foregroundColor(theme.secondaryTextColor)
                 .accessibilityAddTraits(.isHeader)
@@ -209,12 +225,13 @@ struct ReadView: View {
         vm.updateBody(EntryStampCodec.join(stamp: bodyParts.stamp, rest: newBody), for: entry)
     }
 
-    private var renderStyle: MarkdownRenderStyle {
+    private func renderStyle(titles: Set<String>) -> MarkdownRenderStyle {
         MarkdownRenderStyle(
             linkColor: theme.accentColor, codeColor: theme.accentColor,
             mutedColor: theme.secondaryTextColor, interactiveTasks: !isTrash,
-            resolvedLinkTitles: vm.linkableTitles(),
-            fontDesign: ReadingPreferences.fontDesign(from: readingFontDesign))
+            resolvedLinkTitles: titles,
+            fontDesign: ReadingPreferences.readerDesign(family: textFamilyRaw, legacy: readingFontDesign),
+            textScale: W2EditTextColumn.textScale(editorFontSize: editorFontSize))
     }
 
     /// Toggles a task checkbox via the VM's immediate-mutation path (flushes pending autosave first).
@@ -390,6 +407,13 @@ struct ReadView: View {
                     showHistory = true
                 }
             } label: { Label("Version History…", systemImage: "clock.arrow.circlepath") }
+            if !isTrash && !isContentLocked {
+                // Moved here from under the body, where it floated alone.
+                Button { showGraph = true } label: {
+                    Label("Link Graph…", systemImage: "point.3.connected.trianglepath.dotted")
+                }
+                .help("See how your entries link together")
+            }
             Button { vm.duplicate(entry) } label: { Label("Duplicate", systemImage: "doc.on.doc") }
             Button { vm.copyAsMarkdown(entry) } label: { Label("Copy as Markdown", systemImage: "doc.on.clipboard") }
             Divider()

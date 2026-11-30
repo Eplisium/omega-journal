@@ -72,20 +72,35 @@ struct EditorView: View {
     init(vm: JournalViewModel, entry: JournalEntry) {
         self.vm = vm
         self.entry = entry
-        let parts = EntryStampCodec.split(entry.body)
+        // Memoized: SwiftUI runs this init on every parent render.
+        let seed = W2EditEditorSeed.seed(id: entry.id, body: entry.body)
         _title = State(initialValue: entry.title)
-        _body_ = State(initialValue: parts.rest)
-        _stamp = State(initialValue: parts.stamp ?? EntryStamp())
+        _body_ = State(initialValue: seed.rest)
+        _stamp = State(initialValue: seed.stamp ?? EntryStamp())
         _mood = State(initialValue: entry.mood)
         _tags = State(initialValue: entry.tags)
         _fontSize = State(initialValue: vm.editorFontSize)
-        _wordCount = State(initialValue: MarkdownLogic.wordCount(parts.rest))
-        _sessionStartWords = State(initialValue: MarkdownLogic.wordCount(parts.rest))
-        _charCount = State(initialValue: parts.rest.utf16.count)
-        _previewText = State(initialValue: parts.rest)
+        _wordCount = State(initialValue: seed.words)
+        _sessionStartWords = State(initialValue: seed.words)
+        _charCount = State(initialValue: seed.characters)
+        _previewText = State(initialValue: seed.rest)
     }
 
-    private var fontChoice: EditorFontChoice { EditorFontChoice.from(raw: fontChoiceRaw) }
+    @AppStorage(ReadingPreferences.textFamilyKey) private var textFamilyRaw = ""
+    @AppStorage(ReadingPreferences.lineWidthKey) private var lineWidthRaw = ""
+    @AppStorage(ReadingPreferences.maxWidthKey) private var readingMaxWidth = ReadingPreferences.defaultMaxWidth
+    /// The shared family (Settings › Reading or the editor's View menu) wins
+    /// over the editor-only font choice.
+    private var fontChoice: EditorFontChoice {
+        W2EditTextFamily(rawValue: textFamilyRaw)?.editorChoice ?? EditorFontChoice.from(raw: fontChoiceRaw)
+    }
+    /// Width of the text itself, shared with the reader (`ReadingPreferences`).
+    private var textColumnWidth: Double {
+        ReadingPreferences.editorTextWidth(lineWidth: lineWidthRaw, legacyColumn: columnWidth,
+                                           legacyMaxWidth: readingMaxWidth)
+    }
+    /// The text column as `MarkdownTextEditor` measures it (with line padding).
+    private var editorColumn: Double { textColumnWidth + 2 * W2EditTextColumn.lineFragmentPadding }
     private var editorNSFont: NSFont { ReadingPreferences.editorFont(fontChoice, size: fontSize) }
 
     private static let fontSizes: [Double] = [13, 15, 17, 19, 22]
@@ -140,8 +155,8 @@ struct EditorView: View {
         }
         .background(theme.backgroundColor)
         .onChange(of: body_) { _, new in
-            wordCount = MarkdownLogic.wordCount(new)
-            charCount = new.utf16.count
+            // Long entries count on the debounce below, not per keystroke.
+            if new.utf16.count <= W2EditEditorSeed.liveCountLimit { updateCounts(new) }
             persist()
         }
         .task(id: body_) {
@@ -151,6 +166,7 @@ struct EditorView: View {
                 if Task.isCancelled { return }
             }
             previewText = body_
+            if body_.utf16.count > W2EditEditorSeed.liveCountLimit { updateCounts(body_) }
         }
         .onExitCommand { _ = handleEscape() }
         .background(shortcutButtons)
@@ -176,10 +192,16 @@ struct EditorView: View {
             // which `autoSave` keeps current. Hidden entries' revisions are sealed like their bodies.
             if let current = vm.entry(id: entry.id) { vm.snapshotRevision(of: current) }
         }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
-            if let sprint, !sprintNotified, sprint.isFinished(at: now) {
-                sprintNotified = true
-                vm.showToast("Sprint complete — +\(sprint.wordsWritten(currentWords: wordCount)) words")
+        // Ticks only while a sprint runs (it used to tick every second for
+        // every open editor, and re-created its timer on each render).
+        .task(id: sprint.map { "\($0.startedAt.timeIntervalSinceReferenceDate)/\($0.minutes)" }) {
+            while let sprint, !sprintNotified, !Task.isCancelled {
+                if sprint.isFinished(at: Date()) {
+                    sprintNotified = true
+                    vm.showToast("Sprint complete — +\(sprint.wordsWritten(currentWords: wordCount)) words")
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .formatCommand)) { note in
@@ -469,6 +491,29 @@ struct EditorView: View {
             } label: {
                 Label("Text Size (\(Int(fontSize)) pt)", systemImage: "textformat.size")
             }
+            // Shared with the reader (Settings › Reading writes the same keys).
+            Menu {
+                ForEach(W2EditTextFamily.allCases) { family in
+                    Button { textFamilyRaw = family.rawValue } label: {
+                        if textFamilyRaw == family.rawValue { Label(family.label, systemImage: "checkmark") }
+                        else { Text(family.label) }
+                    }
+                }
+            } label: {
+                Label("Font", systemImage: "textformat")
+            }
+            .help("Font for reading and writing")
+            Menu {
+                ForEach(W2EditLineWidth.allCases) { width in
+                    Button { lineWidthRaw = width.rawValue } label: {
+                        if lineWidthRaw == width.rawValue { Label(width.label, systemImage: "checkmark") }
+                        else { Text(width.label) }
+                    }
+                }
+            } label: {
+                Label("Line Width", systemImage: "arrow.left.and.right.text.vertical")
+            }
+            .help("Line width for reading and writing")
             Button { controller.showFind(replace: true) } label: {
                 Label("Find and Replace…  ⌥⇧⌘F", systemImage: "magnifyingglass")
             }
@@ -491,7 +536,7 @@ struct EditorView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("More: place & weather, voice memo, version history, text size, find & replace, Zen mode")
+        .help("More: place & weather, voice memo, version history, text size, font, line width, find & replace, Zen mode")
         .accessibilityLabel("More editor tools")
     }
 
@@ -788,7 +833,12 @@ struct EditorView: View {
                 .focused($titleFocused)
                 .disabled(!paneLayout.showsSource)
                 .accessibilityLabel("Entry title")
-                .padding(.horizontal, vm.isZenMode ? 20 : 18)
+                // Same column and edge inset as the reader's title, so
+                // Read ↔ Edit doesn't move it (Zen keeps its own margins).
+                .padding(.horizontal, vm.isZenMode ? 20 : CGFloat(W2EditTextColumn.edgeInset))
+                .frame(maxWidth: vm.isZenMode ? .infinity : CGFloat(textColumnWidth + 2 * W2EditTextColumn.edgeInset),
+                       alignment: .leading)
+                .frame(maxWidth: .infinity)
                 .padding(.top, vm.isZenMode ? 10 : 18)
                 .padding(.bottom, 6)
 
@@ -798,7 +848,8 @@ struct EditorView: View {
                 lineSpacing: CGFloat(WritingFocusLogic.lineSpacing(fontSize: fontSize, lineHeight: lineHeight)),
                 isTypewriterMode: isTypewriter,
                 isFocusMode: dimOthers,
-                columnWidth: columnWidth,
+                columnWidth: vm.isZenMode && columnWidth <= 0 && lineWidthRaw.isEmpty ? 0 : editorColumn,
+                minimumSideInset: vm.isZenMode ? 8 : CGFloat(W2EditTextColumn.edgeInset - W2EditTextColumn.lineFragmentPadding),
                 onSuggestion: { newValue in
                     if newValue != suggestion { suggestionIndex = 0 }
                     suggestion = newValue
@@ -821,13 +872,16 @@ struct EditorView: View {
                     Text("Write something…")
                         .font(Font(editorNSFont))
                         .foregroundColor(theme.secondaryTextColor.opacity(0.6))
-                        .padding(.horizontal, 13)
+                        .padding(.horizontal, vm.isZenMode ? 13 : CGFloat(W2EditTextColumn.edgeInset))
+                        .frame(maxWidth: vm.isZenMode ? .infinity : CGFloat(textColumnWidth + 2 * W2EditTextColumn.edgeInset),
+                               alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: vm.isZenMode ? .leading : .center)
                         .padding(.top, 12)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, vm.isZenMode ? 12 : 10)
+            .padding(.horizontal, vm.isZenMode ? 12 : 0)
             .padding(.bottom, 8)
         }
         .frame(maxWidth: vm.isZenMode ? 760 : .infinity)
@@ -1005,7 +1059,7 @@ struct EditorView: View {
 
     private func startWritingHelp() {
         writingHelp.start(body: body_, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
-                          currentTitle: title, currentTags: tags)
+                          currentTitle: title, currentTags: tags, hiddenAllowed: SmartAssist.hiddenAllowed(vm.db))
     }
 
     /// Applies the kept parts through the editor's own fields: title and tags
@@ -1036,7 +1090,8 @@ struct EditorView: View {
     }
 
     private func startGoDeeper() {
-        goDeeper.start(body: body_, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db))
+        goDeeper.start(body: body_, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
+                       hiddenAllowed: SmartAssist.hiddenAllowed(vm.db))
     }
 
     private func closeGoDeeper() {
@@ -1080,6 +1135,13 @@ struct EditorView: View {
         tagInput = ""
     }
 
+    private func updateCounts(_ text: String) {
+        let words = MarkdownLogic.wordCount(text)
+        if words != wordCount { wordCount = words }
+        let chars = text.utf16.count
+        if chars != charCount { charCount = chars }
+    }
+
     private func persist() {
         var updated = entry
         updated.title = title
@@ -1104,7 +1166,14 @@ struct EditorView: View {
               service.autoOnNewEntry, !service.enabled.isEmpty else { return }
         let snap = await service.gather(.newEntry)
         guard !Task.isCancelled, !snap.isEmpty, vm.editingEntryId == entry.id else { return }
-        applyContext { ContextService.apply(snap, to: $0) }
+        let parts = EntryStampCodec.split(ContextService.apply(snap, to: EntryStampCodec.join(stamp: stamp, rest: body_)))
+        let newStamp = parts.stamp ?? EntryStamp()
+        // Context the editor added by itself is not user content: Done on a
+        // draft holding only this still discards it. Noted before the state
+        // change below triggers the autosave, with the body `persist` writes.
+        vm.noteAutomaticContext(onDraft: entry.id, body: EntryStampCodec.join(stamp: newStamp, rest: parts.rest))
+        body_ = parts.rest
+        stamp = newStamp
     }
 
     /// Pasted images become attachments (there is no inline image storage in the body).

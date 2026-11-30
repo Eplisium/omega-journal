@@ -35,12 +35,21 @@ final class AskJournalModel {
     @ObservationIgnored var model: AssistLanguageModel?
     @ObservationIgnored var availabilityOverride: SmartAssistAvailability?
     @ObservationIgnored var isHiddenLocked: () -> Bool
+    /// The assist opt-in for hidden entries (`W2EditAssistPrivacy`).
+    @ObservationIgnored var includesHidden: () -> Bool
 
     init(model: AssistLanguageModel? = nil, availability: SmartAssistAvailability? = nil,
-         isHiddenLocked: (() -> Bool)? = nil) {
+         isHiddenLocked: (() -> Bool)? = nil, includesHidden: (() -> Bool)? = nil) {
         self.model = model
         self.availabilityOverride = availability
         self.isHiddenLocked = isHiddenLocked ?? { !BiometricAuth.shared.isAuthenticated }
+        self.includesHidden = includesHidden ?? { SmartAssist.includesHidden() }
+    }
+
+    /// Hidden entries are left out unless unlocked AND opted in — the same
+    /// rule as writing help.
+    var excludesHidden: Bool {
+        !W2EditAssistPrivacy.allowsHidden(unlocked: !isHiddenLocked(), optedIn: includesHidden())
     }
 
     var canAsk: Bool {
@@ -52,8 +61,7 @@ final class AskJournalModel {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
         task?.cancel()
-        let locked = isHiddenLocked()
-        let sources = AskJournalRetrieval.rank(question: q, records: records, hiddenLocked: locked, now: now)
+        let sources = AskJournalRetrieval.rank(question: q, records: records, hiddenLocked: excludesHidden, now: now)
         guard !sources.isEmpty else { phase = .noMatches; hiddenSourceIds = []; return }
         let hiddenIds = Set(records.filter(\.isHidden).map(\.id))
         hiddenSourceIds = Set(sources.map(\.entryId)).intersection(hiddenIds)
@@ -96,14 +104,30 @@ final class AskJournalModel {
     }
 }
 
-/// Every journal entry the panel may consider (active + archived, de-duplicated).
-/// Locked hidden entries are dropped again by `AskJournalRetrieval`.
+/// Every journal entry the panel may consider (active + archived, de-duplicated),
+/// in the scope the user picked. Hidden entries are dropped again by
+/// `AskJournalRetrieval` unless the assist hidden-entry rule allows them.
 @MainActor
 enum AskJournalCorpus {
+    /// The lists on screen: the selected notebook (or every notebook when
+    /// none is selected).
     static func records(from vm: JournalViewModel) -> [SearchQuery.Record] {
+        records(of: vm.entries + vm.archivedEntries)
+    }
+
+    static func records(from vm: JournalViewModel, scope: W2EditAskScope) -> [SearchQuery.Record] {
+        guard scope == .allNotebooks, !(vm.activeJournalId ?? "").isEmpty else { return records(from: vm) }
+        // The lists are scoped to the selected notebook; read every notebook.
+        let fetched = vm.db.fetchScopesChecked([(.active, vm.sortOrder), (.archived, vm.sortOrder)], journalId: nil)
+        let all = (fetched.entries[.active] ?? []) + (fetched.entries[.archived] ?? [])
+        // Unsaved edits on screen win over storage.
+        return records(of: all.map { vm.entry(id: $0.id) ?? $0 })
+    }
+
+    private static func records(of entries: [JournalEntry]) -> [SearchQuery.Record] {
         var seen = Set<String>()
         var out: [SearchQuery.Record] = []
-        for entry in vm.entries + vm.archivedEntries where !entry.isTrashed && seen.insert(entry.id).inserted {
+        for entry in entries where !entry.isTrashed && seen.insert(entry.id).inserted {
             out.append(entry.searchRecord)
         }
         return out
@@ -118,6 +142,8 @@ struct AskJournalView: View {
 
     @State private var model = AskJournalModel()
     @State private var enabled = SmartAssist.isEnabled()
+    @AppStorage(W2EditAskScope.storageKey) private var scopeRaw = W2EditAskScope.thisNotebook.rawValue
+    private var scope: W2EditAskScope { W2EditAskScope(rawValue: scopeRaw) ?? .thisNotebook }
     @FocusState private var questionFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let theme = ThemeManager.shared
@@ -165,9 +191,23 @@ struct AskJournalView: View {
                     .foregroundColor(theme.titleTextColor)
                     .accessibilityAddTraits(.isHeader)
             }
-            Label("Runs on this Mac. Hidden entries are never included while locked.", systemImage: "lock.fill")
+            Label(W2EditAskScope.privacyLine(includesHidden: SmartAssist.includesHidden(vm.db)), systemImage: "lock.fill")
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)
+            if let notebook = vm.activeJournalId.flatMap({ id in vm.journals.first { $0.id == id } }) {
+                Picker("Search", selection: $scopeRaw) {
+                    Text("This notebook (\(notebook.name))").tag(W2EditAskScope.thisNotebook.rawValue)
+                    Text("All notebooks").tag(W2EditAskScope.allNotebooks.rawValue)
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .help("Which entries Ask your journal reads")
+                .accessibilityLabel("Entries to search")
+            } else {
+                Text("Searching all notebooks")
+                    .font(OmegaTheme.font(.meta))
+                    .foregroundColor(theme.secondaryTextColor)
+            }
         }
     }
 
@@ -188,7 +228,8 @@ struct AskJournalView: View {
 
     private func ask() {
         guard model.canAsk else { return }
-        model.ask(records: AskJournalCorpus.records(from: vm), enabled: SmartAssist.isEnabled())
+        model.includesHidden = { [db = vm.db] in SmartAssist.includesHidden(db) }
+        model.ask(records: AskJournalCorpus.records(from: vm, scope: scope), enabled: SmartAssist.isEnabled(vm.db))
     }
 
     @ViewBuilder
@@ -283,7 +324,7 @@ struct AskJournalView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("On-device writing help is off")
                 .font(OmegaTheme.font(.body, .semibold)).foregroundColor(theme.titleTextColor)
-            Text("Ask your journal uses Apple's on-device model to read a few of your entries and answer. Nothing leaves this Mac, and hidden entries are never included while locked.")
+            Text("Ask your journal uses Apple's on-device model to read a few of your entries and answer. Nothing leaves this Mac, and hidden entries are left out unless they are unlocked and you allow them in Settings.")
                 .font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Turn On On-Device Writing Help") {

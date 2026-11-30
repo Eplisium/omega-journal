@@ -7,12 +7,13 @@ extension JournalViewModel {
 
     /// Resolves an entry across every lifecycle collection so Archive, Hidden,
     /// and Trash readers/editors never depend on the active list being present.
+    /// The entry with `id` as the user currently sees it: the list copy, or
+    /// the editor's queued autosave draft for it (the lists are only patched
+    /// when the debounced save lands).
     func entry(id: String?) -> JournalEntry? {
-        guard let id else { return nil }
-        return entries.first { $0.id == id }
-            ?? archivedEntries.first { $0.id == id }
-            ?? trashedEntries.first { $0.id == id }
-            ?? hiddenEntries.first { $0.id == id }
+        guard let id, let stored = storedListEntry(id: id) else { return nil }
+        if let pending = pendingSave, pending.id == id { return pending }
+        return stored
     }
 
     var selectedEntry: JournalEntry? { entry(id: selectedEntryId) }

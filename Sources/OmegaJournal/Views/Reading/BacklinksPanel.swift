@@ -10,6 +10,8 @@ import OmegaJournalCore
 struct BacklinksPanel: View {
     var vm: JournalViewModel
     let entry: JournalEntry
+    /// The reader shows Graph in its More menu instead (W2 editor).
+    var showsGraphButton: Bool = true
     var onShowGraph: () -> Void
 
     private let theme = ThemeManager.shared
@@ -94,14 +96,16 @@ struct BacklinksPanel: View {
                 .help("Entries that mention this title without linking to it")
             }
             Spacer(minLength: 0)
-            Button(action: onShowGraph) {
-                Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
-                    .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.secondaryTextColor)
+            if showsGraphButton {
+                Button(action: onShowGraph) {
+                    Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
+                        .font(OmegaTheme.font(.meta, .medium))
+                        .foregroundColor(theme.secondaryTextColor)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open link graph")
+                .help("See how your entries link together")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Open link graph")
-            .help("See how your entries link together")
         }
         .padding(.top, OmegaTheme.Spacing.xs)
     }
