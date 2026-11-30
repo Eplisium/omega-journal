@@ -154,7 +154,7 @@ oj_check_binary_sdk() {
     got="$(oj_binary_sdk_version "$bin")"
     if [ "${got%%.*}" != "${want%%.*}" ]; then
         local msg="binary records SDK '$got' but the active SDK is '$want' (App Store Connect checks this)"
-        [ "$mode" = "warn" ] && oj_warn "$msg" || oj_die "$msg"
+        if [ "$mode" = "warn" ]; then oj_warn "$msg"; else oj_die "$msg"; fi
     fi
 }
 
@@ -374,7 +374,7 @@ oj_find_codesign_identity() {
     local ids prefix match
     ids="$(security find-identity -v -p codesigning 2>/dev/null)"
     for prefix in "$@"; do
-        match="$(printf '%s\n' "$ids" | sed -n "s/.*\"\\($prefix[^\"]*\\)\".*/\\1/p" | head -1)"
+        match="$(printf '%s\n' "$ids" | sed -n "s/.*\"\\(${prefix}[^\"]*\\)\".*/\\1/p" | head -1)"
         if [ -n "$match" ]; then printf '%s\n' "$match"; return 0; fi
     done
     return 1
@@ -385,7 +385,7 @@ oj_find_any_identity() {
     local ids prefix match
     ids="$(security find-identity -v 2>/dev/null)"
     for prefix in "$@"; do
-        match="$(printf '%s\n' "$ids" | sed -n "s/.*\"\\($prefix[^\"]*\\)\".*/\\1/p" | head -1)"
+        match="$(printf '%s\n' "$ids" | sed -n "s/.*\"\\(${prefix}[^\"]*\\)\".*/\\1/p" | head -1)"
         if [ -n "$match" ]; then printf '%s\n' "$match"; return 0; fi
     done
     return 1
@@ -415,7 +415,7 @@ oj_sign_app() {
         esac
         shift
     done
-    [ "$identity" = "-" ] && oj_note "Signing ad-hoc" || oj_note "Signing with: $identity"
+    if [ "$identity" = "-" ]; then oj_note "Signing ad-hoc"; else oj_note "Signing with: $identity"; fi
     if [ -d "$appex" ]; then
         [ -n "$widget_ent" ] || oj_die "oj_sign_app: $OJ_WIDGET_APPEX present but no --widget-entitlements"
         codesign "${args[@]}" --entitlements "$widget_ent" "$appex" || return 1

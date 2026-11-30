@@ -1,10 +1,16 @@
 #!/bin/bash
-# Builds the direct-download DMG (GitHub Releases): scripts/make_release.sh [version]
+# Builds the direct-download DMG (GitHub Releases): scripts/make_release.sh [--preflight-only] [version]
+#
+# Preflight first (scripts/lib/oj-release.sh): clean tree, on main, HEAD == origin/main,
+# tag v<version> not taken, VERSION matches, CI green for HEAD. --preflight-only stops
+# after the checks; OMEGA_JOURNAL_SKIP_PREFLIGHT=1 skips them (local test builds only).
 #
 # The version comes from the VERSION file at the repo root; passing one is only a
 # sanity check (the script stops if it differs, so the DMG name, the app and the tag agree).
 #
-# Output: dist/Omega-Journal-<version>.dmg (+ .sha256). The app is assembled in
+# Output: dist/Omega-Journal-<version>.dmg (+ .sha256), dist/Omega-Journal-<version>.dSYM.zip
+# (debug symbols for crash reports: keep it, it is not uploaded) and
+# dist/homebrew/omega-journal.rb (the cask bump, see scripts/make_cask_bump.sh). The app is assembled in
 # .build/packaging/direct/, so the local dev "Omega Journal.app" (and its Keychain
 # "Always Allow") is left alone.
 #
@@ -41,12 +47,19 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OJ_PROJECT_DIR="$PROJECT_DIR"
 # shellcheck source=lib/oj-packaging.sh
 source "$PROJECT_DIR/scripts/lib/oj-packaging.sh"
+# shellcheck source=lib/oj-release.sh
+source "$PROJECT_DIR/scripts/lib/oj-release.sh"
 cd "$PROJECT_DIR"
+
+PREFLIGHT_ONLY=0
+if [ "${1:-}" = "--preflight-only" ]; then PREFLIGHT_ONLY=1; shift; fi
 
 VERSION="$(oj_version)"
 if [ -n "${1:-}" ] && [ "$1" != "$VERSION" ]; then
     oj_die "asked for version $1 but VERSION says $VERSION. Update the VERSION file (single source of truth) and rerun."
 fi
+oj_release_preflight "$VERSION"
+[ "$PREFLIGHT_ONLY" = "0" ] || exit 0
 BUILD_NUMBER="$(oj_build_number)"
 IDENTITY="${OMEGA_JOURNAL_SIGN_IDENTITY:--}"
 ARCHS="${OMEGA_JOURNAL_ARCHS:-universal}"
@@ -56,6 +69,8 @@ WIDGET_ENTITLEMENTS="$OJ_PACKAGING_DIR/OmegaJournalWidgets.entitlements"
 
 oj_build_binary "$ARCHS"
 oj_check_binary_sdk "$OJ_BINARY" warn
+# Debug symbols for symbolicating crash reports and MetricKit payloads of this exact build.
+oj_archive_dsyms "$DIST/Omega-Journal-$VERSION.dSYM.zip" "$OJ_BINARY" "$OJ_WIDGET_BINARY"
 
 STAGE_APP_DIR="$PROJECT_DIR/.build/packaging/direct"
 APP="$STAGE_APP_DIR/$OJ_APP_NAME.app"
@@ -103,3 +118,13 @@ fi
 
 echo "Built $DMG ($VERSION build $BUILD_NUMBER, $(lipo -archs "$APP/Contents/MacOS/$OJ_EXECUTABLE"))"
 cat "$DMG.sha256"
+
+# Homebrew cask bump (dist/homebrew/omega-journal.rb), from the checksum just written.
+bash "$PROJECT_DIR/scripts/make_cask_bump.sh" "$VERSION" "$DMG.sha256"
+cat <<NEXT
+
+Next:
+  gh release create v$VERSION "$DMG" "$DMG.sha256" --latest --notes-file <(sed -n '/^## \[$VERSION\]/,/^## \[/p' CHANGELOG.md | sed '\$d')
+  then copy dist/homebrew/omega-journal.rb into Eplisium/homebrew-tap (Casks/) and run brew style/audit/fetch.
+  Keep $DIST/Omega-Journal-$VERSION.dSYM.zip with the release notes for crash symbolication.
+NEXT

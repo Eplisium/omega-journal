@@ -1,0 +1,4 @@
+# ShellCheck settings for every script in the repo (CI runs `shellcheck -x`).
+# Sourced helpers are given relative to the sourcing script (scripts/lib/...).
+source-path=SCRIPTDIR
+external-sources=true

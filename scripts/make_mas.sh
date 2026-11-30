@@ -2,6 +2,7 @@
 # Builds the Mac App Store package: scripts/make_mas.sh [options]
 #
 #   scripts/make_mas.sh                 build + sign + verify → dist/OmegaJournal-<ver>-<build>.pkg
+#                                       (+ .dSYM.zip: debug symbols for App Store Connect crash reports)
 #   scripts/make_mas.sh --validate      … then `xcrun altool --validate-app` (App Store Connect checks)
 #   scripts/make_mas.sh --upload        … then validate and upload to App Store Connect (TestFlight)
 #   scripts/make_mas.sh --dev           smoke-test mode (also --dry-run or OMEGA_JOURNAL_MAS_DEV=1):
@@ -40,6 +41,8 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OJ_PROJECT_DIR="$PROJECT_DIR"
 # shellcheck source=lib/oj-packaging.sh
 source "$PROJECT_DIR/scripts/lib/oj-packaging.sh"
+# shellcheck source=lib/oj-release.sh
+source "$PROJECT_DIR/scripts/lib/oj-release.sh"
 cd "$PROJECT_DIR"
 
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
@@ -206,6 +209,8 @@ if [ "$DEV" = "1" ]; then
 else
     oj_check_binary_sdk "$OJ_BINARY"
     STAGE_DIR="$PROJECT_DIR/.build/packaging/appstore"
+    # Debug symbols for App Store Connect crash reports of this exact build.
+    oj_archive_dsyms "$DIST/OmegaJournal-$VERSION-$BUILD_NUMBER.dSYM.zip" "$OJ_BINARY" "$OJ_WIDGET_BINARY"
 fi
 mkdir -p "$STAGE_DIR"
 APP="$STAGE_DIR/$OJ_APP_NAME.app"
