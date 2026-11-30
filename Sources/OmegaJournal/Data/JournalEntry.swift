@@ -76,13 +76,10 @@ nonisolated struct JournalEntry: Identifiable, Hashable {
     /// One-line list/card preview with Markdown syntax removed (headings,
     /// bullets, tasks, quotes, emphasis) so rows read as prose. Only the first
     /// few lines are processed — rows truncate to ~2 lines anyway.
-    var preview: String {
-        let text = MarkdownPlainPreview.lines(EntryStampCodec.split(body).rest, limit: 8)
-            .joined(separator: " ")
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "No content" : text
-    }
+    /// One-line list/card preview that keeps block boundaries (headings lead
+    /// their first block, paragraphs and items are separated by " · ", tasks
+    /// read ○/✓, place stamps hidden).
+    var preview: String { MarkdownPlainPreview.entryPreview(body: body) }
 
     var bodyAsAttributed: AttributedString {
         MarkdownRenderer.render(body)

@@ -146,7 +146,7 @@ struct OnThisDayView: View {
                 }
             }
 
-            Text(entry.isHidden && !biometricAuth.isAuthenticated ? "Hidden · unlock to read" : entry.rowPreview)
+            Text(entry.isHidden && !biometricAuth.isAuthenticated ? "Hidden · unlock to read" : entry.preview)
                 .font(OmegaTheme.font(.bodyLarge))
                 .foregroundColor(.secondary)
                 .lineLimit(4)

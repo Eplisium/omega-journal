@@ -1,8 +1,6 @@
 import Foundation
 import SwiftUI
 import AppKit
-import ImageIO
-import CryptoKit
 import OmegaJournalCore
 
 // MARK: - Reader caches
@@ -112,21 +110,23 @@ enum W2EditReaderCache {
     }
 }
 
-// MARK: - Cover thumbnails (decoded off the main thread)
+// MARK: - Cover image (decoded off the main thread)
 
-/// The reader's cover: decrypt + downsample run off the main actor and the
-/// result is kept in `AttachmentPreview`'s bounded cache. Rows (browse) keep
-/// their own thumbnails.
+/// The reader's cover. Decrypt + downsample run off the main actor in the
+/// app's one thumbnail cache (`W2BrowseThumbnailCache`, shared with list
+/// rows): bounded, purged when hidden entries lock, and it never stores a
+/// locked hidden entry's image. This only holds what the reader shows.
 @MainActor
 @Observable
 final class W2EditCoverLoader {
+    /// Longest side of the decoded cover, in pixels.
+    static let maxPixel = 1400
     private(set) var image: NSImage?
     private(set) var attachmentId: String?
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    static func cacheKey(_ attachment: Attachment) -> String { attachment.id + "#cover" }
-
-    func load(_ attachment: Attachment?, db: DatabaseManager) {
+    func load(_ attachment: Attachment?, db: DatabaseManager, isHidden: Bool,
+              cache: W2BrowseThumbnailCache = .shared) {
         guard let attachment else {
             task?.cancel(); task = nil
             if image != nil { image = nil }
@@ -135,52 +135,13 @@ final class W2EditCoverLoader {
         }
         if attachmentId == attachment.id, image != nil { return }
         attachmentId = attachment.id
-        if let hit = AttachmentPreview.cached(Self.cacheKey(attachment)) { image = hit; return }
-        image = nil
         task?.cancel()
-        // Key and file URL are resolved here (main actor); reading, opening
-        // and downsampling run on a worker.
-        guard let url = db.attachmentFileURL(id: attachment.id, filename: attachment.filename),
-              let key = try? JournalCrypto.key() else { return }
-        let cacheKey = Self.cacheKey(attachment)
+        if let hit = cache.cached(id: attachment.id, maxPixel: Self.maxPixel) { image = hit; return }
+        image = nil
         task = Task { [weak self] in
-            let decoded = await Self.decode(url: url, key: key)
+            let decoded = await cache.thumbnail(for: attachment, in: db, maxPixel: Self.maxPixel, isHidden: isHidden)
             guard !Task.isCancelled, let self, self.attachmentId == attachment.id else { return }
-            let image = decoded.map { cg -> NSImage in
-                let rep = NSBitmapImageRep(cgImage: cg)
-                let image = NSImage(size: NSSize(width: rep.pixelsWide, height: rep.pixelsHigh))
-                image.addRepresentation(rep)
-                return image
-            }
-            if let image { AttachmentPreview.store(image, for: cacheKey) }
-            self.image = image
+            self.image = decoded
         }
-    }
-
-    @concurrent
-    nonisolated private static func decode(url: URL, key: SymmetricKey) async -> CGImage? {
-        guard let sealed = try? Data(contentsOf: url),
-              let box = try? AES.GCM.SealedBox(combined: sealed),
-              let data = try? AES.GCM.open(box, using: key) else { return nil }
-        return W2EditImageDownsample.cgImage(from: data, maxPixel: 1400)
-    }
-}
-
-/// `AttachmentPreview.thumbnail` without the main-actor hop: ImageIO only.
-nonisolated enum W2EditImageDownsample {
-    static func cgImage(from data: Data, maxPixel: Int) -> CGImage? {
-        guard maxPixel > 0, let source = CGImageSourceCreateWithData(data as CFData, nil),
-              CGImageSourceGetCount(source) > 0 else { return nil }
-        if let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-           let w = props[kCGImagePropertyPixelWidth] as? Int,
-           let h = props[kCGImagePropertyPixelHeight] as? Int, max(w, h) <= maxPixel {
-            return CGImageSourceCreateImageAtIndex(source, 0, nil)
-        }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }

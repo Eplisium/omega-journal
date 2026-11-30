@@ -56,7 +56,7 @@ extension JournalViewModel {
         refreshSmartFolderCounts()
         let notebookCounts = db.journalEntryCounts(includeHidden: !locked)
         if notebookCounts != journalCounts { journalCounts = notebookCounts }
-        SpotlightIndexer.shared.scheduleReindex(db: db)
+        spotlight.scheduleReindex(db: db)
     }
 
     /// Smart-folder badge counts only (a saved prose edit can move them; it
@@ -165,11 +165,12 @@ extension JournalViewModel {
         Self.indexedMatches(PreparedSearchQuery(query), in: pool, hiddenLocked: hiddenLocked)
     }
 
-    /// Highlighted body snippet for a row, or nil when none applies / the entry is masked.
+    /// Highlighted snippet cut from the entry's plain text (no `- [ ]`, `##`),
+    /// or nil when none applies / the entry is masked.
     func searchSnippet(for entry: JournalEntry) -> SearchSnippet? {
         let terms = parsedSearch.terms
         guard !terms.isEmpty else { return nil }
-        return SearchSnippet.forRecord(entry.searchRecord, terms: terms, hiddenLocked: hiddenLocked)
+        return W2BrowseSnippet.forRecord(entry.searchRecord, terms: terms, hiddenLocked: hiddenLocked)
     }
 
     /// Palette hits: entries whose body/tags/title match, with a snippet. Locked hidden entries match titles only.
@@ -180,7 +181,7 @@ extension JournalViewModel {
         let prepared = PreparedSearchQuery(q)
         var out: [(JournalEntry, SearchSnippet?)] = []
         for e in entries where prepared.matches(e.indexedSearchRecord, hiddenLocked: locked) {
-            out.append((e, SearchSnippet.forRecord(e.searchRecord, terms: q.terms, hiddenLocked: locked)))
+            out.append((e, W2BrowseSnippet.forRecord(e.searchRecord, terms: q.terms, hiddenLocked: locked)))
             if out.count == limit { break }
         }
         return out

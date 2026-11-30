@@ -58,7 +58,7 @@ struct OnThisDayCarousel: View {
                     .font(OmegaTheme.serifTitleFont)
                     .foregroundColor(theme.titleTextColor)
                     .lineLimit(2)
-                Text(entry.isHidden ? "Hidden entry" : entry.rowPreview)
+                Text(entry.isHidden ? "Hidden entry" : entry.preview)
                     .font(OmegaTheme.captionFont)
                     .foregroundColor(theme.secondaryTextColor)
                     .lineLimit(4)

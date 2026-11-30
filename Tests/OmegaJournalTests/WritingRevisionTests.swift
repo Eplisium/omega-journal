@@ -150,7 +150,9 @@ struct WritingRevisionTests {
     func previewStripsMarkdownEverywhere() {
         var e = JournalEntry.new()
         e.body = "It's live!\n\n### What went well\n- Kept the scope **tiny**\n- [ ] Write a post\n> A quote"
-        #expect(e.preview == "It's live! What went well • Kept the scope tiny ☐ Write a post A quote")
+        // Wave 2: `preview` is Core `MarkdownPlainPreview.entryPreview` — blocks keep
+        // their boundaries (" · "), a heading leads its block, tasks read ○/✓.
+        #expect(e.preview == "It's live! · What went well — Kept the scope tiny · ○ Write a post · A quote")
         e.body = "   \n\n"
         #expect(e.preview == "No content")
     }

@@ -99,7 +99,7 @@ struct ReadView: View {
         .sheet(isPresented: $showGraph) {
             GraphView(vm: vm) { vm.select($0) }
         }
-        .task(id: coverAttachment?.id) { cover.load(coverAttachment, db: vm.db) }
+        .task(id: coverAttachment?.id) { cover.load(coverAttachment, db: vm.db, isHidden: entry.isHidden) }
         .background(theme.backgroundColor)
         .sheet(isPresented: $showHistory) {
             RevisionHistoryView(vm: vm, entry: entry)
@@ -170,7 +170,7 @@ struct ReadView: View {
     }
 
     /// The attachment the cover shows (nil when off or locked); decoded off
-    /// the main thread by `cover` (`W2EditCoverLoader`).
+    /// the main thread through the shared thumbnail cache (`W2EditCoverLoader`).
     private var coverAttachment: Attachment? {
         guard showCover, !isContentLocked else { return nil }
         return entry.attachments.first(where: \.isImage)
@@ -323,8 +323,9 @@ struct ReadView: View {
                         }
                 }
                 .ojGlassButtonStyle(prominent: true)
-                .omegaTooltip("Edit (⌘E)")
-                .accessibilityLabel("Edit (⌘E)")
+                .omegaTooltip("Edit (⌘↩)")
+                .accessibilityLabel("Edit")
+                .accessibilityHint("Command-Return")
 
                 HStack(spacing: 4) {
                     ActionButton(icon: entry.isFavorite ? "star.fill" : "star", color: .yellow, active: entry.isFavorite, tooltip: entry.isFavorite ? "Unfavorite" : "Favorite") {
@@ -379,9 +380,11 @@ struct ReadView: View {
                 .ojGlassCluster()
             }
         }
-        // ⌘P keeps working even though Print moved into the More menu.
+        // ⌘P keeps working even though Print moved into the More menu. The
+        // zero-size button is still exposed by AppKit in some windows, so it
+        // carries a real title instead of an empty one.
         .background(
-            Button("") { printEntry() }
+            Button("Print Entry") { printEntry() }
                 .keyboardShortcut("p", modifiers: .command)
                 .opacity(0)
                 .frame(width: 0, height: 0)
