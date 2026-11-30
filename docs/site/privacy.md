@@ -68,6 +68,10 @@ your writing:
 | **Map of your entries** | When you open the Map | Requests for map images of the area you're looking at | Apple, through Apple Maps |
 | **Update check** (download version only) | Off unless you turn it on, then at most once a day, or when you choose Check for Updates… | A request for the latest version number. No identifiers, only the app's version number. | GitHub |
 
+These are the only network uses: Apple's MapKit (map images and place-name lookups) and, in
+the download version only, the optional update check. The Mac App Store version can make
+outgoing connections only so MapKit works; it has no networking code of its own.
+
 Apple Maps requests are handled by macOS under
 [Apple's privacy policy](https://www.apple.com/legal/privacy/). GitHub requests are covered by
 [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).

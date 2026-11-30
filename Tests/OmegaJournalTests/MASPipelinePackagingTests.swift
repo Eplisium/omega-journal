@@ -40,10 +40,14 @@ struct MASPipelinePackagingTests {
         #expect(e["keychain-access-groups"] as? [String] == [Self.appID])
     }
 
-    @Test("App Store entitlements: no network, no exceptions, no debugging")
+    @Test("App Store entitlements: outgoing network for MapKit only, no exceptions, no debugging")
     func appStoreEntitlementsStayMinimal() throws {
-        let keys = Set(try Self.plist("packaging/OmegaJournal-AppStore.entitlements").keys)
-        #expect(keys.filter { $0.hasPrefix("com.apple.security.network") }.isEmpty)
+        let e = try Self.plist("packaging/OmegaJournal-AppStore.entitlements")
+        let keys = Set(e.keys)
+        // MapKit tiles and reverse geocoding need outgoing connections in the
+        // sandbox; nothing may listen (no network.server).
+        #expect(keys.filter { $0.hasPrefix("com.apple.security.network") } == ["com.apple.security.network.client"])
+        #expect(e["com.apple.security.network.client"] as? Bool == true)
         #expect(keys.filter { $0.contains("temporary-exception") }.isEmpty)
         #expect(!keys.contains("com.apple.security.get-task-allow"))
         #expect(!keys.contains("com.apple.security.files.downloads.read-write"))

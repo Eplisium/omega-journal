@@ -7,7 +7,7 @@ Sign-in required: **No**. Contact: Zach Gladfelter, support@unknownprojects.net 
 
 Thank you for reviewing Omega Journal.
 
-Omega Journal is a private, offline journal for the Mac. There is no account, no sign-in, no server and no network entitlement. Everything is stored in the app's sandbox container, and entry text, attachments and backups are encrypted at rest with Apple CryptoKit.
+Omega Journal is a private, offline journal for the Mac. There is no account, no sign-in and no server. The only network entitlement is outgoing connections (`network.client`), used by Apple's MapKit for the Map and the optional place lookup. Everything is stored in the app's sandbox container, and entry text, attachments and backups are encrypted at rest with Apple CryptoKit.
 
 How to try the main features (no setup needed):
 1. Launch the app. A short welcome tour appears; click Skip or Next.
@@ -20,7 +20,7 @@ How to try the main features (no setup needed):
 8. On-device writing help (optional, off by default; needs a Mac with Apple Intelligence on macOS 26 or later). Turn it on in Settings → "On-Device Writing Help". Then, in the editor:
    - "Suggest title & tags": the sparkles button in the editor toolbar, "More" → "Suggest Title & Tags…", the Entry menu, or type "/suggest" in the text. A small panel suggests a title, tags (each can be kept or skipped) and a one-line summary; nothing changes until "Apply".
    - "Go deeper": once an entry has a few sentences, a "Go deeper" button appears in the editor footer (also "More" → "Go Deeper…" or "/deeper"). It suggests up to three follow-up questions that can be inserted as a quote or heading.
-   - "Ask your journal" (Entry menu, ⇧⌘A, or the command palette): ask a question about past entries. The app picks a few relevant entries on the Mac itself, gives short excerpts to Apple's on-device model, and shows the answer with links to the entries it used.
+   - "Ask your journal" (Entry menu, ⌥⌘A, or the command palette): ask a question about past entries. The app picks a few relevant entries on the Mac itself, gives short excerpts to Apple's on-device model, and shows the answer with links to the entries it used.
    All of this runs entirely on the Mac with Apple's Foundation Models framework. No text is sent anywhere. Hidden entries are never used while they are locked, and writing help is never offered for a hidden entry. On Macs without Apple Intelligence these controls are not shown, and Ask your journal explains why.
 9. Voice memo transcripts (macOS 26 or later): next to a voice memo, click the transcript button (or, in the editor, "More" → "Transcribe Voice Memo…"). macOS asks for Speech Recognition permission. Recognition is forced on-device (requiresOnDeviceRecognition); if the Mac can't transcribe the language on-device, the option is not shown. "Insert into entry" adds the text to the entry, where it is encrypted with the rest of the entry.
 
@@ -29,7 +29,7 @@ Permissions and entitlements:
 - Speech Recognition (NSSpeechRecognitionUsageDescription): transcribing the user's own voice memos, on-device only, only when the user asks.
 - User-selected files + app-scoped bookmarks: import/export/attachments and remembering the user's chosen backup folder.
 - Print: printing a single entry.
-- No network entitlements, and no networking code of its own. The Map and the optional Add context place lookup use Apple's MapKit; nothing the user writes is sent.
+- One network entitlement, `com.apple.security.network.client` (outgoing only), because MapKit needs it in the sandbox to load map tiles and reverse-geocode a place. The app has no networking code of its own in this build; nothing the user writes is sent.
 
 Encryption: the app uses only encryption provided by Apple's operating system (CryptoKit, CommonCrypto) to protect the user's own data on their Mac. ITSAppUsesNonExemptEncryption is set to NO.
 

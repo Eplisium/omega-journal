@@ -115,7 +115,7 @@ Expected result: **4+**.
 
 - *Do you or your third-party partners collect data from this app?* → **No, we do not collect data from this app.**
 - Shown on the store as **Data Not Collected**.
-- Reason this is accurate: the app has no network entitlement and no networking code of its own (the Map and Add context's place lookup go through Apple's MapKit), no analytics/crash SDKs, and everything stays on device. `PrivacyInfo.xcprivacy` declares no collected data types and no tracking.
+- Reason this is accurate: the app has no networking code of its own; its only network entitlement (`network.client`) is for Apple's MapKit, which loads the Map's tiles and Add context's place lookup, no analytics/crash SDKs, and everything stays on device. `PrivacyInfo.xcprivacy` declares no collected data types and no tracking.
 
 ## Export compliance
 

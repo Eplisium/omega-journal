@@ -92,8 +92,10 @@ Code: [`BiometricAuth.swift`](../Sources/OmegaJournal/Services/BiometricAuth.swi
 
 ## What the app sends over the network
 
-The App Store version doesn't have the network entitlement, so it can't open network
-connections of its own. The Map and place lookups go through Apple's MapKit. The direct
+The App Store version has no networking code of its own. Its one network entitlement,
+`network.client` (outgoing connections only), is there because Apple's MapKit needs it in the
+sandbox to load the Map's tiles and to look up place names; there is no update check in that
+build. The direct
 download (DMG or Homebrew) isn't sandboxed, so this list covers everything either version
 contacts. Nothing below includes your entries.
 
@@ -101,7 +103,7 @@ contacts. Nothing below includes your entries.
 |---|---|---|---|
 | **Add context → Place** | Only when you turn on the Place source and add context to an entry | Your current location, to look up the place name | Apple, through MapKit |
 | **Map** | When you open the Map | Requests for the map images of the area on screen | Apple, through MapKit |
-| **Update check** (direct download only, when released) | Off by default. When turned on, at most once a day, or when you choose Help › Check for Updates… | One HTTPS request for the latest release, with no cookies and no identifiers except the app's version in the User-Agent | GitHub (`api.github.com`) |
+| **Update check** (direct download only) | Off by default. When turned on, at most once a day, or when you choose Help › Check for Updates… | One HTTPS request for the latest release, with no cookies and no identifiers except the app's version in the User-Agent | GitHub (`api.github.com`) |
 
 The place name and coordinates are saved inside the encrypted entry. Calendar events and
 photos are read on your Mac and are never uploaded.
@@ -130,13 +132,15 @@ Code: [`ContextService.swift`](../Sources/OmegaJournal/Services/ContextService.s
 
 ## Backups and recovery
 
-- An encrypted backup of the database is made at most once a day, and the latest seven are
-  kept.
+- An encrypted backup of the database is made at most once a day (also while the app keeps
+  running), kept 7 daily, 4 weekly and 12 monthly. The copy is built in memory and encrypted
+  before it is written, so no plaintext database copy lands on disk.
 - **Backups made with the Keychain key open only on this Mac with this key.** To move your
-  journal to another Mac, or to keep a copy you can recover from anywhere, use a passphrase
-  export (`.ojenc`). If you forget the passphrase, there is no way to recover it.
-- **Database backups don't include attachment files** (portable backups that include them are
-  planned). Keep your own copy of your Mac, for example with Time Machine.
+  journal to another Mac, or to keep a copy you can recover from anywhere, use a portable
+  backup (`.ojbackup`) or a passphrase export (`.ojenc`). If you forget the passphrase, there is no way to recover it.
+- **Database backups don't include attachment files.** A portable backup (Settings › Data &
+  Backups › Create…) does, sealed with a passphrase you choose. Keep your own copy of your Mac
+  too, for example with Time Machine.
 
 ## Things to know
 
@@ -153,5 +157,6 @@ Code: [`ContextService.swift`](../Sources/OmegaJournal/Services/ContextService.s
 The project is open source under the MIT License. The tests in
 [`Tests/OmegaJournalTests`](../Tests/OmegaJournalTests) check, among other things, that bodies
 are stored encrypted, that hidden entries stay masked on every screen, that the widget never
-receives entry text, and that the App Store version has no network entitlement. For the
+receives entry text, and that the App Store version's only network entitlement is outgoing
+connections for MapKit. For the
 technical detail, see [docs/architecture.md](architecture.md#encryption-model).

@@ -12,7 +12,10 @@
     make_mas.sh's dev/dry-run mode strips these three keys because they need a profile.
   - application-groups: shared container with the widget extension (team-prefixed group).
 
-  Deliberately NO network entitlements: the app never talks to a server.
+  - network.client: outgoing connections only, for Apple's MapKit — the Map's tiles and Add
+    context's place lookup (reverse geocoding). In the sandbox MapKit can't load tiles or
+    geocode without it. The app has no networking code of its own in this build (the update
+    check is direct-download only) and no network.server.
 -->
 <plist version="1.0">
 <dict>
@@ -31,6 +34,8 @@
     <key>com.apple.security.personal-information.photos-library</key>
     <true/>
     <key>com.apple.security.print</key>
+    <true/>
+    <key>com.apple.security.network.client</key>
     <true/>
     <key>com.apple.application-identifier</key>
     <string>WWC5HJN6AL.com.eplisium.omega-journal</string>
