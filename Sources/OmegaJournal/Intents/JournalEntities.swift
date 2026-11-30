@@ -16,11 +16,15 @@ import OmegaJournalCore
 nonisolated enum JournalIntentError: Error, CustomLocalizedStringResourceConvertible {
     case journalNotOpen
     case entryNotFound
+    /// App Lock is on and the app is locked, or would be on return
+    /// (background past the timeout, or idle past the idle limit).
+    case appLocked
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .journalNotOpen: "Open Omega Journal and unlock it first."
         case .entryNotFound: "That entry isn't available."
+        case .appLocked: "Unlock Omega Journal first. App Lock keeps entries private while it's locked."
         }
     }
 }
@@ -194,25 +198,52 @@ protocol IntentJournalSource: AnyObject {
 
 @MainActor
 enum IntentJournalBridge {
-    private static weak var source: (any IntentJournalSource)?
+    /// Every open journal window registers (multi-window safe: closing one
+    /// window no longer cuts Siri off while another is still open). The most
+    /// recently attached live source answers.
+    private final class WeakSource {
+        weak var value: (any IntentJournalSource)?
+        init(_ value: any IntentJournalSource) { self.value = value }
+    }
+    private static var sources: [WeakSource] = []
 
-    static func attach(_ s: any IntentJournalSource) { source = s }
-    static func detach() { source = nil }
+    private static var source: (any IntentJournalSource)? {
+        sources.removeAll { $0.value == nil }
+        return sources.last?.value
+    }
+
+    static func attach(_ s: any IntentJournalSource) {
+        sources.removeAll { $0.value == nil || $0.value === s }
+        sources.append(WeakSource(s))
+    }
+    /// Detaches one window's source.
+    static func detach(_ s: any IntentJournalSource) { sources.removeAll { $0.value == nil || $0.value === s } }
+    /// Detaches everything (tests).
+    static func detach() { sources.removeAll() }
     static var isAttached: Bool { source != nil }
+    static var attachedCount: Int { sources.removeAll { $0.value == nil }; return sources.count }
 
     struct Snapshot {
         let records: [IntentEntryRecord]
         let hiddenLocked: Bool
     }
 
+    /// The open, unlocked source; throws `.journalNotOpen` with no window and
+    /// `.appLocked` while App Lock blocks access.
+    private static func unlockedSource() throws -> any IntentJournalSource {
+        guard let s = source else { throw JournalIntentError.journalNotOpen }
+        guard !s.intentAppLocked else { throw JournalIntentError.appLocked }
+        return s
+    }
+
     /// Records the caller may filter; throws while the journal is closed or app-locked.
     static func snapshot() throws -> Snapshot {
-        guard let s = source, !s.intentAppLocked else { throw JournalIntentError.journalNotOpen }
+        let s = try unlockedSource()
         return Snapshot(records: s.intentEntryRecords(), hiddenLocked: s.intentHiddenLocked)
     }
 
     static func notebooks() throws -> [NotebookEntity] {
-        guard let s = source, !s.intentAppLocked else { throw JournalIntentError.journalNotOpen }
+        let s = try unlockedSource()
         return s.intentNotebooks().map { NotebookEntity(id: $0.id, name: $0.name) }
     }
 
@@ -240,8 +271,8 @@ extension JournalViewModel: IntentJournalSource {
 
     var intentHiddenLocked: Bool { !BiometricAuth.shared.isAuthenticated }
 
-    var intentAppLocked: Bool {
-        let lock = AppLockManager.shared
-        return lock.isEnabled && lock.isLocked
-    }
+    /// Locked, or due to lock (background past the timeout / idle past the
+    /// idle limit): the lock screen would cover the window on return, so
+    /// Siri and Shortcuts must not read entries either.
+    var intentAppLocked: Bool { AppLockManager.shared.blocksBackgroundAccess() }
 }

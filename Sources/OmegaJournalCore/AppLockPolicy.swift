@@ -12,7 +12,9 @@ public enum AppLockTimeout: Int, CaseIterable, Sendable, Identifiable {
         case .fiveMinutes: "After 5 minutes"
         case .fifteenMinutes: "After 15 minutes"
         case .oneHour: "After 1 hour"
-        case .never: "Only at launch"
+        // Screen lock, screensaver and sleep still lock the app (see
+        // `W2ShellAppLockIdlePolicy.shouldLock(on:enabled:)`).
+        case .never: "At launch and when the Mac locks"
         }
     }
 }
