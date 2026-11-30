@@ -63,6 +63,9 @@ let package = Package(
             name: "OmegaJournalTests",
             dependencies: ["OmegaJournalCore", "OmegaJournal", "OmegaJournalShared", "OmegaJournalWidgetUI"],
             path: "Tests/OmegaJournalTests",
+            // Schema-migration fixtures (SQL text, made-up journals; see
+            // scripts/make_migration_fixtures.py), read through Bundle.module.
+            resources: [.copy("Fixtures")],
             // Tests drive the main-actor app types directly.
             swiftSettings: approachable + [.defaultIsolation(MainActor.self)]
         )
