@@ -17,7 +17,7 @@ struct TodayHeroContent: Equatable {
 
     init(entry: JournalEntry, hiddenLocked: Bool) {
         isMasked = !ContentMasking.canShowContent(isHidden: entry.isHidden, hiddenLocked: hiddenLocked)
-        preview = isMasked ? Self.maskedPreview : entry.rowPreview
+        preview = isMasked ? Self.maskedPreview : entry.preview
         tags = isMasked ? [] : entry.tags
         let words = entry.wordCount
         wordCountText = isMasked ? nil : "\(words.formatted()) \(words == 1 ? "word" : "words")"
@@ -157,7 +157,7 @@ struct TodayView: View {
                 .accessibilityLabel("Write a new blank entry")
 
                 Button {
-                    NotificationCenter.default.post(name: .newFromTemplate, object: nil)
+                    W2ShellCommandRouting.post(.newFromTemplate, to: vm)
                 } label: {
                     Text("Template…")
                         .font(OmegaTheme.font(.body, .medium))
@@ -166,6 +166,22 @@ struct TodayView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Start an entry from a template")
                 Spacer(minLength: 0)
+                // Ask Your Journal, only where on-device help exists; it
+                // carries the one-time Ask tip.
+                if SmartAssist.availability.isAvailable {
+                    Button {
+                        W2ShellTips.askJournalUsed()
+                        W2ShellCommandRouting.post(.showAskJournal, to: vm)
+                    } label: {
+                        Label("Ask…", systemImage: "sparkles")
+                            .font(OmegaTheme.font(.body, .medium))
+                            .foregroundColor(theme.secondaryTextColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Ask your journal (⌥⌘A)")
+                    .accessibilityLabel("Ask your journal")
+                    .w2ShellTip(W2ShellAskJournalTip())
+                }
             }
 
             goalProgress

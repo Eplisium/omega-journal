@@ -22,6 +22,8 @@ enum ListDensity: String, CaseIterable, Identifiable {
 
 struct EntryRow: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    /// Opens the entry in its own window (context menu, ⌥-double-click).
+    @Environment(\.openWindow) var openWindow
     var vm: JournalViewModel
     let entry: JournalEntry
     let isTrash: Bool
@@ -181,13 +183,13 @@ struct EntryRow: View {
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor.opacity(0.55))
                 .lineLimit(1)
-        } else if let snippet = Self.plainSnippet(for: entry, vm: vm) {
+        } else if let snippet = vm.searchSnippet(for: entry) {
             Text(Self.highlighted(snippet, accent: theme.accentColor, base: theme.secondaryTextColor))
                 .font(OmegaTheme.font(.meta))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
         } else {
-            Text(entry.rowPreview)
+            Text(entry.preview)
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)
                 .lineLimit(density == .cards ? 4 : 2)
@@ -298,22 +300,23 @@ struct EntryRow: View {
         .omegaTooltip(label)
     }
 
-    /// Search snippet cut from the entry's plain text (no `- [ ]`, `##`).
-    static func plainSnippet(for entry: JournalEntry, vm: JournalViewModel) -> SearchSnippet? {
-        let terms = vm.parsedSearch.terms
-        guard !terms.isEmpty else { return nil }
-        return W2BrowseSnippet.forRecord(entry.searchRecord, terms: terms, hiddenLocked: vm.hiddenLocked)
-    }
-
     func handleClick(clickCount: Int) {
         switch W2BrowseRowClick.action(clickCount: clickCount, isBulkSelecting: isBulkSelecting, isTrash: isTrash) {
         case .toggleBulk: vm.toggleBulkSelection(entry.id)
         // Clicking never deselects: the selection stays put so the reader
         // pane doesn't vanish on an accidental re-click.
         case .select: vm.select(entry)
+        // ⌥-double-click opens the entry in a window of its own instead.
+        case .edit where NSEvent.modifierFlags.contains(.option): openInNewWindow()
         case .edit: vm.startEditing(entry)
         case .none: break
         }
+    }
+
+    /// Saves any pending edit first, so the new window reads the latest text.
+    func openInNewWindow() {
+        vm.flushPendingSave()
+        openWindow(id: W2ShellEntryWindow.sceneID, value: entry.id)
     }
 
     /// First image attachment for the row thumbnail. Never offered for locked hidden entries.
@@ -403,6 +406,7 @@ struct EntryRow: View {
             }
         } else {
             Button { vm.startEditing(entry) } label: { Label("Edit", systemImage: "pencil") }
+            Button { openInNewWindow() } label: { Label("Open in New Window", systemImage: "macwindow.badge.plus") }
             Button { vm.togglePin(entry) } label: {
                 Label(entry.isPinned ? "Unpin" : "Pin", systemImage: entry.isPinned ? "pin.slash" : "pin")
             }

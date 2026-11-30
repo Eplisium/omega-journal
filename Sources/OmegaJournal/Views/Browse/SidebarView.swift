@@ -77,6 +77,7 @@ struct SidebarView: View {
                             vm.dropEntriesOnArchive(ids: ids)
                         }
                         row(.hidden, badge: vm.hiddenCount)
+                            .w2ShellTip(W2ShellHiddenEntriesTip(), arrowEdge: .leading)
                         row(.trash, badge: vm.trashedEntries.count)
                     }
 
@@ -151,10 +152,7 @@ struct SidebarView: View {
         .sheet(item: $journalDraft) { draft in
             NotebookEditor(vm: vm, journal: draft.journal)
         }
-        // Both open the native Settings window (one per app, not per window).
-        .onReceive(NotificationCenter.default.publisher(for: .showSettings)) { _ in
-            openSettings()
-        }
+        // Opens the native Settings window (one per app, not per window) on About.
         .onReceive(NotificationCenter.default.publisher(for: .showShortcuts)) { _ in
             SettingsNavigation.shared.section = .about
             openSettings()

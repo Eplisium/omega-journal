@@ -179,7 +179,7 @@ struct CommandPaletteView: View {
             },
             Command(title: "New from Template", subtitle: "Pick a structure", icon: "doc.badge.plus", group: "Create") {
                 selection = .all
-                NotificationCenter.default.post(name: .newFromTemplate, object: nil)
+                W2ShellCommandRouting.post(.newFromTemplate, to: vm)
             },
             Command(title: "New from Today's Prompt", subtitle: PromptGenerator.today(), icon: "sparkles", group: "Create") {
                 selection = .all
@@ -188,8 +188,9 @@ struct CommandPaletteView: View {
         ]
         // On-device question answering over the journal (Apple Intelligence only).
         if SmartAssist.availability.isAvailable {
-            list.append(Command(title: "Ask Your Journal…", subtitle: "On this Mac (⇧⌘A)", icon: "sparkles", group: "Create") {
-                NotificationCenter.default.post(name: .showAskJournal, object: nil)
+            list.append(Command(title: "Ask Your Journal…", subtitle: "On this Mac (⌥⌘A)", icon: "sparkles", group: "Create") {
+                W2ShellTips.askJournalUsed()
+                W2ShellCommandRouting.post(.showAskJournal, to: vm)
             })
         }
 
@@ -300,12 +301,8 @@ struct CommandPaletteView: View {
         // Content matches (body/tags/operators). Masked while locked: hidden entries match title only
         // and never contribute a body snippet.
         let titled = Set(scored.filter { $0.0.group == "Entries" }.map { $0.0.id.replacingOccurrences(of: "Entries|", with: "") })
-        let snippetTerms = SearchQuery.parse(q).terms
-        for (rank, raw) in vm.contentSearchHits(q, limit: 8).enumerated() where !titled.contains(raw.entry.id) {
-            // Snippet from the entry's plain text, not raw Markdown.
-            let hit = (entry: raw.entry,
-                       snippet: W2BrowseSnippet.forRecord(raw.entry.searchRecord, terms: snippetTerms,
-                                                          hiddenLocked: vm.hiddenLocked) ?? raw.snippet)
+        // Snippets are cut from the entry's plain text, not raw Markdown.
+        for (rank, hit) in vm.contentSearchHits(q, limit: 8).enumerated() where !titled.contains(hit.entry.id) {
             var cmd = Command(title: hit.entry.displayTitle,
                               subtitle: hit.snippet?.text ?? "\(hit.entry.mood.face) \(hit.entry.createdAt.formatted(date: .abbreviated, time: .omitted))",
                               icon: "text.magnifyingglass", group: "In entries", key: hit.entry.id) {
@@ -438,7 +435,8 @@ struct CommandPaletteView: View {
         }
         .background {
             // ⌘↩ runs the highlighted row's secondary action (entries: edit).
-            Button("") { runSecondary() }
+            // Titled, because AppKit can still expose the zero-size button.
+            Button("Run Secondary Action") { runSecondary() }
                 .keyboardShortcut(.return, modifiers: .command)
                 .opacity(0).frame(width: 0, height: 0)
                 .accessibilityHidden(true)

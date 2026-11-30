@@ -55,6 +55,8 @@ enum W2ShellScenes {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Opens the "launch" signpost interval; the first real frame closes it.
+        OJLaunchSignpost.begin()
         // Before launch finishes, or a review-reminder click that launched the app is dropped.
         NotificationDelegateInstaller.install()
     }
@@ -68,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate(ignoringOtherApps: true)
         }
         GlobalHotkey.shared.syncRegistration()
+        // MetricKit payloads + crash reports into the local diagnostics folder.
+        W2EngDiagnostics.shared.start()
+        // Direct (DMG) build only; a no-op in the App Store build.
+        W2EngUpdateChecker.shared.startAutomaticChecks()
     }
 
     /// Dock right-click menu.
@@ -123,7 +129,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // had no window, purge expired Trash — but only if a launch gate
         // adopted the key. Quitting at the gate (or from the menu bar item
         // before unlocking) must not open, migrate or prompt for the journal.
-        MainActor.assumeIsolated { _ = W2ShellQuitWork.run() }
+        MainActor.assumeIsolated {
+            W2EngUpdateChecker.shared.stopAutomaticChecks()
+            _ = W2ShellQuitWork.run()
+        }
     }
 }
 

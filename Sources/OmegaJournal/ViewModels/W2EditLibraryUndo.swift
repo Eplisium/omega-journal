@@ -66,7 +66,11 @@ extension JournalViewModel {
     func undoTrash(ids: [String]) {
         flushBeforeImmediateMutation()
         let restorable = ids.filter { db.fetchEntry(id: $0)?.isTrashed == true }
-        guard !restorable.isEmpty else { return }
+        guard !restorable.isEmpty else {
+            // Say so rather than silently doing nothing (deleted forever or restored by hand).
+            showToast(Self.undoMessage(verb: "Restored", count: 0, requested: ids.count))
+            return
+        }
         for id in restorable { db.restoreEntry(id: id) }
         relocateEntries(restorable)
         registerLibraryUndo(restorable.count == 1 ? "Restore Entry" : "Restore Entries") { vm in
@@ -93,7 +97,10 @@ extension JournalViewModel {
     func undoSetArchived(ids: [String], archived: Bool) {
         flushBeforeImmediateMutation()
         let changing = ids.filter { db.fetchEntry(id: $0).map { !$0.isTrashed && $0.isArchived != archived } == true }
-        guard !changing.isEmpty else { return }
+        guard !changing.isEmpty else {
+            showToast(Self.undoMessage(verb: archived ? "Archived" : "Unarchived", count: 0, requested: ids.count))
+            return
+        }
         for id in changing { db.setArchived(id: id, archived: archived) }
         if let selected = selectedEntryId, changing.contains(selected) { selectedEntryId = nil }
         relocateEntries(changing)

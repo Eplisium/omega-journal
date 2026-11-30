@@ -15,6 +15,8 @@ struct ContentView: View {
     /// This window's menu commands (published with `focusedSceneValue`).
     @State private var commands = W2ShellWindowCommands()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The window's undo manager: Edit ▸ Undo / ⌘Z drive library actions.
+    @Environment(\.undoManager) private var undoManager
 
     /// The model is built lazily, once per window (see `LazyState`); tests
     /// pass one on a private database.
@@ -41,6 +43,8 @@ struct ContentView: View {
         // One toast surface for the whole window — every workspace, zen mode
         // and above the palette (the detail pane used to be the only host).
         .modifier(WindowToastHost(vm: vm))
+        .onAppear { vm.attachUndoManager(undoManager) }
+        .onChange(of: undoManager) { _, manager in vm.attachUndoManager(manager) }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: vm.isZenMode)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: vm.showCommandPalette)
         .onChange(of: vm.showCommandPalette) { _, open in if open { W2ShellTips.commandPaletteUsed() } }
@@ -73,6 +77,9 @@ struct ContentView: View {
             // Quit asks every window (W2ShellWindowRegistry), not just the newest.
             // The Settings window edits the most recently shown journal window.
             SettingsHost.shared.register(vm)
+            // After the first frame: tag reconcile, trash purge, indexes and
+            // the daily backup (off-main). Idempotent per database.
+            DispatchQueue.main.async { vm.db.runDeferredMaintenance() }
             // Retire the pre-1.0 daily reminder once (no UI could turn it off).
             W2ShellContentLaunch.runOnce(vm: vm)
         }
@@ -340,28 +347,11 @@ enum SidebarItem: Hashable {
 extension Notification.Name {
     static let newEntry = Notification.Name("OmegaJournal.newEntry")
     static let newFromTemplate = Notification.Name("OmegaJournal.newFromTemplate")
-    static let newFromPrompt = Notification.Name("OmegaJournal.newFromPrompt")
-    static let toggleCommandPalette = Notification.Name("OmegaJournal.toggleCommandPalette")
-    static let toggleZenMode = Notification.Name("OmegaJournal.toggleZenMode")
-    static let showToday = Notification.Name("OmegaJournal.showToday")
-    static let showJournal = Notification.Name("OmegaJournal.showJournal")
-    static let showInsights = Notification.Name("OmegaJournal.showInsights")
-    static let showCalendar = Notification.Name("OmegaJournal.showCalendar")
-    static let importEntries = Notification.Name("OmegaJournal.importEntries")
     static let focusSearch = Notification.Name("OmegaJournal.focusSearch")
     static let lockHiddenEntries = Notification.Name("OmegaJournal.lockHiddenEntries")
-    static let editSelectedEntry = Notification.Name("OmegaJournal.editSelectedEntry")
-    static let togglePinSelected = Notification.Name("OmegaJournal.togglePinSelected")
-    static let toggleFavoriteSelected = Notification.Name("OmegaJournal.toggleFavoriteSelected")
-    static let toggleArchiveSelected = Notification.Name("OmegaJournal.toggleArchiveSelected")
     static let selectNextEntry = Notification.Name("OmegaJournal.selectNextEntry")
     static let selectPreviousEntry = Notification.Name("OmegaJournal.selectPreviousEntry")
-    static let findInEntryOrList = Notification.Name("OmegaJournal.findInEntryOrList")
-    static let searchAllEntries = Notification.Name("OmegaJournal.searchAllEntries")
     static let showShortcuts = Notification.Name("OmegaJournal.showShortcuts")
-    static let showSettings = Notification.Name("OmegaJournal.showSettings")
-    static let duplicateSelected = Notification.Name("OmegaJournal.duplicateSelected")
-    static let exportSelected = Notification.Name("OmegaJournal.exportSelected")
     static let quitTimeSave = Notification.Name("OmegaJournal.quitTimeSave")
 }
 
@@ -388,10 +378,12 @@ enum ShellEntryNavigation {
     }
 }
 
-// MARK: - Entry command receivers
+// MARK: - Drops and Quick Capture
 
-/// Menu-driven entry commands, kept out of ContentView.body so the main view
-/// chain stays cheap for the type checker.
+/// Markdown drops and Quick Capture delivery, kept out of ContentView.body so
+/// the main view chain stays cheap for the type checker. Menu commands run on
+/// the focused window directly (`W2ShellWindowCommands`); the broadcast
+/// receivers they replaced are gone.
 struct ShellEntryCommands: ViewModifier {
     var vm: JournalViewModel
     @Binding var selection: SidebarItem?
@@ -405,61 +397,12 @@ struct ShellEntryCommands: ViewModifier {
                 vm.importMarkdown(from: markdown)
                 return true
             }
-            // Compatibility receivers: the menu bar now runs commands on the
-            // focused window directly (W2ShellWindowCommands). Posts from
-            // views still arrive here; only one window acts on each.
-            .onReceive(NotificationCenter.default.publisher(for: .editSelectedEntry)) { note in
-                guard accepts(note), selection != .trash, let entry = vm.selectedEntry, !entry.isTrashed else { return }
-                vm.startEditing(entry)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .togglePinSelected)) { note in
-                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.togglePin(entry) }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .toggleFavoriteSelected)) { note in
-                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.toggleFavorite(entry) }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .toggleArchiveSelected)) { note in
-                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.toggleArchive(entry) }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .duplicateSelected)) { note in
-                if accepts(note), let entry = vm.selectedEntry, !entry.isTrashed { vm.duplicate(entry) }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .exportSelected)) { note in
-                if accepts(note), vm.selectedEntry != nil { ImportExportPanels.exportCurrentEntry(vm: vm) }
-            }
             .onReceive(NotificationCenter.default.publisher(for: .quickCapture)) { _ in
                 vm.drainQuickCaptureInbox()
             }
             // Captures made before this window existed (launch gate) are queued.
             .onAppear { vm.drainQuickCaptureInbox() }
-            .onReceive(NotificationCenter.default.publisher(for: .findInEntryOrList)) { note in
-                guard accepts(note) else { return }
-                if vm.editingEntryId != nil, NSApp.keyWindow?.firstResponder is NSTextView {
-                    let item = NSMenuItem()
-                    item.tag = Int(NSFindPanelAction.showFindPanel.rawValue)
-                    if NSApp.sendAction(#selector(NSTextView.performFindPanelAction(_:)), to: nil, from: item) { return }
-                }
-                focusListSearch()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .searchAllEntries)) { note in
-                guard accepts(note) else { return }
-                vm.filter = .empty
-                focusListSearch(forceLibrary: true)
-            }
     }
-
-    /// The search field only exists in the Journal workspace, so switch there
-    /// first and focus on the next runloop turn once the field is on screen.
-    private func focusListSearch(forceLibrary: Bool = false) {
-        if forceLibrary || !(selection?.workspace ?? .today).usesEntryCollection {
-            selection = .all
-        }
-        DispatchQueue.main.async {
-            W2ShellCommandRouting.post(.focusSearch, to: vm)
-        }
-    }
-
-    private func accepts(_ note: Notification) -> Bool { W2ShellCommandRouting.accepts(note, vm: vm) }
 }
 
 // MARK: - Navigation / lifecycle receivers
@@ -498,39 +441,6 @@ struct ShellLifecycle: ViewModifier {
             guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             selection = .all
             showTemplatePicker = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .newFromPrompt)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            selection = .all
-            vm.createEntryFromPrompt()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .toggleCommandPalette)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            vm.showCommandPalette.toggle()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .toggleZenMode)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            if vm.editingEntryId != nil { vm.isZenMode.toggle() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .showToday)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            selection = .today
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .showJournal)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            selection = .all
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .showInsights)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            selection = .insights
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .showCalendar)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            selection = .calendar
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .importEntries)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            ImportExportPanels.showImportPanel(vm: vm)
         }
         .onReceive(NotificationCenter.default.publisher(for: .lockHiddenEntries)) { _ in
             // Every window obeys: the first locks the shared session, the

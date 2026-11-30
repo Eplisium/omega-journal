@@ -51,6 +51,10 @@ struct W2ShellShortcutMapTests {
         let rows = W2ShellShortcutHelp.rows
         #expect(rows.contains { $0.keys == "⇧⌘↩" && $0.label == "Zen mode" })
         #expect(rows.contains { $0.keys == "⌘↩" })
+        #expect(rows.contains { $0.keys == "⌥⌘A" && $0.label == "Ask your journal" })
+        #expect(rows.contains { $0.keys == "⌃⌘A" })
+        // An even count keeps the two-column grid without a ragged last row.
+        #expect(rows.count % 2 == 0)
         #expect(!rows.contains { $0.keys.contains("⌃⌘F") || $0.keys == "⌘E" })
         #expect(rows.allSatisfy { !$0.keys.isEmpty })
     }

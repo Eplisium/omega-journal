@@ -376,7 +376,8 @@ extension JournalViewModel {
         let t = Toast(message: message, actionLabel: actionLabel, isError: isError)
         toast = t
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            // VoiceOver users get longer to hear the toast and reach Undo.
+            try? await Task.sleep(for: .seconds(NSWorkspace.shared.isVoiceOverEnabled ? 10 : 4))
             if self?.toast == t { self?.toast = nil }
         }
     }
@@ -390,7 +391,17 @@ extension JournalViewModel {
 
     var undoDepth: Int { undoStack.count }
 
+    /// The toast's Undo (button or ⌘Z). It runs the same history as
+    /// Edit ▸ Undo — the window's undo manager — so the two can never
+    /// disagree (a toast Undo used to leave a stale Edit ▸ Undo behind).
+    /// The legacy stack is only the fallback when nothing is registered.
     func performUndo() {
+        let manager = libraryUndoManager
+        if manager.canUndo, !manager.isUndoing, !manager.isRedoing {
+            _ = undoStack.popLast()
+            manager.undo()
+            return
+        }
         guard let action = undoStack.popLast() else { return }
         flushBeforeImmediateMutation()
         // Report what actually changed: entries may since have been deleted

@@ -450,7 +450,7 @@ extension InsightsWorkspaceContent {
     private func perform(_ action: ReflectionEmptyCopy.Action) {
         switch action {
         case .write:
-            NotificationCenter.default.post(name: .newEntry, object: nil)
+            W2ShellCommandRouting.post(.newEntry, to: vm)
         case .showAllTime:
             vm.analyticsPeriod = .allTime
         case .includePrivate:

@@ -54,6 +54,7 @@ struct W2ShellEntryWindowContent: View {
     @LazyState private var vm: JournalViewModel
     @State private var commands = W2ShellWindowCommands(isEntryWindow: true)
     private let theme = ThemeManager.shared
+    @Environment(\.undoManager) private var undoManager
 
     init(entryId: String, viewModel: @autoclosure @escaping () -> JournalViewModel = JournalViewModel()) {
         self.entryId = entryId
@@ -79,6 +80,8 @@ struct W2ShellEntryWindowContent: View {
             }
         }
         .modifier(WindowToastHost(vm: vm))
+        .onAppear { vm.attachUndoManager(undoManager) }
+        .onChange(of: undoManager) { _, manager in vm.attachUndoManager(manager) }
         .tint(theme.accentColor)
         .preferredColorScheme(theme.colorScheme)
         .environment(vm)
@@ -86,6 +89,9 @@ struct W2ShellEntryWindowContent: View {
         .navigationSubtitle(title.subtitle)
         .onAppear {
             if vm.selectedEntryId != entryId { vm.selectedEntryId = entryId }
+            // A window restored at launch may be the only one: it starts the
+            // launch housekeeping too (no-op once a journal window has).
+            DispatchQueue.main.async { vm.db.runDeferredMaintenance() }
         }
         .modifier(W2ShellCommandPublishing(vm: vm, commands: commands, entryId: entryId))
         .modifier(W2ShellWindowRegistration(vm: vm, kind: .entry, commands: commands))

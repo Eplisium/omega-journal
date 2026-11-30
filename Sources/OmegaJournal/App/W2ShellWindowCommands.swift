@@ -368,6 +368,10 @@ struct W2ShellMenuCommands: Commands {
                     }
                 }
             }
+            Divider()
+            Button("Reveal Diagnostics") { W2EngDiagnostics.revealInFinder() }
+            // "Check for Updates…" — empty in the App Store build.
+            W2EngUpdateMenuItems()
         }
     }
 

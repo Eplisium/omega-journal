@@ -54,6 +54,8 @@ struct LaunchGateView: View {
     @MainActor
     static func readyRoot(lock: AppLockManager? = nil) -> some View {
         ContentView().appLockGate(lock)
+            // Closes the launch signpost interval at the first real frame.
+            .onAppear { OJLaunchSignpost.end() }
     }
 
     var body: some View {

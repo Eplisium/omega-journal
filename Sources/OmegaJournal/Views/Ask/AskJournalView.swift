@@ -10,7 +10,7 @@ import OmegaJournalCore
 // answer that used a hidden entry is cleared the moment hidden entries lock.
 
 extension Notification.Name {
-    /// Opens the Ask Your Journal panel (menu bar ⇧⌘A, command palette).
+    /// Opens the Ask Your Journal panel (menu bar ⌥⌘A, command palette).
     static let showAskJournal = Notification.Name("OmegaJournal.showAskJournal")
 }
 
@@ -348,7 +348,9 @@ struct AskJournalPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .showAskJournal)) { _ in isPresented = true }
+            .onReceive(NotificationCenter.default.publisher(for: .showAskJournal)) { note in
+                if W2ShellCommandRouting.accepts(note, vm: vm) { isPresented = true }
+            }
             // The whole-app lock covers the window, not sheets: close the panel when it engages.
             .onChange(of: AppLockManager.shared.isLocked) { _, locked in if locked { isPresented = false } }
             .sheet(isPresented: $isPresented) {
