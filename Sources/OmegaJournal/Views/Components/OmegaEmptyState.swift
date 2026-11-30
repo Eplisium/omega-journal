@@ -13,7 +13,7 @@ struct OmegaEmptyState: View {
     var body: some View {
         VStack(spacing: OmegaTheme.Spacing.m) {
             ZStack {
-                Circle().fill(theme.accentColor.opacity(0.12)).frame(width: 64, height: 64)
+                Circle().fill(theme.accentColor.opacity(0.12)).frame(width: OmegaTheme.scaled(64), height: OmegaTheme.scaled(64))
                 Image(systemName: systemImage)
                     .font(OmegaTheme.font(.title, .light))
                     .foregroundColor(theme.accentColor)
@@ -28,7 +28,7 @@ struct OmegaEmptyState: View {
                     .font(OmegaTheme.bodyFont)
                     .foregroundColor(theme.secondaryTextColor)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
+                    .frame(maxWidth: OmegaTheme.scaled(320))
             }
             if let actionTitle, let action {
                 Button(actionTitle, action: action)

@@ -122,6 +122,9 @@ final class ThemeManager {
     var successColor: Color { isDark ? Color(hex: "#4ade80")! : Color(hex: "#15803d")! }
     var warningColor: Color { isDark ? Color(hex: "#fbbf24")! : Color(hex: "#b45309")! }
     var dangerColor: Color { isDark ? Color(hex: "#f87171")! : Color(hex: "#b91c1c")! }
+    /// Favorite star / streak flame — the semantic "highlight" colour; a deep
+    /// amber on light themes so the glyph keeps ≥ 3:1 against the page.
+    var favoriteColor: Color { isDark ? Color(hex: "#facc15")! : Color(hex: "#a16207")! }
 
     /// Hairline border color derived from the text color.
     var borderColor: Color { titleTextColor.opacity(isDark ? 0.08 : 0.12) }

@@ -30,7 +30,7 @@ struct DataErrorBanner: View {
                 .buttonStyle(.plain)
                 .font(OmegaTheme.font(.meta, .semibold))
                 .foregroundColor(theme.accentColor)
-                .help("Read your journal again")
+                .omegaTooltip("Read your journal again")
                 .accessibilityHint("Reads your journal again")
         }
         .padding(.horizontal, OmegaTheme.Spacing.m)

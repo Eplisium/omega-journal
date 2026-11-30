@@ -39,7 +39,7 @@ struct OmegaChip: View {
         }
         .foregroundColor(isSelected ? theme.onAccentColor : color)
         .padding(.horizontal, OmegaTheme.Spacing.s)
-        .padding(.vertical, 3)
+        .padding(.vertical, OmegaTheme.Spacing.xs)
         .background(
             Capsule().fill(isSelected ? theme.accentColor : color.opacity(0.14))
         )

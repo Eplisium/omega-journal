@@ -1,3 +1,4 @@
+import OmegaJournalCore
 import SwiftUI
 
 // MARK: - Liquid Glass adoption
@@ -210,6 +211,9 @@ private struct OJGlassButtonStyle: ButtonStyle {
     let height: CGFloat
     private let theme = ThemeManager.shared
     @Environment(\.isEnabled) private var isEnabled
+    /// Inactive window: tinted glass goes grey, so prominent actions switch
+    /// to an opaque accent capsule (see `W2BrowseProminentContrast`).
+    @Environment(\.appearsActive) private var appearsActive
 
     init(prominent: Bool, circle: Bool, height: CGFloat) {
         self.prominent = prominent
@@ -219,14 +223,21 @@ private struct OJGlassButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = circle ? AnyShape(Circle()) : AnyShape(Capsule())
-        return configuration.label
+        let solid = W2BrowseProminentContrast.usesSolidFill(windowIsActive: appearsActive, isProminent: prominent)
+        let sized = configuration.label
             .padding(.horizontal, circle ? 0 : (prominent && height > 32 ? 16 : 12))
             .frame(minWidth: circle ? height : nil, minHeight: height)
             .contentShape(shape)
-            .ojGlass(prominent ? .primaryAction : .toolbarControl, in: shape,
-                     tint: prominent ? theme.accentColor : nil, interactive: true)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(isEnabled ? 1 : 0.5)
+        return Group {
+            if solid {
+                sized.background(shape.fill(theme.accentColor))
+            } else {
+                sized.ojGlass(prominent ? .primaryAction : .toolbarControl, in: shape,
+                              tint: prominent ? theme.accentColor : nil, interactive: true)
+            }
+        }
+        .scaleEffect(configuration.isPressed ? 0.97 : 1)
+        .opacity(isEnabled ? 1 : 0.5)
     }
 }
 

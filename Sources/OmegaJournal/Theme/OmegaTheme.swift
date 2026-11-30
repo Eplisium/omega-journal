@@ -51,22 +51,54 @@ enum OmegaTheme {
 
     // MARK: Spacing
 
+    /// The ONLY spacing values views should use (padding, stack spacing).
+    /// A 4-pt grid with 2-pt half steps for dense chrome. Pick the nearest
+    /// step instead of inventing a value; `all` lists them for tests/audits.
     enum Spacing {
+        static let xxs: CGFloat = 2
         static let xs: CGFloat = 4
+        static let sm: CGFloat = 6
         static let s: CGFloat = 8
+        static let ms: CGFloat = 10
         static let m: CGFloat = 12
+        static let ml: CGFloat = 14
         static let l: CGFloat = 16
+        static let lg: CGFloat = 20
         static let xl: CGFloat = 24
         static let xxl: CGFloat = 32
+        static let xxxl: CGFloat = 40
+        static let all: [CGFloat] = [xxs, xs, sm, s, ms, m, ml, l, lg, xl, xxl, xxxl]
     }
 
     // MARK: Radii
 
+    /// Corner radii, smallest to largest. Pills use `Capsule()` instead.
     enum Radius {
+        /// Thin bars and indicator rails.
+        static let hairline: CGFloat = 2
+        static let xs: CGFloat = 4
         static let chip: CGFloat = 6
         static let control: CGFloat = 8
+        /// List rows and inline panels.
+        static let row: CGFloat = 10
         static let card: CGFloat = 12
+        /// Large cards, popovers, hero surfaces.
+        static let panel: CGFloat = 14
         static let sheet: CGFloat = 16
+        static let all: [CGFloat] = [hairline, xs, chip, control, row, card, panel, sheet]
+    }
+
+    // MARK: Control sizes
+
+    /// Fixed control frames (base points at Default text size). Wrap in
+    /// `OmegaTheme.scaled(_:)` so they grow with Settings › Text size.
+    enum Control {
+        /// Toolbar chips, row quick actions.
+        static let compactHeight: CGFloat = 22
+        /// Standard icon buttons (`OmegaIconButton`).
+        static let iconButton: CGFloat = 28
+        /// Large round action buttons (`ActionButton`).
+        static let largeIconButton: CGFloat = 36
     }
 
     // Legacy geometry aliases (kept so existing call sites compile unchanged).

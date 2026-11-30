@@ -19,8 +19,8 @@ struct OmegaHoverCard<Content: View>: View {
             // Always-dark glass: tooltip text is white and these cards also
             // render in a separate panel that doesn't carry the theme's scheme.
             content
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
+                .padding(.horizontal, OmegaTheme.Spacing.m)
+                .padding(.vertical, OmegaTheme.Spacing.ms)
                 .ojGlass(.floatingPanel, in: RoundedRectangle(cornerRadius: OmegaHoverChrome.cornerRadius + 2, style: .continuous),
                          tint: accent)
                 .background(
@@ -36,8 +36,8 @@ struct OmegaHoverCard<Content: View>: View {
 
     private var legacy: some View {
         content
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.horizontal, OmegaTheme.Spacing.m)
+            .padding(.vertical, OmegaTheme.Spacing.ms)
             .background(
                 ZStack {
                     RoundedRectangle(cornerRadius: OmegaHoverChrome.cornerRadius, style: .continuous)
