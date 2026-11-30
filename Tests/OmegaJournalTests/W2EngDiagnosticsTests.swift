@@ -95,5 +95,13 @@ struct W2EngDiagnosticsTests {
         let state = OJSignpost.begin("test-span")
         OJSignpost.event("test-point")
         OJSignpost.end("test-span", state)
+        // The launch interval opens once and closes once, however often it's called.
+        OJLaunchSignpost.begin()
+        OJLaunchSignpost.begin()
+        let ended = OJLaunchSignpost.end()
+        #expect(ended)
+        #expect(OJLaunchSignpost.end() == false)
+        OJLaunchSignpost.begin()
+        #expect(OJLaunchSignpost.end() == false, "a second launch in one process is not a launch")
     }
 }

@@ -204,3 +204,32 @@ nonisolated enum OJSignpost {
         signposter.emitEvent(name)
     }
 }
+
+/// The launch interval: process start (`applicationWillFinishLaunching`) to the
+/// first frame of the real UI (`LaunchGateView.readyRoot` appearing). Both
+/// calls are idempotent, so a second window or a relaunch of the gate doesn't
+/// open or close a stray interval.
+nonisolated enum OJLaunchSignpost {
+    private static let state = OSAllocatedUnfairLock<(began: Bool, interval: OSSignpostIntervalState?)>(
+        initialState: (false, nil))
+
+    static func begin() {
+        state.withLock { current in
+            guard !current.began else { return }
+            current = (true, OJSignpost.begin("launch"))
+        }
+    }
+
+    /// Ends the interval once; returns whether this call ended it.
+    @discardableResult
+    static func end() -> Bool {
+        let interval: OSSignpostIntervalState? = state.withLock { current in
+            defer { current.interval = nil }
+            return current.interval
+        }
+        guard let interval else { return false }
+        OJSignpost.end("launch", interval)
+        OJSignpost.event("first-frame")
+        return true
+    }
+}
