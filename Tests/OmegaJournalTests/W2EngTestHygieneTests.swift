@@ -64,10 +64,10 @@ struct W2EngTestHygieneTests {
     @Test("TestWait.settled ends when a task finishes or is cancelled")
     func settled() async {
         #expect(await TestWait.settled(nil))
-        let sleeper = Task<Void, Never> { try? await Task.sleep(for: .seconds(30)) }
+        let sleeper = Task<Void, Never>.detached { try? await Task.sleep(for: .seconds(60)) }
         sleeper.cancel()
-        #expect(await TestWait.settled(sleeper, timeout: .seconds(5)))
-        let stuck = Task<Void, Never> { try? await Task.sleep(for: .seconds(30)) }
+        #expect(await TestWait.settled(sleeper, timeout: .seconds(30)))
+        let stuck = Task<Void, Never>.detached { try? await Task.sleep(for: .seconds(60)) }
         defer { stuck.cancel() }
         #expect(await TestWait.settled(stuck, timeout: .milliseconds(50)) == false)
     }

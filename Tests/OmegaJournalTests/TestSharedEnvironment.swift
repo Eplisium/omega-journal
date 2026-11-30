@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import OmegaJournal
 
@@ -166,12 +167,17 @@ enum TestWait {
     /// Polls `condition` until it is true or `timeout` passes. Returns the
     /// final value, so `#expect(await TestWait.until { … })` reads naturally.
     @discardableResult
-    static func until(timeout: Duration = .seconds(5), every interval: Duration = .milliseconds(10),
+    static func until(timeout: Duration = .seconds(10), every interval: Duration = .milliseconds(10),
                       _ condition: () -> Bool) async -> Bool {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: timeout)
         while !condition() {
-            if clock.now >= deadline { return condition() }
+            if clock.now >= deadline {
+                // Past the deadline only because this task didn't get to run? Let
+                // queued work go first, then decide.
+                await Task.yield()
+                return condition()
+            }
             try? await Task.sleep(for: interval)
         }
         return true
@@ -186,19 +192,22 @@ enum TestWait {
     }
 
     /// Waits until `task` finished (fired or cancelled), at most `timeout`.
+    /// The watcher is detached, so it doesn't need a main-actor turn to notice:
+    /// a parallel run can keep the main actor busy for seconds.
     @discardableResult
-    static func settled(_ task: Task<Void, Never>?, timeout: Duration = .seconds(10)) async -> Bool {
+    static func settled(_ task: Task<Void, Never>?, timeout: Duration = .seconds(20)) async -> Bool {
         guard let task else { return true }
         let done = TestFlag()
-        Task { await task.value; done.set() }
+        Task.detached { await task.value; done.set() }
         return await until(timeout: timeout) { done.value }
     }
 }
 
-/// A main-actor boolean a helper task can flip.
-final class TestFlag {
-    private(set) var value = false
-    func set() { value = true }
+/// A thread-safe boolean a helper task can flip.
+nonisolated final class TestFlag: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: false)
+    var value: Bool { state.withLock { $0 } }
+    func set() { state.withLock { $0 = true } }
 }
 
 // MARK: - Wall clock
