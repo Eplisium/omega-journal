@@ -608,7 +608,9 @@ struct DataHardeningTempFileTests {
         #expect(!body.contains("temporaryDirectory") && !body.contains(".write(to:"))
     }
 
-    @Test("verifying a backup stages its decrypted copy next to the journal and removes it")
+    // W2 data: verification now opens the decrypted copy in memory
+    // (sqlite3_deserialize) — no staging file at all, anywhere.
+    @Test("verifying a backup never writes its decrypted copy to disk")
     func verifyBackupStagesNextToJournal() throws {
         let (root, _, db) = DataHardeningEnv.tempDB("verify")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -623,11 +625,11 @@ struct DataHardeningTempFileTests {
         #expect(result.entryCount == 1)
         let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         #expect(!leftovers.contains { $0.hasPrefix(DatabaseManager.verifyStagingPrefix) })
-        // Guard: verifyBackup uses that seam, not the shared system temp folder.
+        // Guard: verifyBackup checks the copy in memory, never via a file.
         let source = try Self.packageSource("Sources/OmegaJournal/Data/BackupFolder.swift")
         let body = try #require(Self.functionBody(source, "func verifyBackup("))
-        #expect(body.contains("backupVerificationStagingURL()"))
-        #expect(!body.contains("temporaryDirectory"))
+        #expect(body.contains("verifyDatabaseImage("))
+        #expect(!body.contains("temporaryDirectory") && !body.contains(".write(to:"))
     }
 
     @Test("crash leftovers of decrypted copies are swept: system temp names and journal-folder staging files")

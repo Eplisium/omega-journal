@@ -70,11 +70,34 @@ extension DatabaseManager {
         }
     }
 
-    /// Closes the connection after finalizing cached statements.
-    func closeConnection() {
+    /// Closes the connection after finalizing cached statements. Returns
+    /// whether it really closed: `sqlite3_close` refuses (SQLITE_BUSY) while a
+    /// statement or backup is still alive, and then the connection — and its
+    /// -wal/-shm files — stay in use, so callers must not touch those files.
+    /// `requireCheckpoint` first copies the whole WAL into the database file
+    /// and fails (leaving the connection open) when another reader blocks it.
+    @discardableResult
+    func closeConnection(requireCheckpoint: Bool = false) -> Bool {
         finalizeCachedStatements()
-        sqlite3_close(db)
+        guard let handle = db else { return true }
+        // A read-only (query_only) journal must still be restorable.
+        if requireCheckpoint { _ = sqlite3_exec(handle, "PRAGMA query_only=OFF;", nil, nil, nil) }
+        var logFrames: Int32 = 0
+        var checkpointed: Int32 = 0
+        let rc = sqlite3_wal_checkpoint_v2(handle, nil, SQLITE_CHECKPOINT_TRUNCATE, &logFrames, &checkpointed)
+        if requireCheckpoint && rc != SQLITE_OK {
+            if isReadOnly { _ = sqlite3_exec(handle, "PRAGMA query_only=ON;", nil, nil, nil) }
+            OmegaLog.database.error("Close refused: WAL checkpoint incomplete (\(rc, privacy: .public))")
+            return false
+        }
+        let closed = sqlite3_close(handle)
+        guard closed == SQLITE_OK else {
+            if isReadOnly { _ = sqlite3_exec(handle, "PRAGMA query_only=ON;", nil, nil, nil) }
+            OmegaLog.database.error("sqlite3_close failed (\(closed, privacy: .public)); connection left open")
+            return false
+        }
         db = nil
+        return true
     }
 
     /// `withCachedStatement` for a read path: a statement that can't be

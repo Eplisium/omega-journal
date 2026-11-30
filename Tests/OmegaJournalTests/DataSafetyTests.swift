@@ -73,7 +73,10 @@ struct DataSafetyTests {
 
     // MARK: #1 backup gate
 
-    @Test("automatic backup runs once per calendar day and keeps 7")
+    // W2 data: retention is tiered (7 daily + 4 weekly + 12 monthly), so the
+    // assertion is "the newest 7 days are all kept and older days are thinned",
+    // not "exactly 7 files".
+    @Test("automatic backup runs once per calendar day and keeps the newest 7 days")
     func backupOncePerDayKeepSeven() throws {
         let (root, db) = Self.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -88,7 +91,13 @@ struct DataSafetyTests {
 
         for d in 1...9 { #expect(db.autoBackup(now: day(d)) == true) }
         let daily = db.listBackups().filter { $0.lastPathComponent.hasPrefix("omega_journal_") }
-        #expect(daily.count == 7)
+        let dates = daily.map { DatabaseManager.backupDate(of: $0) }
+        for d in 3...9 {
+            #expect(dates.contains { Calendar.current.isDate($0, inSameDayAs: day(d)) }, "day \(d) kept")
+        }
+        // 10 new days + the launch backup: older days were pruned, not all kept.
+        #expect(daily.count <= before + 9)
+        #expect(daily.count >= 7)
     }
 
     // MARK: #3 unreadable body
@@ -383,4 +392,35 @@ struct DataSafetyTests {
         let first = try #require(Calendar.current.date(from: comps[0]))
         #expect(first > now)
     }
+
+    // MARK: W2 data — snapshot routes (touch the JournalCrypto temp dir, so they live here)
+
+    @Test("backup snapshots are built in memory; the staged fallback stays in the 0700 temp dir and is removed")
+    func w2SnapshotRoutes() throws {
+        let (root, db) = Self.makeDB()
+        defer {
+            W2DataSnapshot.forceStagedCopyForTesting = false
+            try? FileManager.default.removeItem(at: root)
+        }
+        var e = JournalEntry.new()
+        e.title = "Route"; e.body = "snapshot body"
+        #expect(db.saveEntry(e))
+
+        let inMemory = try #require(db.backupNow())
+        #expect(W2DataSnapshot.lastRouteForTesting == .memory)
+        #expect(try db.verifyBackup(at: inMemory).entryCount == 1)
+
+        W2DataSnapshot.forceStagedCopyForTesting = true
+        let staged = try #require(db.manualBackup(now: Date().addingTimeInterval(5)))
+        #expect(W2DataSnapshot.lastRouteForTesting == .staged)
+        #expect(try db.verifyBackup(at: staged).entryCount == 1)
+        #expect(!W2DataSnapshot.fileIsPlaintextDatabase(at: staged))
+        let dir = W2DataSnapshot.stagingDirectory
+        #expect(dir.standardizedFileURL.path.hasPrefix(JournalCrypto.temporaryDirectory.standardizedFileURL.path))
+        let perms = (try FileManager.default.attributesOfItem(atPath: dir.path)[.posixPermissions] as? NSNumber)?.intValue
+        #expect(perms == 0o700)
+        let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        #expect(!leftovers.contains { $0.hasPrefix("snapshot-") })
+    }
+
 }

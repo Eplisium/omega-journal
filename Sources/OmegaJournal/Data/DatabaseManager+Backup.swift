@@ -1,6 +1,7 @@
 import Foundation
 import SQLite3
 import OmegaJournalCore
+import CryptoKit
 
 extension DatabaseManager {
     // MARK: - Auto Backup
@@ -15,12 +16,18 @@ extension DatabaseManager {
         DateFormatters.dayStamp.string(from: date)
     }
 
-    static let dailyBackupPrefix = "omega_journal_"
-    static let dailyBackupsToKeep = 7
+    nonisolated static let dailyBackupPrefix = "omega_journal_"
+    /// "Back up now" files: their own bucket, so manual backups never push
+    /// the automatic daily/weekly/monthly history out.
+    nonisolated static let manualBackupPrefix = "manual_"
+    /// Kept for callers/tests that read it; automatic backups now use the
+    /// tiered `W2DataBackupRetention` (7 daily + 4 weekly + 12 monthly).
+    static let dailyBackupsToKeep = W2DataBackupRetention.dailyToKeep
+    static let manualBackupsToKeep = W2DataBackupRetention.manualToKeep
 
     /// Backs up at most once per calendar day. Returns whether a backup ran
     /// and succeeded. The day is only stamped after success, so a failed
-    /// attempt retries on the next launch.
+    /// attempt retries on the next launch (or the next hourly check).
     @discardableResult
     func autoBackup(now: Date = Date()) -> Bool {
         let today = Self.backupDayStamp(now)
@@ -33,32 +40,26 @@ extension DatabaseManager {
         return true
     }
 
-    /// Writes a sealed VACUUM INTO snapshot of the live database to `url`.
-    /// NOTE: attachments are NOT included in database backups — they live as
+    /// Writes a sealed, compacted snapshot of the live database to `url`.
+    /// The copy is built on a separate read-only connection in memory (see
+    /// `W2DataSnapshot`), so no plaintext copy of the database is ever written
+    /// under backups/ — the destination only receives sealed bytes.
+    /// NOTE: attachments are NOT included in device backups — they live as
     /// individually sealed files in the attachments directory and are never
-    /// deleted by a restore.
+    /// deleted by a restore. Portable backups (.ojbackup) carry them.
     func snapshotDatabase(to url: URL) -> Bool {
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? FileManager.default.removeItem(at: url) // VACUUM INTO requires a fresh target
-        // VACUUM INTO produces a clean hot snapshot (and compacts away freed
-        // pages, so pre-encryption plaintext doesn't ride along in backup
-        // files). Requires no active transaction.
-        let escapedPath = url.path.replacingOccurrences(of: "'", with: "''")
-        guard exec("VACUUM INTO '\(escapedPath)';") else {
-            try? FileManager.default.removeItem(at: url)
+        let key: SymmetricKey
+        do { key = try JournalCrypto.key() } catch {
+            reportError("Backup skipped: the encryption key is unavailable")
             return false
         }
-        // Seal the snapshot: the hot copy would otherwise be a plaintext
-        // copy of the database sitting beside the (body-encrypted) live DB.
         do {
-            let plain = try Data(contentsOf: url)
-            try JournalCrypto.writeEncrypted(plain, to: url)
+            try W2DataSnapshot.writeSealedSnapshot(ofDatabaseAt: dbPath, to: url, key: key)
+            return true
         } catch {
-            reportError("Backup encryption failed — removing partial backup: \(error.localizedDescription)")
-            try? FileManager.default.removeItem(at: url)
+            reportError("Backup failed: \(error.localizedDescription)")
             return false
         }
-        return true
     }
 
     static func fileStamp(_ date: Date) -> String {
@@ -74,9 +75,22 @@ extension DatabaseManager {
             reportError("Backup failed: could not write snapshot")
             return nil
         }
-        cleanupOldBackups(in: backupDir, prefix: Self.dailyBackupPrefix, keep: Self.dailyBackupsToKeep)
+        pruneAutomaticBackups(in: backupDir)
         mirrorBackupToChosenFolder(backupURL)
         return backupURL
+    }
+
+    /// A manual "Back up now" snapshot (its own bucket, newest 10 kept).
+    func manualBackup(now: Date = Date()) -> URL? {
+        let backupDir = backupsDirectory
+        let url = backupDir.appendingPathComponent("\(Self.manualBackupPrefix)\(Self.fileStamp(now)).sqlite3")
+        guard snapshotDatabase(to: url) else {
+            reportError("Backup failed: could not write snapshot")
+            return nil
+        }
+        cleanupOldBackups(in: backupDir, prefix: Self.manualBackupPrefix, keep: Self.manualBackupsToKeep)
+        mirrorBackupToChosenFolder(url)
+        return url
     }
 
     /// Safety snapshot taken before pending migrations run.
@@ -115,9 +129,35 @@ extension DatabaseManager {
         }
     }
 
+    /// The moment a backup file was taken: its embedded stamp, else its
+    /// modification date.
+    static func backupDate(of url: URL) -> Date {
+        if let stamp = backupStamp(in: url.lastPathComponent) {
+            let full = stamp.count == 19 ? stamp + "-000" : stamp
+            if let d = DateFormatters.fileStamp.date(from: full) { return d }
+        }
+        return (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+    }
+
+    /// Tiered retention for the automatic backups in `directory`: the newest
+    /// of each of the last 7 days, 4 weeks and 12 months that have one.
+    func pruneAutomaticBackups(in directory: URL, calendar: Calendar = .current) {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
+        ) else { return }
+        let daily = files.filter { $0.pathExtension == "sqlite3" && $0.lastPathComponent.hasPrefix(Self.dailyBackupPrefix) }
+        let keep = W2DataBackupRetention.keep(daily.map { (id: $0.lastPathComponent, date: Self.backupDate(of: $0)) },
+                                              calendar: calendar)
+        for file in daily where !keep.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     // MARK: - Backup listing & restore
 
-    /// Every backup/snapshot file (daily, pre-migration, pre-restore), newest first.
+    /// Every sealed backup/snapshot file (daily, manual, pre-migration,
+    /// pre-restore, pre-import), newest first. Plaintext database files are
+    /// never listed (and so never offered for restore).
     func listBackups() -> [URL] {
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: backupsDirectory, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
@@ -125,11 +165,11 @@ extension DatabaseManager {
         func mtime(_ u: URL) -> Date {
             (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
         }
-        return files.filter { $0.pathExtension == "sqlite3" }
+        return files.filter { $0.pathExtension == "sqlite3" && !W2DataSnapshot.fileIsPlaintextDatabase(at: $0) }
             .sorted { (mtime($0), $0.lastPathComponent) > (mtime($1), $1.lastPathComponent) }
     }
 
-    enum RestoreError: Error, LocalizedError {
+    nonisolated enum RestoreError: Error, LocalizedError {
         case invalid(String)
         case failed(String)
         var errorDescription: String? {
@@ -137,64 +177,89 @@ extension DatabaseManager {
         }
     }
 
+    /// Decrypts a device backup in memory. Plaintext database files are refused:
+    /// every backup this app writes is sealed, so an unsealed one is either a
+    /// crash leftover or a file someone else put there.
+    func openSealedBackup(_ raw: Data) throws -> Data {
+        if W2DataSnapshot.isPlaintextDatabase(raw) {
+            throw RestoreError.invalid("This file is an unencrypted database copy, not an Omega Journal backup, so it can't be restored here.")
+        }
+        guard let opened = try? JournalCrypto.decrypt(raw) else {
+            throw RestoreError.invalid("The backup could not be decrypted (wrong key or corrupted file).")
+        }
+        return opened
+    }
+
     /// Replaces the live database with the contents of a backup. Validates the
     /// backup first (decrypts, integrity_check, known schema, version not
     /// newer than this app), snapshots the current database, then swaps files.
     /// On any failure the original database is put back and this throws.
     /// The caller must reload all published state afterwards. Attachments are
-    /// not part of backups and are left untouched (rows in the restored
+    /// not part of device backups and are left untouched (rows in the restored
     /// database whose files no longer exist simply have no data).
     func restoreBackup(from url: URL) throws {
-        guard !openFailed else { throw RestoreError.failed("The database is not open.") }
-        guard transactionDepth == 0 else { throw RestoreError.failed("A write is in progress.") }
-        let fm = FileManager.default
         // An explicit user action: retry the Keychain even if a lookup just failed.
         JournalCrypto.resetKeyFailureCache()
-
-        // 1. Decrypt + stage.
         let raw: Data
         // A backup in the extra folder needs that folder's security scope in the sandbox.
         do { raw = try readBackupFile(at: url) } catch { throw RestoreError.invalid("Could not read the backup file.") }
-        let plain: Data
-        if raw.starts(with: Data("SQLite format 3\0".utf8)) {
-            plain = raw
-        } else if let opened = try? JournalCrypto.decrypt(raw) {
-            plain = opened
-        } else {
-            throw RestoreError.invalid("The backup could not be decrypted (wrong key or corrupted file).")
-        }
+        try restoreDatabaseImage(try openSealedBackup(raw))
+    }
+
+    /// Swaps `plain` (a serialized journal database) in as the live database.
+    /// `prepare` runs on the staged copy before validation (portable restore
+    /// re-keys it there). See `restoreBackup(from:)` for the guarantees.
+    func restoreDatabaseImage(_ plain: Data, prepare: ((String) throws -> Void)? = nil) throws {
+        guard !openFailed, db != nil else { throw RestoreError.failed("The database is not open.") }
+        guard transactionDepth == 0 else { throw RestoreError.failed("A write is in progress.") }
+        guard !backupInFlight else { throw RestoreError.failed("A backup is being written. Try again in a moment.") }
+        let fm = FileManager.default
+
+        // 1. Stage. The staged file becomes the live database, so it lives
+        // next to it (bodies inside stay sealed, like the live file).
         let dir = URL(fileURLWithPath: dbPath).deletingLastPathComponent()
         let staging = dir.appendingPathComponent("\(Self.restoreStagingPrefix)\(UUID().uuidString).sqlite3")
         defer {
-            for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: staging.path + suffix) }
+            for suffix in ["", "-wal", "-shm", "-journal"] { try? fm.removeItem(atPath: staging.path + suffix) }
         }
         do { try plain.write(to: staging, options: .atomic) } catch { throw RestoreError.failed("Could not stage the backup: \(error.localizedDescription)") }
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: staging.path)
+        try prepare?(staging.path)
 
         // 2. Validate.
         try Self.validateDatabaseFile(at: staging.path, maxVersion: Self.currentSchemaVersion)
 
-        // 3. Snapshot the current database first (bypass query_only if set).
-        _ = sqlite3_exec(db, "PRAGMA query_only=OFF;", nil, nil, nil)
+        // 3. Snapshot the current database first (its own read-only connection,
+        // so a read-only journal can still be snapshotted).
         let snapshotURL = backupsDirectory.appendingPathComponent("pre-restore_\(Self.fileStamp(Date())).sqlite3")
-        let snapped = snapshotDatabase(to: snapshotURL)
-        if isReadOnly { _ = sqlite3_exec(db, "PRAGMA query_only=ON;", nil, nil, nil) }
-        guard snapped else { throw RestoreError.failed("Could not snapshot the current journal; restore cancelled.") }
+        guard snapshotDatabase(to: snapshotURL) else { throw RestoreError.failed("Could not snapshot the current journal; restore cancelled.") }
         cleanupOldBackups(in: backupsDirectory, prefix: "pre-restore_", keep: 5)
 
-        // 4. Swap.
+        // 4. Swap. The WAL must be fully checkpointed and the connection
+        // really closed first: deleting a live -wal would throw away
+        // committed writes, and a connection that failed to close still
+        // has the files open.
         let aside = dbPath + ".pre-restore"
         for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: aside + suffix) }
-        closeConnection()
+        guard closeConnection(requireCheckpoint: true) else {
+            if db == nil { openDatabase() }
+            throw RestoreError.failed("The journal is still in use, so it was not replaced. Close other windows or tools using it and try again.")
+        }
         do {
             try fm.moveItem(atPath: dbPath, toPath: aside)
         } catch {
             openDatabase()
             throw RestoreError.failed("Could not move the current database aside: \(error.localizedDescription)")
         }
+        // Fully checkpointed and closed: these hold nothing the moved file lacks.
         for suffix in ["-wal", "-shm"] { try? fm.removeItem(atPath: dbPath + suffix) }
 
         func rollback(_ message: String) -> RestoreError {
-            closeConnection()
+            guard closeConnection() else {
+                // The restored file is still open: leave both files where they
+                // are rather than delete files under a live connection.
+                return RestoreError.failed(message + " The previous journal was kept as “\((aside as NSString).lastPathComponent)”.")
+            }
             for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: dbPath + suffix) }
             try? fm.moveItem(atPath: aside, toPath: dbPath)
             openDatabase()
@@ -251,13 +316,19 @@ extension DatabaseManager {
     }
 
     /// Opens a database file read-only and checks it looks like a journal.
-    static func validateDatabaseFile(at path: String, maxVersion: Int) throws {
+    nonisolated static func validateDatabaseFile(at path: String, maxVersion: Int) throws {
         var handle: OpaquePointer?
         guard sqlite3_open_v2(path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let h = handle else {
             sqlite3_close(handle)
             throw RestoreError.invalid("The backup is not a valid database.")
         }
         defer { sqlite3_close(h) }
+        _ = try validateDatabase(h, maxVersion: maxVersion)
+    }
+
+    /// Checks an open connection looks like a journal; returns its schema version.
+    @discardableResult
+    nonisolated static func validateDatabase(_ h: OpaquePointer, maxVersion: Int) throws -> Int {
         func firstText(_ sql: String) -> String? {
             var st: OpaquePointer?
             guard sqlite3_prepare_v2(h, sql, -1, &st, nil) == SQLITE_OK else { sqlite3_finalize(st); return nil }
@@ -277,6 +348,7 @@ extension DatabaseManager {
         guard version >= 1, firstText("SELECT COUNT(*) FROM entries;") != nil else {
             throw RestoreError.invalid("The backup has no journal entries table.")
         }
+        return version
     }
 
     // MARK: - Export Helpers

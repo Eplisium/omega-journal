@@ -15,6 +15,7 @@ nonisolated struct BackupInfo: Identifiable, Equatable {
         if n.hasPrefix("pre-migration_") { return "Before upgrade" }
         if n.hasPrefix("pre-restore_") { return "Before restore" }
         if n.hasPrefix(DatabaseManager.preImportBackupPrefix) { return "Before import" }
+        if n.hasPrefix(DatabaseManager.manualBackupPrefix) { return "Manual backup" }
         return "Daily backup"
     }
 }
@@ -90,7 +91,8 @@ extension DatabaseManager {
     /// Path equality after standardizing and resolving symlinks (`/var` vs `/private/var`, trailing `/`).
     static func samePath(_ a: URL, _ b: URL) -> Bool { MASSandboxBackupFolder.samePath(a, b) }
 
-    /// Copies a freshly written daily backup into the chosen folder and prunes old copies there.
+    /// Copies a freshly written daily or manual backup into the chosen folder and prunes old
+    /// copies of the same kind there (automatic: tiered retention; manual: newest 10).
     /// Failure never fails the local backup — it is reported and the local copy stands.
     func mirrorBackupToChosenFolder(_ source: URL,
                                     environment env: MASSandboxBackupFolder.Environment = MASSandboxBackupFolder.environment) {
@@ -110,7 +112,11 @@ extension DatabaseManager {
                 guard !Self.samePath(dest, source) else { return }
                 try? fm.removeItem(at: dest)
                 try fm.copyItem(at: source, to: dest)
-                cleanupOldBackups(in: folder, prefix: Self.dailyBackupPrefix, keep: Self.dailyBackupsToKeep * 4)
+                if source.lastPathComponent.hasPrefix(Self.manualBackupPrefix) {
+                    cleanupOldBackups(in: folder, prefix: Self.manualBackupPrefix, keep: Self.manualBackupsToKeep)
+                } else {
+                    pruneAutomaticBackups(in: folder)
+                }
             }
             if done == nil {
                 reportError("The extra backup copy was skipped: Omega Journal can't open “\(name)”. Choose your backup folder again in Settings › Data.")
@@ -120,9 +126,11 @@ extension DatabaseManager {
         }
     }
 
-    /// Takes a backup right now (local + chosen folder). Returns the local file.
+    /// Takes a manual backup right now (local + chosen folder). Returns the local
+    /// file. Manual backups have their own bucket, so they never push the
+    /// automatic daily history out.
     @discardableResult
-    func backupNow() -> URL? { backupDatabase(now: Date()) }
+    func backupNow() -> URL? { manualBackup(now: Date()) }
 
     /// Local and chosen-folder backups, newest first.
     func backupInfos() -> [BackupInfo] {
@@ -130,7 +138,7 @@ extension DatabaseManager {
             guard let files = try? FileManager.default.contentsOfDirectory(
                 at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey], options: .skipsHiddenFiles)
             else { return [] }
-            return files.filter { $0.pathExtension == "sqlite3" }.map { url in
+            return files.filter { $0.pathExtension == "sqlite3" && !W2DataSnapshot.fileIsPlaintextDatabase(at: $0) }.map { url in
                 let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
                 return BackupInfo(url: url, date: v?.contentModificationDate ?? .distantPast,
                                   bytes: Int64(v?.fileSize ?? 0), isExternal: external)
@@ -141,43 +149,40 @@ extension DatabaseManager {
         return all.sorted { $0.date > $1.date }
     }
 
-    /// Where `verifyBackup` stages its decrypted copy: next to the live
-    /// database (like restore), not in the shared system temp folder. A crash
-    /// leftover is swept at the next launch (`removeStagingLeftovers`).
+    /// Where staged decrypted copies would go: next to the live database, not
+    /// the shared system temp folder. `verifyBackup` no longer stages at all
+    /// (it checks the copy in memory); kept for callers that still stage.
     func backupVerificationStagingURL() -> URL {
         URL(fileURLWithPath: dbPath).deletingLastPathComponent()
             .appendingPathComponent("\(Self.verifyStagingPrefix)\(UUID().uuidString).sqlite3")
     }
 
     /// Decrypts and validates a backup without touching the live database.
+    /// The decrypted copy is opened in memory only (`sqlite3_deserialize`), so
+    /// no plaintext database file is written anywhere.
     func verifyBackup(at url: URL) throws -> BackupVerification {
-        let fm = FileManager.default
         // An explicit user action: retry the Keychain even if a lookup just failed.
         JournalCrypto.resetKeyFailureCache()
         let raw: Data
         do { raw = try readBackupFile(at: url) } catch { throw RestoreError.invalid("Could not read the backup file.") }
-        let plain: Data
-        if raw.starts(with: Data("SQLite format 3\0".utf8)) { plain = raw }
-        else if let opened = try? JournalCrypto.decrypt(raw) { plain = opened }
-        else { throw RestoreError.invalid("The backup could not be decrypted (wrong key or corrupted file).") }
-        let tmp = backupVerificationStagingURL()
-        defer { for suffix in ["", "-wal", "-shm"] { try? fm.removeItem(atPath: tmp.path + suffix) } }
-        try plain.write(to: tmp, options: .atomic)
-        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp.path)
-        try Self.validateDatabaseFile(at: tmp.path, maxVersion: Self.currentSchemaVersion)
-        var h: OpaquePointer?
-        guard sqlite3_open_v2(tmp.path, &h, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let handle = h else {
-            sqlite3_close(h); throw RestoreError.invalid("The backup is not a valid database.")
+        let plain = try openSealedBackup(raw)
+        return try Self.verifyDatabaseImage(plain)
+    }
+
+    /// Validates a serialized journal database held in memory.
+    static func verifyDatabaseImage(_ plain: Data) throws -> BackupVerification {
+        guard let handle = W2DataSnapshot.openImage(plain) else {
+            throw RestoreError.invalid("The backup is not a valid database.")
         }
         defer { sqlite3_close(handle) }
-        func int(_ sql: String) -> Int {
-            var st: OpaquePointer?
-            defer { sqlite3_finalize(st) }
-            guard sqlite3_prepare_v2(handle, sql, -1, &st, nil) == SQLITE_OK, sqlite3_step(st) == SQLITE_ROW else { return 0 }
-            return Int(sqlite3_column_int64(st, 0))
+        let version = try validateDatabase(handle, maxVersion: currentSchemaVersion)
+        var st: OpaquePointer?
+        defer { sqlite3_finalize(st) }
+        var count = 0
+        if sqlite3_prepare_v2(handle, "SELECT COUNT(*) FROM entries;", -1, &st, nil) == SQLITE_OK, sqlite3_step(st) == SQLITE_ROW {
+            count = Int(sqlite3_column_int64(st, 0))
         }
-        return BackupVerification(entryCount: int("SELECT COUNT(*) FROM entries;"),
-                                  schemaVersion: int("SELECT version FROM schema_version WHERE id = 1;"))
+        return BackupVerification(entryCount: count, schemaVersion: version)
     }
 
     /// `PRAGMA integrity_check` + `foreign_key_check` on the live database. "ok" when healthy.
