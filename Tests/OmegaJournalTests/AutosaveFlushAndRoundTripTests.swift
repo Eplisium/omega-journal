@@ -108,12 +108,16 @@ struct AutosaveFlushAndRoundTripTests {
         #expect(exported.entries.first { $0.title == "Secret entry" }?.isHidden == true)
 
         // Re-import under fresh IDs so the importer treats every row as new,
-        // exercising the real importJSON path end to end.
+        // exercising the real importJSON path end to end. Only this test's two
+        // rows: the export reads the shared test database, where another suite
+        // may have an entry at this moment.
+        let own = exported.entries.filter { ["Visible entry", "Secret entry"].contains($0.title) }
+        #expect(own.count == 2)
         let remapped = ExportManager.JSONExport(
             exportDate: exported.exportDate,
             appVersion: exported.appVersion,
-            entryCount: exported.entries.count,
-            entries: exported.entries.map { je in
+            entryCount: own.count,
+            entries: own.map { je in
                 ExportManager.JSONEntry(
                     id: UUID().uuidString, title: je.title, body: je.body,
                     mood: je.mood, moodLabel: je.moodLabel, tags: je.tags,
