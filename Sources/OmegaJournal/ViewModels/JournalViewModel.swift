@@ -159,6 +159,8 @@ final class JournalViewModel {
     /// Test seam: replaces the database write used for autosave snapshots and
     /// retries. Throwing simulates a failed write without corrupting a DB.
     @ObservationIgnored var saveWriterOverride: ((JournalEntry) throws -> Void)?
+    /// Spotlight title index this model feeds (test seam; the app's one indexer).
+    @ObservationIgnored var spotlight: SpotlightIndexer = .shared
     @ObservationIgnored var undoStack: [UndoAction] = []
     /// Edit ▸ Undo for library actions (`W2EditLibraryUndo`): the window's
     /// manager once the shell attaches it, otherwise this one.
@@ -461,7 +463,9 @@ final class JournalViewModel {
     static func searchMatches(_ source: [JournalEntry], query: String, unlocked: Bool) -> [JournalEntry] {
         let parsed = SearchQuery.parse(query)
         guard !parsed.isEmpty else { return source }
-        return source.filter { parsed.matches($0.searchRecord, hiddenLocked: !unlocked) }
+        return OJSignpost.interval("search") {
+            source.filter { parsed.matches($0.searchRecord, hiddenLocked: !unlocked) }
+        }
     }
 
     /// Applies the current query to a non-active storage collection (Archive,
@@ -1013,7 +1017,7 @@ final class JournalViewModel {
         if let override = saveWriterOverride {
             try override(entry)
         } else {
-            try db.saveEntryChecked(entry)
+            try OJSignpost.interval("save") { try db.saveEntryChecked(entry) }
         }
         // saveEntry keeps an undecryptable stored body (it refuses to replace
         // ciphertext it cannot read) yet commits the metadata — so the write

@@ -39,7 +39,16 @@ struct AppLockPanel: View {
                         ForEach(AppLockTimeout.allCases) { Text($0.label).tag($0) }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: SettingsControlWidth.menu)
+                }
+                SettingsRowDivider()
+                SettingsRow(title: "Lock when idle",
+                            subtitle: "Also locks when the Mac locks its screen, sleeps or starts the screensaver.") {
+                    Picker("Lock when idle", selection: $lock.idleLimit) {
+                        ForEach(W2ShellAppLockIdle.allCases) { Text($0.label).tag($0) }
+                    }
+                    .labelsHidden()
+                    .frame(width: SettingsControlWidth.menu)
                 }
             }
         }
@@ -62,14 +71,14 @@ struct BackupPanel: View {
                   footnote: W2DataBackupCopy.backupsFootnote + " A copy of each backup also goes to the folder you choose — iCloud Drive or an external disk both work. Restoring first snapshots your current journal.") {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(folderCopy.title).font(OmegaTheme.font(.body, .medium))
+                    Text(folderCopy.title).font(OmegaTheme.font(.caption, .medium))
                         .foregroundColor(folderCopy.isWarning ? theme.warningColor : theme.titleTextColor)
                     Text(folderCopy.detail)
                         .font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
                         .lineLimit(folderCopy.isWarning ? 3 : 1).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: folderCopy.isWarning)
                 }
-                Spacer()
+                Spacer(minLength: 12)
                 Button(folderCopy.chooseLabel) { chooseFolder() }
                 if folderState != .notSet { Button("Clear") { vm.db.setChosenBackupFolder(nil); refresh() } }
             }
@@ -185,6 +194,8 @@ extension JournalViewModel {
     /// re-read: notebooks (dropping an active notebook that no longer exists), smart
     /// folders, saved searches, persisted view state, templates, then the entry lists.
     func reloadAfterRestore() {
+        // Another journal file: Spotlight's view of it must be rebuilt in full.
+        spotlight.invalidate()
         loadPersistedViewState()
         loadOrganizationState()
         if let active = activeJournalId, !journals.contains(where: { $0.id == active }) {
@@ -226,8 +237,14 @@ struct EncryptedExportPanel: View {
     var body: some View {
         PanelCard(card: .encryptedExport,
                   footnote: "The complete journal — entries, attachments, version history, notebooks, templates, check-ins, habits and settings — locked with a password you choose (AES-256-GCM). Anyone with the file and the password can read it, and there is no way to recover a forgotten password.") {
-            SecureField("Password", text: $passphrase).textFieldStyle(.roundedBorder)
-            SecureField("Repeat password", text: $confirm).textFieldStyle(.roundedBorder)
+            SettingsRow(title: "Password") {
+                SecureField("Password", text: $passphrase).textFieldStyle(.roundedBorder)
+                    .labelsHidden().frame(width: SettingsControlWidth.field)
+            }
+            SettingsRow(title: "Repeat password") {
+                SecureField("Repeat password", text: $confirm).textFieldStyle(.roundedBorder)
+                    .labelsHidden().frame(width: SettingsControlWidth.field)
+            }
             HStack {
                 Button("Export…") { ImportExportPanels.exportEncrypted(vm: vm, passphrase: passphrase) }
                     .disabled(passphrase.count < 8 || passphrase != confirm)
@@ -306,7 +323,7 @@ struct PeriodicReviewPanel: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .fixedSize()
+                .frame(width: SettingsControlWidth.segmented)
             }
             SettingsRowDivider()
             SettingsRow(
@@ -325,6 +342,7 @@ struct PeriodicReviewPanel: View {
 
 struct AIAssistPanel: View {
     @State private var aiEnabled = SmartAssist.isEnabled()
+    @State private var includeHidden = SmartAssist.includesHidden()
 
     /// Row copy (pure, tested).
     static let rowTitle = "Writing suggestions"
@@ -334,12 +352,17 @@ struct AIAssistPanel: View {
     // hides the whole card otherwise). Stored key and API are unchanged.
     var body: some View {
         PanelCard(card: .aiAssist,
-                  footnote: "Off by default. Nothing leaves your Mac, and hidden entries are never used.") {
+                  footnote: "Off by default. Nothing leaves your Mac; hidden entries are used only if you allow it, and only while unlocked.") {
             SettingsRow(title: Self.rowTitle, subtitle: Self.rowSubtitle) {
                 Toggle(Self.rowTitle, isOn: $aiEnabled)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .onChange(of: aiEnabled) { _, on in SmartAssist.setEnabled(on) }
+            }
+            SettingsRowDivider()
+            SettingsRow(title: "Use hidden entries", subtitle: "Only while hidden entries are unlocked") {
+                Toggle("Use hidden entries", isOn: $includeHidden).labelsHidden().toggleStyle(.switch)
+                    .onChange(of: includeHidden) { _, on in SmartAssist.setIncludesHidden(on) }
             }
         }
     }

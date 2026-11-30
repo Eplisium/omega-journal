@@ -280,7 +280,9 @@ enum W2ShellQuitWork {
                     drainQuickCaptures: () -> Void = { W2ShellQuickCaptureKeeper.drainWithoutWindow() },
                     finishDatabase: () -> Void = {
                         DatabaseManager.shared.purgeExpiredTrash()
-                        // PATCH (data): call `DatabaseManager.shutdown()` here once it exists.
+                        // Stops the backup timer, refreshes planner stats,
+                        // checkpoints the WAL and closes the connection.
+                        DatabaseManager.shared.shutdown()
                     }) -> Bool {
         guard W2ShellLifecyclePolicy.touchesDatabaseAtQuit(launchGatePassed: gatePassed) else { return false }
         registry.flushAll()

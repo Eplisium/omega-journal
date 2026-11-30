@@ -8,9 +8,6 @@ import OmegaJournalCore
 extension DatabaseManager {
     /// How often the running app checks whether today's backup is due.
     static let autoBackupCheckInterval: TimeInterval = 60 * 60
-    /// The shared instance runs its maintenance on its own this long after
-    /// opening if nobody called `runDeferredMaintenance()` sooner.
-    static let deferredMaintenanceFallbackDelay: Duration = .seconds(4)
 
     // MARK: Tuning
 
@@ -51,15 +48,6 @@ extension DatabaseManager {
     }
 
     // MARK: Deferred maintenance
-
-    /// The shared instance's safety net: if the app never calls
-    /// `runDeferredMaintenance()`, it still runs shortly after launch.
-    func scheduleDeferredMaintenanceFallback() {
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.deferredMaintenanceFallbackDelay)
-            self?.runDeferredMaintenance()
-        }
-    }
 
     /// Launch housekeeping that must not delay the first frame: seals stray
     /// plaintext backup files, reconciles tag storage, purges expired trash,

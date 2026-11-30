@@ -101,22 +101,41 @@ struct W2EditPrivacyReaderTests {
 
     // MARK: Recent searches sealed at rest
 
-    @Test("recent searches are stored sealed and a legacy plaintext row is re-sealed")
+    @Test("recent searches use the encrypted-settings helper; plaintext and interim sealed1 rows still load")
     func recentSearchesSealed() throws {
         let (vm, root) = try W2EditEditorTests.makeVM()
         defer { W2EditEditorTests.tearDown(vm, root) }
+        let key = RecentSearches.settingKey
         vm.persistRecentSearches(["divorce lawyer", "harbor"])
-        let raw = vm.db.getSetting(RecentSearches.settingKey)
-        #expect(raw.hasPrefix(W2EditRecentSearchStore.sealedPrefix))
+        let raw = vm.db.getSetting(key)
+        // One mechanism: the database's "enc1:" rows (re-keyed by portable restore).
+        #expect(raw.hasPrefix(DatabaseManager.encryptedSettingPrefix))
         #expect(!raw.contains("divorce"))
+        #expect(vm.db.encryptedSetting(key) == RecentSearches.encode(["divorce lawyer", "harbor"]))
         vm.recentSearches = []
         vm.loadRecentSearches()
         #expect(vm.recentSearches == ["divorce lawyer", "harbor"])
 
-        vm.db.setSetting(RecentSearches.settingKey, value: RecentSearches.encode(["old plain"]))
+        // Legacy plaintext row: loads, then is re-stored sealed.
+        vm.db.setSetting(key, value: RecentSearches.encode(["old plain"]))
         vm.loadRecentSearches()
         #expect(vm.recentSearches == ["old plain"])
-        #expect(!vm.db.getSetting(RecentSearches.settingKey).contains("old plain"))
+        #expect(!vm.db.getSetting(key).contains("old plain"))
+        #expect(vm.db.getSetting(key).hasPrefix(DatabaseManager.encryptedSettingPrefix))
+
+        // Interim editor format ("sealed1:" + AES-GCM JSON): loads, then migrates to "enc1:".
+        let interim = try JournalCrypto.encryptString(RecentSearches.encode(["interim term"]))
+        vm.db.setSetting(key, value: W2EditRecentSearchStore.legacySealedPrefix + interim.base64EncodedString())
+        vm.loadRecentSearches()
+        #expect(vm.recentSearches == ["interim term"])
+        #expect(vm.db.getSetting(key).hasPrefix(DatabaseManager.encryptedSettingPrefix))
+        vm.recentSearches = []
+        vm.loadRecentSearches()
+        #expect(vm.recentSearches == ["interim term"])
+
+        vm.clearRecentSearches()
+        #expect(vm.recentSearches.isEmpty)
+        #expect(vm.db.getSetting(key).hasPrefix(DatabaseManager.encryptedSettingPrefix))
     }
 
     // MARK: 4. Reader caches

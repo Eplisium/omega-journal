@@ -16,7 +16,7 @@ extension JournalViewModel {
             refreshTagCounts()
         case .smartFolders:
             refreshSmartFolderCounts()
-            if before?.title != after.title { SpotlightIndexer.shared.scheduleReindex(db: db) }
+            if before?.title != after.title { spotlight.scheduleReindex(db: db) }
         case .none:
             break
         }

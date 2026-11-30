@@ -248,11 +248,10 @@ final class DatabaseManager {
         guard !isReadOnly else { return }
         enableFTSSecureDeleteIfSupported()
         // Only migrations must finish before the UI; the full tag scan, the
-        // trash purge and the daily backup run after the first frame
-        // (`runDeferredMaintenance`, W2DataMaintenance.swift).
-        if defersMaintenance {
-            scheduleDeferredMaintenanceFallback()
-        } else {
+        // trash purge and the daily backup run after the first frame — the
+        // first window's onAppear calls `runDeferredMaintenance`
+        // (W2DataMaintenance.swift).
+        if !defersMaintenance {
             runDeferredMaintenance()
         }
     }

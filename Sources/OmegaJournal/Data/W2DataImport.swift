@@ -147,6 +147,8 @@ extension JournalViewModel {
             loadOrganizationState()
             loadTemplates()
         }
+        // Bulk change: the next Spotlight pass rebuilds instead of diffing.
+        if report.added > 0 { spotlight.invalidate() }
         reload()
         return finish()
     }
@@ -209,6 +211,7 @@ extension JournalViewModel {
             return report
         }
         report.added = pending.count
+        if report.added > 0 { spotlight.invalidate() }
         if toast {
             var parts: [String] = []
             parts.append(report.added == 0 ? "No markdown files imported" : "Imported \(report.added) markdown \(report.added == 1 ? "file" : "files")")
