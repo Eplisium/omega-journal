@@ -321,6 +321,11 @@ struct MarkdownTextEditor: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let (scrollView, textView) = Self.makeScrollableTextView()
         textView.onPasteImage = { data, ext in context.coordinator.parent.onPasteImage?(data, ext) ?? false }
+        textView.onCommandReturn = { [weak coordinator = context.coordinator] in
+            guard let handler = coordinator?.parent.onCommandReturn else { return false }
+            handler()
+            return true
+        }
 
         textView.delegate = context.coordinator
         textView.isRichText = false
@@ -1024,6 +1029,24 @@ final class WrappingScrollView: NSScrollView {
 /// NSTextView that hands pasted images to the host (as attachments) instead of dropping them.
 final class OmegaTextView: NSTextView {
     var onPasteImage: ((Data, String) -> Bool)?
+    /// ⌘↩ while typing (Done). Returns true when handled.
+    var onCommandReturn: (() -> Bool)?
+
+    /// ⌘↩ arrives as a key equivalent, not as `insertNewline`: the menu's
+    /// Edit Entry ⌘↩ is disabled while editing, so without this the press
+    /// just beeps. Only the focused text view takes it, and only plain ⌘↩.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if window?.firstResponder === self, Self.isCommandReturn(event), onCommandReturn?() == true {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    /// True for ⌘↩ / ⌘⌤ with no other modifiers (⇧⌘↩ is Zen mode).
+    nonisolated static func isCommandReturn(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, event.keyCode == 36 || event.keyCode == 76 else { return false }
+        return event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function]) == .command
+    }
     /// See `MarkdownTextEditor.selectionMemoryKey`.
     var selectionMemoryKey: String?
     var restoreFocusOnAttach = false

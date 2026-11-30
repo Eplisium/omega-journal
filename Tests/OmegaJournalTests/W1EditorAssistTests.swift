@@ -245,6 +245,22 @@ struct W1EditorAssistTests {
         #expect(zip(v, v.dropFirst()).allSatisfy { weight($0) < weight($1) })
     }
 
+    @Test("only plain ⌘↩ (Return or Enter) counts as Done in the text view")
+    func commandReturnMatcher() throws {
+        func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                                          windowNumber: 0, context: nil, characters: "\r",
+                                          charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code))
+        }
+        #expect(OmegaTextView.isCommandReturn(try key(36, .command)))
+        #expect(OmegaTextView.isCommandReturn(try key(76, [.command, .numericPad])))
+        #expect(OmegaTextView.isCommandReturn(try key(36, [.command, .capsLock])))
+        #expect(!OmegaTextView.isCommandReturn(try key(36, [.command, .shift])))   // Zen mode
+        #expect(!OmegaTextView.isCommandReturn(try key(36, [])))
+        #expect(!OmegaTextView.isCommandReturn(try key(36, [.command, .option])))
+        #expect(!OmegaTextView.isCommandReturn(try key(1, .command)))
+    }
+
     @Test("editor chrome is one row when it fits, icon modes next, two rows otherwise or before measuring")
     func chromeLayoutChoice() {
         typealias L = EditorChromeLayout
