@@ -168,8 +168,8 @@ jobs:
       - name: Deployment target declarations agree (macOS 14)
         run: bash scripts/check_deployment_target.sh
 
-  # The oldest macOS GitHub hosts (15), with the oldest Xcode that builds the package
-  # (26.3, Swift 6.2: the manifest's tools version). Catches #available mistakes and
+  # The oldest macOS GitHub hosts (15), with Xcode 26.3: Swift 6.2, the manifest's tools
+  # version, older than the main job's Xcode $XCODE_VERSION. Catches #available mistakes and
   # Swift 6.2 language gaps. Allowed to fail until it has a green run on main.
   test-oldest-os:
     name: Test on macOS 15 (Swift 6.2)

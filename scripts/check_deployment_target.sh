@@ -33,8 +33,8 @@ pkg="$(grep -Eo '\.macOS\(\.v[0-9]+\)' "$PROJECT_DIR/Package.swift" | sort -u | 
 check "Package.swift platforms" "$pkg" ".macOS(.v$WANT_MAJOR)"
 
 plist_min() { sed -n 's:.*<key>LSMinimumSystemVersion</key><string>\([^<]*\)</string>.*:\1:p' "$1" | head -1; }
-check "Info.plist.template LSMinimumSystemVersion" "$(plist_min "$PROJECT_DIR/packaging/Info.plist.template")" "$WANT"
-check "Widgets-Info.plist.template LSMinimumSys…" "$(plist_min "$PROJECT_DIR/packaging/Widgets-Info.plist.template")" "$WANT"
+check "App Info.plist LSMinimumSystemVersion" "$(plist_min "$PROJECT_DIR/packaging/Info.plist.template")" "$WANT"
+check "Widget Info.plist LSMinimumSystemVersion" "$(plist_min "$PROJECT_DIR/packaging/Widgets-Info.plist.template")" "$WANT"
 check "verify_bundle.sh MIN_OS" "$(sed -n 's/^MIN_OS="\([^"]*\)"/\1/p' "$PROJECT_DIR/scripts/verify_bundle.sh")" "$WANT"
 check "Homebrew cask depends_on" "$(grep -Eo 'depends_on macos: :[a-z]+' "$PROJECT_DIR/packaging/homebrew/omega-journal.rb.template")" "depends_on macos: :sonoma"
 if grep -q "macOS $WANT_MAJOR" "$PROJECT_DIR/README.md"; then
