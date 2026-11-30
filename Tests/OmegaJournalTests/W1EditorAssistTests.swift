@@ -244,4 +244,19 @@ struct W1EditorAssistTests {
         func weight(_ x: EditorView.TopBarVariant) -> Int { [x.compactMood, x.iconModes, x.compactTools].filter { $0 }.count }
         #expect(zip(v, v.dropFirst()).allSatisfy { weight($0) < weight($1) })
     }
+
+    @Test("editor chrome is one row when it fits, icon modes next, two rows otherwise or before measuring")
+    func chromeLayoutChoice() {
+        typealias L = EditorChromeLayout
+        func pick(_ column: Double, _ wide: Double, _ icon: Double) -> L {
+            EditorView.chromeLayout(columnWidth: column, singleRowWidth: wide, singleRowIconWidth: icon)
+        }
+        #expect(pick(900, 760, 640) == .singleRow(iconModes: false))
+        #expect(pick(760, 760, 640) == .singleRow(iconModes: false))
+        #expect(pick(700, 760, 640) == .singleRow(iconModes: true))
+        #expect(pick(458, 760, 640) == .twoRows)
+        // Not measured yet (or no column): never guess a single row.
+        #expect(pick(900, 0, 0) == .twoRows)
+        #expect(pick(0, 760, 640) == .twoRows)
+    }
 }

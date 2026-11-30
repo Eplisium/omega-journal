@@ -18,6 +18,12 @@ struct EditorView: View {
     @State private var tags: [String]
     @State private var tagInput = ""
     @State private var showTagField = false
+    /// Tag editor popover used by the single chrome row.
+    @State private var showTagPopover = false
+    /// Ideal widths of the single chrome row (text / icon mode picker),
+    /// measured from hidden copies; 0 until measured.
+    @State private var singleRowWidth: Double = 0
+    @State private var singleRowIconWidth: Double = 0
     @AppStorage(ReadingPreferences.editorTypewriterKey) private var isTypewriter = false
     @AppStorage(ReadingPreferences.editorDimParagraphsKey) private var dimOthers = false
     @AppStorage(ReadingPreferences.editorFontKey) private var fontChoiceRaw = EditorFontChoice.system.rawValue
@@ -130,6 +136,7 @@ struct EditorView: View {
         if controller.isFindBarVisible { controller.hideFindBar(); return true }
         if vm.isZenMode { withAnimation(reduceMotion ? nil : .default) { vm.isZenMode = false }; return true }
         if showTagField { showTagField = false; tagInput = ""; controller.focus(); return true }
+        if showTagPopover { showTagPopover = false; tagInput = ""; controller.focus(); return true }
         return false
     }
 
@@ -142,9 +149,7 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !vm.isZenMode {
-                topBar
-                Divider().opacity(0.25)
-                formattingToolbar
+                editorChrome
                 Divider().opacity(0.25)
             }
 
@@ -205,14 +210,20 @@ struct EditorView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .formatCommand)) { note in
-            // Menu shortcuts only format the body when it (or nothing text-like) has focus.
+            // Menu shortcuts only format the body when it (or nothing text-like) has focus,
+            // and only in the window the menu command was sent to.
+            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
             if let cmd = note.object as? MarkdownCommand { controller.applyMenuCommand(cmd) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .smartAssistSettingChanged)) { _ in refreshAssistOffer() }
         // Hiding the entry while it's open withdraws writing help at once.
         .onChange(of: liveEntry.isHidden) { _, _ in refreshAssistOffer() }
-        .onReceive(NotificationCenter.default.publisher(for: .suggestTitleAndTags)) { _ in openWritingHelp() }
-        .onReceive(NotificationCenter.default.publisher(for: .goDeeperInEntry)) { _ in openGoDeeper() }
+        .onReceive(NotificationCenter.default.publisher(for: .suggestTitleAndTags)) { note in
+            if W2ShellCommandRouting.accepts(note, vm: vm) { openWritingHelp() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .goDeeperInEntry)) { note in
+            if W2ShellCommandRouting.accepts(note, vm: vm) { openGoDeeper() }
+        }
         .sheet(item: $transcribing) { memo in
             MemoTranscriptPanel(attachment: memo, db: vm.db, onInsert: { insertTranscript($0) },
                                 onClose: { transcribing = nil })
@@ -252,30 +263,80 @@ struct EditorView: View {
                                            liveEntryWords: entryCountsTowardToday ? wordCount : 0, target: target)
     }
 
-    // MARK: Top bar
+    // MARK: Chrome (one row when it fits)
 
-    /// Picks the widest top bar that fits. At the 940pt minimum window the
-    /// detail column is ~458pt; the old single layout needed ~540pt of
-    /// fixed-size controls, so the whole split view overflowed the window and
-    /// clipped prose, the formatting row and the save status on the right.
-    private var topBar: some View {
-        ViewThatFits(in: .horizontal) {
-            topBarRow(Self.topBarVariants[0])
-            topBarRow(Self.topBarVariants[1])
-            topBarRow(Self.topBarVariants[2])
-            topBarRow(Self.topBarVariants[3])
+    /// Which chrome layout the column width allows: one row (text or icon
+    /// mode picker) or the two-row fallback. Uses the measured ideal width
+    /// of the single row against the editor column width (`contentWidth`),
+    /// which the chrome never changes, so the choice can't feed back on
+    /// itself. Until both are measured it shows two rows.
+    static func chromeLayout(columnWidth: Double, singleRowWidth: Double, singleRowIconWidth: Double) -> EditorChromeLayout {
+        guard columnWidth > 0 else { return .twoRows }
+        if singleRowWidth > 0, singleRowWidth <= columnWidth { return .singleRow(iconModes: false) }
+        if singleRowIconWidth > 0, singleRowIconWidth <= columnWidth { return .singleRow(iconModes: true) }
+        return .twoRows
+    }
+
+    /// The editor's chrome. When the column is wide enough it is ONE row —
+    /// Done, mood, everyday formatting + Format menu, Tags, mode and tools —
+    /// so the text starts higher. Narrower columns fall back to two rows
+    /// (tools above formatting + tags), whose top row itself narrows in
+    /// steps (`topBarVariants`). The format row is a horizontal ScrollView,
+    /// which must never sit inside a `ViewThatFits` (AppKit loops on update
+    /// constraints and aborts), so the choice is made from measured widths.
+    /// Popovers and sheets are attached here, once, for either layout.
+    private var editorChrome: some View {
+        Group {
+            switch Self.chromeLayout(columnWidth: contentWidth, singleRowWidth: singleRowWidth,
+                                     singleRowIconWidth: singleRowIconWidth) {
+            case .singleRow(let iconModes):
+                singleChromeRow(iconModes: iconModes)
+            case .twoRows:
+                VStack(spacing: 0) {
+                    topBar
+                    Divider().opacity(0.25)
+                    formattingToolbar
+                }
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, GlassSupport.usesGlass(.toolbarControl) ? 7 : 9)
+        // Never let the chrome widen the column: with a fixed-size row the
+        // column (and so `contentWidth`) would grow to fit it and keep the
+        // single row chosen at any window width.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        // Hidden, fixed-size copies report the single row's ideal widths.
+        .background(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 0) {
+                singleChromeRow(iconModes: false, measuring: true)
+                    .fixedSize()
+                    .background(GeometryReader { geo in
+                        Color.clear
+                            .onAppear { singleRowWidth = geo.size.width }
+                            .onChange(of: geo.size.width) { _, w in singleRowWidth = w }
+                    })
+                singleChromeRow(iconModes: true, measuring: true)
+                    .fixedSize()
+                    .background(GeometryReader { geo in
+                        Color.clear
+                            .onAppear { singleRowIconWidth = geo.size.width }
+                            .onChange(of: geo.size.width) { _, w in singleRowIconWidth = w }
+                    })
+            }
+            .hidden()
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+            .frame(width: 0, height: 0, alignment: .topLeading)
+            .clipped()
+        }
         // Popovers/sheets live outside ViewThatFits so they're attached once,
         // anchored at the trailing tools.
-        .overlay(alignment: .trailing) {
+        .overlay(alignment: .topTrailing) {
             Color.clear.frame(width: 110, height: 1)
                 .popover(isPresented: $showFocusPopover, arrowEdge: .bottom) { WritingFocusSettingsView() }
                 .background(Color.clear.popover(isPresented: $showStampPopover, arrowEdge: .bottom) { EntryStampEditor(stamp: $stamp) })
                 .background(Color.clear.popover(isPresented: $showRecorder, arrowEdge: .bottom) { AudioRecorderPopover(vm: vm, entry: entry) })
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
+                .padding(.top, 34)
         }
         .sheet(isPresented: $showHistory) {
             RevisionHistoryView(vm: vm, entry: vm.entry(id: entry.id) ?? entry) { newTitle, newBody in
@@ -298,6 +359,101 @@ struct EditorView: View {
         .task(id: entry.id) { await addAutomaticContextIfWanted() }
     }
 
+    /// Everything on one line. Fixed-size pieces only (no scroll view), so
+    /// its measured ideal width says exactly when it fits. `measuring`
+    /// copies are hidden and carry no popover.
+    private func singleChromeRow(iconModes: Bool, measuring: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            doneButton
+            moodMenu
+                .ojGlassCluster(horizontal: 10, vertical: 7)
+            HStack(spacing: 2) {
+                group(MarkdownCommand.toolbarPrimary)
+                    .disabled(!paneLayout.showsSource)
+                formatMenu
+            }
+            .fixedSize()
+            tagsButton(measuring: measuring)
+            Spacer(minLength: 4)
+            modePicker(iconOnly: iconModes)
+            toolsCluster(compactTools: false)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, GlassSupport.usesGlass(.toolbarControl) ? 7 : 9)
+        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: mood)
+    }
+
+    /// Tags in the single row: a labeled button (with the count) that opens
+    /// the same chips + field in a popover, so typing a tag never changes
+    /// which layout is showing.
+    private func tagsButton(measuring: Bool) -> some View {
+        Button { showTagPopover.toggle() } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "number").font(OmegaTheme.font(.meta))
+                Text(tags.isEmpty ? "Tags" : "Tags \(tags.count)").font(OmegaTheme.font(.meta, .medium))
+            }
+            .foregroundColor(theme.accentColor)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(theme.accentColor.opacity(0.14)))
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .help(tags.isEmpty ? "Add tags" : tags.map { "#\($0)" }.joined(separator: " "))
+        .accessibilityLabel(tags.isEmpty ? "Tags, none. Add tag" : "Tags: \(tags.joined(separator: ", ")). Edit tags")
+        .popover(isPresented: measuring ? .constant(false) : $showTagPopover, arrowEdge: .bottom) {
+            // The popover is its own window: it needs its own focus state,
+            // set once it is on screen, for typing to land in the field.
+            EditorFocusOnAppear { focus in
+                VStack(alignment: .leading, spacing: 8) {
+                    if !tags.isEmpty {
+                        HStack(spacing: 4) { tagChips }
+                    }
+                    HStack(spacing: 4) {
+                        tagField(focus: focus)
+                    }
+                }
+                .padding(12)
+                .frame(minWidth: 220, alignment: .leading)
+            }
+        }
+    }
+
+    /// Done — back to reading.
+    private var doneButton: some View {
+        Button {
+            vm.stopEditing()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left").font(OmegaTheme.font(.meta, .semibold))
+                Text("Done").font(OmegaTheme.font(.caption, .medium))
+            }
+            .foregroundColor(theme.accentColor)
+            .fixedSize()
+        }
+        .ojGlassButtonStyle(prominent: false)
+        .layoutPriority(2)
+        .accessibilityLabel("Done editing")
+        .help("Done (⌘↩)")
+    }
+
+    // MARK: Top bar (two-row layout)
+
+    /// Picks the widest top bar that fits. At the 940pt minimum window the
+    /// detail column is ~458pt; the old single layout needed ~540pt of
+    /// fixed-size controls, so the whole split view overflowed the window and
+    /// clipped prose, the formatting row and the save status on the right.
+    private var topBar: some View {
+        ViewThatFits(in: .horizontal) {
+            topBarRow(Self.topBarVariants[0])
+            topBarRow(Self.topBarVariants[1])
+            topBarRow(Self.topBarVariants[2])
+            topBarRow(Self.topBarVariants[3])
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, GlassSupport.usesGlass(.toolbarControl) ? 7 : 9)
+    }
+
     /// Top bar layouts from widest to narrowest. The last one folds Focus and
     /// Attach into the More menu, so the bar fits the narrowest detail column
     /// (414pt) even with the writing-help button, and never clips.
@@ -318,20 +474,7 @@ struct EditorView: View {
 
     private func topBarRow(compactMood: Bool, iconModes: Bool, compactTools: Bool) -> some View {
         HStack(spacing: 10) {
-            Button {
-                vm.stopEditing()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left").font(OmegaTheme.font(.meta, .semibold))
-                    Text("Done").font(OmegaTheme.font(.caption, .medium))
-                }
-                .foregroundColor(theme.accentColor)
-                .fixedSize()
-            }
-            .ojGlassButtonStyle(prominent: false)
-            .layoutPriority(2)
-            .accessibilityLabel("Done editing")
-            .help("Done (⌘↩)")
+            doneButton
 
             if !GlassSupport.usesGlass(.toolbarControl) { Divider().frame(height: 16).opacity(0.25) }
 
@@ -342,6 +485,14 @@ struct EditorView: View {
 
             modePicker(iconOnly: iconModes)
 
+            toolsCluster(compactTools: compactTools)
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: mood)
+    }
+
+    /// Writing help, Focus, Attach, Add context and More (Focus/Attach/
+    /// context fold into More when `compactTools`).
+    private func toolsCluster(compactTools: Bool) -> some View {
             HStack(spacing: 4) {
             if assistOffered {
                 ActionButton(icon: "sparkles", color: theme.accentColor, active: showWritingHelp, tooltip: "Suggest title & tags (on this Mac)") {
@@ -370,8 +521,6 @@ struct EditorView: View {
             moreMenu(includesPrimaryTools: compactTools)
             }
             .ojGlassCluster()
-        }
-        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: mood)
     }
 
     private var moodRow: some View {
@@ -521,7 +670,7 @@ struct EditorView: View {
             Button {
                 withAnimation(reduceMotion ? nil : .default) { vm.isZenMode = true }
             } label: {
-                Label("Zen Mode  ⌃⌘F", systemImage: "arrow.up.left.and.arrow.down.right")
+                Label("Zen Mode  ⇧⌘↩", systemImage: "arrow.up.left.and.arrow.down.right")
             }
         } label: {
             // The Label title is what VoiceOver reads for a Menu (a modifier
@@ -591,43 +740,9 @@ struct EditorView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(showTagField ? "Hide tag field" : "Add tag")
 
-                ForEach(tags, id: \.self) { tag in
-                    HStack(spacing: 3) {
-                        Text("#\(tag)").font(OmegaTheme.font(.meta))
-                        Button { tags.removeAll { $0 == tag } } label: {
-                            Image(systemName: "xmark").font(OmegaTheme.font(.meta, .bold))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Remove tag \(tag)")
-                    }
-                    .accessibilityElement(children: .contain)
-                    .foregroundColor(theme.accentColor)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(theme.accentColor.opacity(0.12)))
-                }
+                tagChips
 
-                if showTagField {
-                    TextField("tag", text: $tagInput)
-                        .textFieldStyle(.plain)
-                        .font(OmegaTheme.font(.meta))
-                        .frame(width: 70)
-                        .foregroundColor(theme.titleTextColor)
-                        .focused($tagFieldFocused)
-                        .accessibilityLabel("New tag")
-                        .onSubmit { commitTag() }
-
-                    ForEach(tagSuggestions, id: \.self) { s in
-                        Button { tagInput = s; commitTag() } label: {
-                            Text("#\(s)").font(OmegaTheme.font(.meta))
-                                .foregroundColor(theme.secondaryTextColor)
-                                .padding(.horizontal, 6).padding(.vertical, 3)
-                                .background(Capsule().strokeBorder(theme.secondaryTextColor.opacity(0.4), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Suggested tag \(s)")
-                    }
-                }
+                if showTagField { tagField(focus: $tagFieldFocused) }
 
                 Spacer(minLength: 0)
             }
@@ -635,6 +750,49 @@ struct EditorView: View {
             .padding(.vertical, 6)
         }
         .background(theme.cardColor.opacity(0.3))
+    }
+
+    /// The entry's tags as removable chips.
+    private var tagChips: some View {
+        ForEach(tags, id: \.self) { tag in
+            HStack(spacing: 3) {
+                Text("#\(tag)").font(OmegaTheme.font(.meta))
+                Button { tags.removeAll { $0 == tag } } label: {
+                    Image(systemName: "xmark").font(OmegaTheme.font(.meta, .bold))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove tag \(tag)")
+            }
+            .accessibilityElement(children: .contain)
+            .foregroundColor(theme.accentColor)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(theme.accentColor.opacity(0.12)))
+        }
+    }
+
+    /// New-tag field plus matching suggestions.
+    @ViewBuilder
+    private func tagField(focus: FocusState<Bool>.Binding) -> some View {
+        TextField("tag", text: $tagInput)
+            .textFieldStyle(.plain)
+            .font(OmegaTheme.font(.meta))
+            .frame(width: 70)
+            .foregroundColor(theme.titleTextColor)
+            .focused(focus)
+            .accessibilityLabel("New tag")
+            .onSubmit { commitTag() }
+
+        ForEach(tagSuggestions, id: \.self) { s in
+            Button { tagInput = s; commitTag() } label: {
+                Text("#\(s)").font(OmegaTheme.font(.meta))
+                    .foregroundColor(theme.secondaryTextColor)
+                    .padding(.horizontal, 6).padding(.vertical, 3)
+                    .background(Capsule().strokeBorder(theme.secondaryTextColor.opacity(0.4), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Suggested tag \(s)")
+        }
     }
 
     private var formatMenu: some View {
@@ -1250,4 +1408,25 @@ struct EditorView: View {
 
 extension Notification.Name {
     static let formatCommand = Notification.Name("OmegaJournal.formatCommand")
+}
+
+/// The editor chrome's layout for the current column width.
+enum EditorChromeLayout: Equatable {
+    /// Everything on one row; `iconModes` swaps the mode picker's labels for icons.
+    case singleRow(iconModes: Bool)
+    /// Tools on top, formatting and tags below.
+    case twoRows
+}
+
+/// Hosts content with its own focus state and focuses it a tick after it
+/// appears — for popovers, whose separate window ignores the parent's
+/// `@FocusState`.
+private struct EditorFocusOnAppear<Content: View>: View {
+    @FocusState private var focused: Bool
+    let content: (FocusState<Bool>.Binding) -> Content
+
+    var body: some View {
+        content($focused)
+            .onAppear { DispatchQueue.main.async { focused = true } }
+    }
 }
