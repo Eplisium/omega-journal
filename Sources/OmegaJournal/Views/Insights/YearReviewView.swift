@@ -22,7 +22,7 @@ struct YearReviewView: View {
                 Picker("Year", selection: $year) {
                     ForEach(vm.yearReviewYears, id: \.self) { Text(String($0)).tag($0) }
                 }
-                .frame(width: 120)
+                .frame(width: OmegaTheme.scaled(120))
                 Spacer()
                 Button { exportPDF() } label: { Label("Export PDF", systemImage: "arrow.down.doc") }
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -34,7 +34,7 @@ struct YearReviewView: View {
                     .padding(OmegaTheme.Spacing.xl)
             }
         }
-        .frame(width: 720, height: 680)
+        .frame(width: OmegaTheme.scaled(720), height: OmegaTheme.scaled(680))
         .background(theme.backgroundColor)
     }
 
@@ -83,7 +83,7 @@ struct YearReviewPage: View {
                     BarMark(x: .value("Month", months[m]), y: .value("Entries", review.monthlyEntries[m]))
                         .foregroundStyle(accent.gradient).cornerRadius(3)
                 }
-                .frame(height: 140)
+                .frame(height: OmegaTheme.scaled(140))
             }
             if let avg = review.averageMood {
                 VStack(alignment: .leading, spacing: 6) {
@@ -118,7 +118,7 @@ struct YearReviewPage: View {
             Text(value).font(OmegaTheme.font(.title, .bold, design: .rounded)).foregroundColor(accent)
             Text(label).font(OmegaTheme.metaFont).foregroundColor(secondary)
         }
-        .padding(12)
+        .padding(OmegaTheme.Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.card).fill(accent.opacity(0.10)))
     }
@@ -129,8 +129,8 @@ enum YearReviewExporter {
     @MainActor
     static func writePDF(review: YearReview, to url: URL) throws {
         let page = YearReviewPage(review: review, printable: true)
-            .padding(40)
-            .frame(width: 612, alignment: .topLeading)
+            .padding(OmegaTheme.Spacing.xxxl)
+            .frame(width: OmegaTheme.scaled(612), alignment: .topLeading)
             .background(Color.white)
             .environment(\.colorScheme, .light)
         let renderer = ImageRenderer(content: page)

@@ -77,7 +77,7 @@ struct SmartInsightsSections: View {
                         }
                     }
                 }
-                .frame(height: 150)
+                .frame(height: OmegaTheme.scaled(150))
                 .accessibilityLabel("Average mood for each weekday")
             }
         }
@@ -99,7 +99,7 @@ struct SmartInsightsSections: View {
                                       tone: row.result.strength == .none ? .neutral : (row.result.r >= 0 ? .success : .warning))
                             Text(row.result.sentence(metric: row.name))
                                 .font(OmegaTheme.captionFont).foregroundColor(theme.titleTextColor)
-                                .help(String(format: "Correlation r = %+.2f over %d days", row.result.r, row.result.n))
+                                .omegaTooltip(String(format: "Correlation r = %+.2f over %d days", row.result.r, row.result.n))
                         }
                     }
                     if let sleep = sleepSplit {
@@ -150,7 +150,7 @@ struct SmartInsightsSections: View {
                         Text(k.word)
                             .font(OmegaTheme.font(weight > 0.66 ? .heading : (weight > 0.33 ? .bodyLarge : .body), weight > 0.5 ? .semibold : .regular, design: .serif))
                             .foregroundColor(theme.accentColor.opacity(0.55 + 0.45 * weight))
-                            .padding(.horizontal, 4)
+                            .padding(.horizontal, OmegaTheme.Spacing.xs)
                             .accessibilityLabel("\(k.word), \(k.count) mentions")
                     }
                 }
@@ -174,8 +174,8 @@ struct SmartInsightsSections: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(rows) { r in
                     HStack(spacing: 12) {
-                        Text(r.name).font(OmegaTheme.bodyFont).foregroundColor(theme.titleTextColor).frame(width: 120, alignment: .leading)
-                        ProgressView(value: r.rate30).tint(theme.accentColor).frame(width: 120)
+                        Text(r.name).font(OmegaTheme.bodyFont).foregroundColor(theme.titleTextColor).frame(width: OmegaTheme.scaled(120), alignment: .leading)
+                        ProgressView(value: r.rate30).tint(theme.accentColor).frame(width: OmegaTheme.scaled(120))
                         Text("\(Int((r.rate30 * 100).rounded()))%").font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
                         Text(r.streak > 0 ? "🔥 \(r.streak)" : "—").font(OmegaTheme.metaFont)
                         if let d = r.moodDone, let n = r.moodNotDone {
@@ -198,7 +198,7 @@ struct SmartInsightsSections: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
                         HStack {
-                            Image(systemName: "flame.fill").foregroundColor(.orange).accessibilityHidden(true)
+                            Image(systemName: "flame.fill").foregroundColor(theme.warningColor).accessibilityHidden(true)
                             Text("\(run.length) \(run.length == 1 ? "day" : "days")")
                                 .font(OmegaTheme.font(.body, .semibold)).foregroundColor(theme.titleTextColor)
                             Text("\(run.start.formatted(.dateTime.month(.abbreviated).day().year())) – \(run.end.formatted(.dateTime.month(.abbreviated).day().year()))")

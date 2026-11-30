@@ -15,19 +15,24 @@ struct HeatmapView: View {
 
     private let theme = ThemeManager.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hoveredDate: Date?
-    @State private var selectedDate: Date?
+    /// Hover + selection live in a small observable that ONLY the highlight
+    /// overlay and the detail strip read. `body` and the ~180 cells never
+    /// read it, so a mouse move redraws two small views instead of the grid.
+    @State private var focus: W2BrowseHeatmapFocus
+
 
     init(
         info: [Date: JournalViewModel.DayInfo],
         habitCompletion: [Date: Double] = [:],
         periodStart: Date? = nil,
+        focus: W2BrowseHeatmapFocus? = nil,
         onOpenDate: ((Date) -> Void)? = nil
     ) {
         self.info = info
         self.habitCompletion = habitCompletion
         self.periodStart = periodStart
         self.onOpenDate = onOpenDate
+        _focus = State(initialValue: focus ?? W2BrowseHeatmapFocus())
     }
 
     private static let cal = Calendar.current
@@ -177,13 +182,15 @@ struct HeatmapView: View {
     }
 
     var body: some View {
-        // Derive the grid and stats once per render (hover re-renders often).
+        focus.gridBodyEvaluations += 1
+        // Derive the grid and stats once per render (hover no longer re-renders this).
         let today = Self.cal.startOfDay(for: Date())
         let weeks = Self.gridWeeks(today: today, calendar: Self.cal)
         let stats = currentStats(today: today)
+        let slots = W2BrowseHeatmapLayout.slots(weeks.map(\.days))
         return VStack(alignment: .leading, spacing: 14) {
             statsRow(stats, weekCount: weeks.count)
-            dayDetailStrip
+            W2BrowseFocusReader(focus: focus) { focus in dayDetailStrip(focus) }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -207,13 +214,19 @@ struct HeatmapView: View {
                                 }
                             }
                         }
-                        .padding(8)
+                        .overlay(alignment: .topLeading) {
+                            W2BrowseFocusReader(focus: focus) { focus in
+                                highlightLayer(focus, slots: slots)
+                            }
+                            .allowsHitTesting(false)
+                        }
+                        .padding(OmegaTheme.Spacing.s)
                         .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                                 .fill(isDark ? Color.white.opacity(0.03) : Color.black.opacity(0.02))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                                 .strokeBorder(
                                     isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.06),
                                     lineWidth: 1
@@ -227,10 +240,39 @@ struct HeatmapView: View {
         }
     }
 
+    /// The hovered (else selected) day drawn ABOVE the resting grid: one
+    /// enlarged cell with a ring and glow, plus the selected day's ring.
+    @ViewBuilder
+    private func highlightLayer(_ focus: W2BrowseHeatmapFocus, slots: [Date: W2BrowseHeatmapLayout.Slot]) -> some View {
+        let pitch = cellSize + cellSpacing
+        ZStack(alignment: .topLeading) {
+            ForEach(focus.highlighted, id: \.date) { item in
+                if let slot = slots[item.date] {
+                    let count = info[item.date]?.count ?? 0
+                    RoundedRectangle(cornerRadius: cellCorner, style: .continuous)
+                        .fill(fill(for: count))
+                        .background(RoundedRectangle(cornerRadius: cellCorner, style: .continuous)
+                            .fill(theme.backgroundColor))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: cellCorner, style: .continuous)
+                                .strokeBorder(border(for: count, isToday: Self.cal.isDateInToday(item.date), hovered: true),
+                                              lineWidth: 1.6)
+                        )
+                        .frame(width: cellSize, height: cellSize)
+                        .shadow(color: count > 0 ? accent.opacity(0.35) : .clear, radius: 4, y: 1)
+                        .scaleEffect(reduceMotion ? 1.0 : (item.isHover ? 1.35 : 1.15))
+                        .offset(x: CGFloat(slot.week) * pitch, y: CGFloat(slot.day) * pitch)
+                        .transition(.opacity)
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82), value: focus.highlighted)
+    }
+
     /// Fixed hover detail strip — same chrome as action-button tooltips, no clipping.
     @ViewBuilder
-    private var dayDetailStrip: some View {
-        let date = hoveredDate ?? selectedDate
+    private func dayDetailStrip(_ focus: W2BrowseHeatmapFocus) -> some View {
+        let date = focus.shown
         let dayInfo = date.flatMap { info[$0] }
         let count = dayInfo?.count ?? 0
         let stripAccent: Color = {
@@ -253,11 +295,11 @@ struct HeatmapView: View {
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 36)
+                    .frame(minHeight: OmegaTheme.scaled(36))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: hoveredDate ?? selectedDate)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: focus.shown)
         }
     }
 
@@ -278,8 +320,8 @@ struct HeatmapView: View {
                         Text("Today")
                             .font(OmegaTheme.font(.meta, .bold, design: .rounded))
                             .foregroundColor(detailAccent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, OmegaTheme.Spacing.sm)
+                            .padding(.vertical, OmegaTheme.Spacing.xxs)
                             .background(Capsule().fill(detailAccent.opacity(0.18)))
                     }
                 }
@@ -309,7 +351,7 @@ struct HeatmapView: View {
                 Rectangle()
                     .fill(Color.white.opacity(0.10))
                     .frame(width: 1)
-                    .frame(minHeight: 36)
+                    .frame(minHeight: OmegaTheme.scaled(36))
 
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(titles.enumerated()), id: \.offset) { _, title in
@@ -317,7 +359,7 @@ struct HeatmapView: View {
                             Circle()
                                 .fill(detailAccent.opacity(0.85))
                                 .frame(width: 4, height: 4)
-                                .padding(.top, 4)
+                                .padding(.top, OmegaTheme.Spacing.xs)
                             Text(title)
                                 .font(OmegaTheme.font(.meta))
                                 .foregroundColor(Color.white.opacity(0.8))
@@ -328,27 +370,27 @@ struct HeatmapView: View {
                         Text("+ \(count - titles.count) more…")
                             .font(OmegaTheme.font(.meta, .medium))
                             .foregroundColor(Color.white.opacity(0.45))
-                            .padding(.leading, 10)
+                            .padding(.leading, OmegaTheme.Spacing.ms)
                     }
                 }
             }
 
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 36, alignment: .topLeading)
+        .frame(minHeight: OmegaTheme.scaled(36), alignment: .topLeading)
     }
 
     // MARK: Stats
 
     private func statsRow(_ stats: WindowStats, weekCount: Int) -> some View {
         HStack(spacing: 10) {
-            heatStat(icon: "square.stack.3d.up.fill", value: "\(stats.total)", label: "entries", tint: .green)
+            heatStat(icon: "square.stack.3d.up.fill", value: "\(stats.total)", label: "entries", tint: theme.successColor)
             heatStat(icon: "sun.max.fill", value: "\(stats.activeDays)", label: "active days", tint: accent)
             if periodStart == nil {
                 heatStat(icon: "calendar", value: "\(weekCount)", label: "weeks", tint: .secondary)
             }
             if stats.maxDay > 0 {
-                heatStat(icon: "flame.fill", value: "\(stats.maxDay)", label: "best day", tint: .orange)
+                heatStat(icon: "flame.fill", value: "\(stats.maxDay)", label: "best day", tint: theme.warningColor)
             }
             heatStat(icon: "chart.pie.fill", value: "\(stats.coverage)%",
                      label: periodStart == nil ? "coverage" : "of period", tint: .teal)
@@ -362,9 +404,9 @@ struct HeatmapView: View {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta, .semibold))
                 .foregroundColor(tint)
-                .frame(width: 22, height: 22)
+                .frame(width: OmegaTheme.scaled(22), height: OmegaTheme.scaled(22))
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous)
                         .fill(tint.opacity(isDark ? 0.18 : 0.12))
                 )
 
@@ -377,14 +419,14 @@ struct HeatmapView: View {
                     .foregroundColor(.secondary)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, OmegaTheme.Spacing.ms)
+        .padding(.vertical, OmegaTheme.Spacing.s)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                 .fill(theme.cardColor.opacity(isDark ? 0.35 : 0.55))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                 .strokeBorder(
                     isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.06),
                     lineWidth: 1
@@ -416,7 +458,7 @@ struct HeatmapView: View {
                             Text(label.year.description)
                                 .font(OmegaTheme.font(.meta, .medium, design: .rounded))
                                 .foregroundColor(.secondary.opacity(0.55))
-                                .padding(.horizontal, 5)
+                                .padding(.horizontal, OmegaTheme.Spacing.sm)
                                 .padding(.vertical, 1)
                                 .background(Capsule().fill(Color.secondary.opacity(0.12)))
                         }
@@ -434,10 +476,10 @@ struct HeatmapView: View {
                     .font(OmegaTheme.font(.meta, .medium))
                     .foregroundColor(.secondary.opacity(0.7))
                     .frame(width: dayLabelWidth, height: cellSize, alignment: .trailing)
-                    .padding(.trailing, 8)
+                    .padding(.trailing, OmegaTheme.Spacing.s)
             }
         }
-        .padding(.top, 8)
+        .padding(.top, OmegaTheme.Spacing.s)
     }
 
     // MARK: Cells
@@ -446,8 +488,6 @@ struct HeatmapView: View {
     private func dayCell(_ date: Date) -> some View {
         let dayInfo = info[date]
         let count = dayInfo?.count ?? 0
-        let hovered = hoveredDate == date
-        let selected = selectedDate == date
         let isToday = Self.cal.isDateInToday(date)
         let outside = ReflectionHeatmapWindow.isOutsidePeriod(date, periodStart: periodStart, calendar: Self.cal)
 
@@ -457,8 +497,8 @@ struct HeatmapView: View {
             .frame(width: cellSize, height: cellSize)
             .overlay(
                 RoundedRectangle(cornerRadius: cellCorner, style: .continuous)
-                    .strokeBorder(border(for: count, isToday: isToday, hovered: hovered || selected),
-                                  lineWidth: isToday || hovered || selected ? 1.6 : 1)
+                    .strokeBorder(border(for: count, isToday: isToday, hovered: false),
+                                  lineWidth: isToday ? 1.6 : 1)
             )
             .overlay(alignment: .bottomTrailing) {
                 if let h = habitCompletion[date], h > 0 {
@@ -470,27 +510,20 @@ struct HeatmapView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .shadow(color: ((hovered || selected) && count > 0) ? accent.opacity(0.35) : .clear, radius: 4, y: 1)
-            .scaleEffect(reduceMotion ? 1.0 : (hovered ? 1.35 : (selected ? 1.15 : 1.0)))
-            .zIndex(hovered || selected ? 20 : 0)
             .contentShape(Rectangle())
-            .onHover { inside in
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.12)) {
-                    hoveredDate = inside ? date : nil
-                }
-            }
-            .onTapGesture {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.12)) { selectedDate = date }
+            // Cells only WRITE focus (never read it), so hovering re-renders
+            // the highlight overlay and the detail strip, not the grid.
+            .onHover { [focus] inside in focus.hover(date, inside: inside) }
+            .onTapGesture { [focus] in
+                focus.selected = date
                 onOpenDate?(date)
             }
-            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82), value: hovered)
-            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.82), value: selected)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(accessibilityLabel(date: date, count: count) + (outside ? ", outside the selected period" : ""))
             .accessibilityHint(onOpenDate == nil ? "Select this day for details" : "Open this day")
-            .accessibilityAction {
-                selectedDate = date
+            .accessibilityAction { [focus] in
+                focus.selected = date
                 onOpenDate?(date)
             }
     }
@@ -512,11 +545,11 @@ struct HeatmapView: View {
 
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                    RoundedRectangle(cornerRadius: OmegaTheme.Radius.hairline, style: .continuous)
                         .fill(fill(for: i))
-                        .frame(width: 12, height: 12)
+                        .frame(width: OmegaTheme.scaled(12), height: OmegaTheme.scaled(12))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                            RoundedRectangle(cornerRadius: OmegaTheme.Radius.hairline, style: .continuous)
                                 .strokeBorder(
                                     i == 0
                                         ? (isDark ? Color.white.opacity(0.05) : Color.black.opacity(0.06))
@@ -534,15 +567,15 @@ struct HeatmapView: View {
             Spacer()
 
             HStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.hairline, style: .continuous)
                     .strokeBorder(accent, lineWidth: 1.5)
-                    .frame(width: 12, height: 12)
+                    .frame(width: OmegaTheme.scaled(12), height: OmegaTheme.scaled(12))
                 Text("Today")
                     .font(OmegaTheme.font(.meta, .medium))
                     .foregroundColor(.secondary)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, OmegaTheme.Spacing.s)
+            .padding(.vertical, OmegaTheme.Spacing.xs)
             .background(
                 Capsule().fill(accent.opacity(isDark ? 0.10 : 0.08))
             )

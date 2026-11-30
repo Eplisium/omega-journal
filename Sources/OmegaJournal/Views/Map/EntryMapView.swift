@@ -39,6 +39,31 @@ struct EntryMapView: View {
         let namedOnly = PlaceIndex.namedOnlyCount(in: src, hiddenLocked: hiddenLocked)
         let clusters = PlaceIndex.clusters(points, latitudeSpan: span.lat, longitudeSpan: span.lon, cellsAcross: 8)
 
+        Group {
+            if points.isEmpty {
+                // No pins → no map. An empty world map under a floating card
+                // read as broken; the app's standard empty state explains
+                // how places get here instead.
+                emptyState(namedOnly: namedOnly)
+            } else {
+                mapWithPins(points: points, clusters: clusters, namedOnly: namedOnly)
+            }
+        }
+        .background(theme.surface0)
+        .onAppear { frame(points, animated: false) }
+        .onChange(of: points.map(\.entryId)) { _, _ in
+            if !didFrame { frame(points, animated: false) }
+        }
+        .onChange(of: hiddenLocked) { _, locked in
+            // Re-lock: close anything showing a hidden entry.
+            if locked { listed = []; listAnchor = nil }
+        }
+        .sheet(item: $presented, onDismiss: finishPresented) { route in
+            EntryDrillThroughSheet(vm: vm, entryID: route.entryID, contextTitle: "Entry on the map")
+        }
+    }
+
+    private func mapWithPins(points: [PlacePoint], clusters: [PlaceCluster], namedOnly: Int) -> some View {
         ZStack(alignment: .top) {
             Map(position: $position) {
                 ForEach(clusters) { cluster in
@@ -58,25 +83,12 @@ struct EntryMapView: View {
             .onMapCameraChange(frequency: .onEnd) { context in
                 span = (context.region.span.latitudeDelta, context.region.span.longitudeDelta)
             }
-            .accessibilityLabel(points.isEmpty ? "Map with no entry places" : "Map of \(points.count) entries with places")
+            .accessibilityLabel("Map of \(points.count) entries with places")
+            // Map tiles stop at the safe area: the window title and the
+            // header card sit on app chrome, never floating over the map.
+            .clipped()
 
-            if points.isEmpty {
-                emptyState(namedOnly: namedOnly)
-            } else {
-                header(count: points.count, namedOnly: namedOnly)
-            }
-        }
-        .background(theme.surface0)
-        .onAppear { frame(points, animated: false) }
-        .onChange(of: points.map(\.entryId)) { _, _ in
-            if !didFrame { frame(points, animated: false) }
-        }
-        .onChange(of: hiddenLocked) { _, locked in
-            // Re-lock: close anything showing a hidden entry.
-            if locked { listed = []; listAnchor = nil }
-        }
-        .sheet(item: $presented, onDismiss: finishPresented) { route in
-            EntryDrillThroughSheet(vm: vm, entryID: route.entryID, contextTitle: "Entry on the map")
+            header(count: points.count, namedOnly: namedOnly)
         }
     }
 
@@ -108,7 +120,7 @@ struct EntryMapView: View {
             }
         }
         .buttonStyle(.plain)
-        .help(single ? cluster.points[0].title : "\(cluster.count) entries")
+        .omegaTooltip(single ? cluster.points[0].title : "\(cluster.count) entries")
         .accessibilityLabel(label)
         .accessibilityHint(single ? "Opens the entry" : "Shows these entries")
         .popover(isPresented: Binding(get: { listAnchor == cluster.id }, set: { if !$0 { listAnchor = nil } }),
@@ -171,10 +183,10 @@ struct EntryMapView: View {
                     }
                 }
             }
-            .frame(maxHeight: 260)
+            .frame(maxHeight: OmegaTheme.scaled(260))
         }
         .padding(.bottom, OmegaTheme.Spacing.s)
-        .frame(width: 260)
+        .frame(width: OmegaTheme.scaled(260))
         .background(theme.surface1)
     }
 
@@ -203,25 +215,11 @@ struct EntryMapView: View {
     }
 
     private func emptyState(namedOnly: Int) -> some View {
-        VStack(spacing: OmegaTheme.Spacing.s) {
-            Image(systemName: "map")
-                .font(.system(size: 28))
-                .foregroundStyle(theme.accentColor)
-                .accessibilityHidden(true)
-            Text("No places yet")
-                .font(OmegaTheme.headingFont)
-                .foregroundStyle(theme.titleTextColor)
-            Text(namedOnly > 0
-                 ? "\(namedOnly == 1 ? "1 entry names" : "\(namedOnly) entries name") a place but has no map location. Use Add context in the editor to pin where you are."
-                 : "Use Add context in the editor to add where you are, or import from Apple Journal.")
-                .font(OmegaTheme.bodyFont)
-                .foregroundStyle(theme.secondaryTextColor)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 340)
-        }
-        .padding(OmegaTheme.Spacing.xl)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: OmegaTheme.Radius.sheet))
-        .padding(.top, 80)
+        OmegaEmptyState(
+            systemImage: "map",
+            title: W2BrowseMapCopy.emptyTitle,
+            message: W2BrowseMapCopy.emptyMessage(namedOnly: namedOnly)
+        )
         .accessibilityElement(children: .combine)
     }
 

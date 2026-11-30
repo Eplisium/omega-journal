@@ -30,7 +30,7 @@ struct MoodTrendChartView: View {
                     }
                 }
             }
-            .frame(height: 180)
+            .frame(height: OmegaTheme.scaled(180))
         }
     }
 }
@@ -55,7 +55,7 @@ struct MoodDistributionView: View {
                         }
                 }
             }
-            .frame(height: 150)
+            .frame(height: OmegaTheme.scaled(150))
             .chartYAxis { AxisMarks(position: .leading) }
         }
     }
@@ -70,7 +70,7 @@ func emptyChart(_ message: String) -> some View {
             Image(systemName: "chart.line.uptrend.xyaxis").font(OmegaTheme.font(.title)).foregroundColor(.secondary.opacity(0.5))
             Text(message).font(OmegaTheme.font(.body)).foregroundColor(.secondary)
         }
-        .padding(.vertical, 30)
+        .padding(.vertical, OmegaTheme.Spacing.xxl)
         Spacer()
     }
 }

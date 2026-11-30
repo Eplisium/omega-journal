@@ -19,12 +19,14 @@ public enum UIInsightsCopy {
         "\(n.formatted(.number.locale(locale))) \(n == 1 ? "entry" : "entries")"
     }
 
-    /// Detail under "Words written": "Across 9 entries · about 16 each".
+    /// Detail under "Words written": "9 entries · ~16 each".
     public static func wordsDetail(entryCount: Int, averagePerEntry: Int?, locale: Locale = .current) -> String {
         guard entryCount > 0 else { return "Nothing written yet" }
-        let across = "Across \(entries(entryCount, locale: locale))"
+        // Short enough for ONE line in a metric tile (the old "Across 9
+        // entries · about 16 each" wrapped and made its tile taller).
+        let across = entries(entryCount, locale: locale)
         guard entryCount > 1, let avg = averagePerEntry else { return across }
-        return "\(across) · about \(avg.formatted(.number.locale(locale))) each"
+        return "\(across) · ~\(avg.formatted(.number.locale(locale))) each"
     }
 
     /// Detail under "Average mood": "From 9 check-ins".

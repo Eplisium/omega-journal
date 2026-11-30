@@ -27,9 +27,9 @@ struct InsightsView: View {
         LazyVGrid(columns: columns, spacing: 14) {
             InsightStat(value: "\(vm.entryCount)", label: "Total entries", icon: "books.vertical.fill", color: .accentColor)
             InsightStat(value: "\(vm.entriesThisMonth)", label: "This month", icon: "calendar", color: .blue)
-            InsightStat(value: "\(vm.writingStreak)", label: "Day streak", icon: "flame.fill", color: .orange)
-            InsightStat(value: "\(vm.longestStreak)", label: "Best streak", icon: "trophy.fill", color: .yellow)
-            InsightStat(value: String(format: "%.1f", vm.averageMood), label: "Avg mood", icon: "face.smiling", color: .green)
+            InsightStat(value: "\(vm.writingStreak)", label: "Day streak", icon: "flame.fill", color: theme.warningColor)
+            InsightStat(value: "\(vm.longestStreak)", label: "Best streak", icon: "trophy.fill", color: theme.favoriteColor)
+            InsightStat(value: String(format: "%.1f", vm.averageMood), label: "Avg mood", icon: "face.smiling", color: theme.successColor)
             InsightStat(value: vm.totalWordCount.formatted(), label: "Total words", icon: "text.word.spacing", color: .purple)
             InsightStat(value: vm.totalReadingTime, label: "Reading time", icon: "clock.fill", color: .teal)
         }
@@ -95,7 +95,7 @@ struct InsightStat: View {
             Image(systemName: icon)
                 .foregroundColor(color)
                 .font(OmegaTheme.font(.title, .medium))
-                .frame(width: 28)
+                .frame(width: OmegaTheme.scaled(28))
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(OmegaTheme.font(.meta, .bold, design: .rounded))
@@ -105,7 +105,7 @@ struct InsightStat: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(OmegaTheme.Spacing.l)
         .background(
             RoundedRectangle(cornerRadius: OmegaTheme.cardRadius)
                 .fill(theme.cardColor.opacity(isDark ? 0.5 : 0.7))
@@ -130,7 +130,7 @@ struct MetricCard<Content: View>: View {
 
     var body: some View {
         content
-            .padding(20)
+            .padding(OmegaTheme.Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: OmegaTheme.cardRadius)
@@ -159,16 +159,16 @@ struct InsightsGoalView: View {
                     ZStack {
                         Circle()
                             .stroke(theme.cardColor.opacity(0.8), lineWidth: 5)
-                            .frame(width: 48, height: 48)
+                            .frame(width: OmegaTheme.scaled(48), height: OmegaTheme.scaled(48))
                         Circle()
                             .trim(from: 0, to: goal.progress)
-                            .stroke(goal.isComplete ? Color.green : theme.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                            .frame(width: 48, height: 48)
+                            .stroke(goal.isComplete ? theme.successColor : theme.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                            .frame(width: OmegaTheme.scaled(48), height: OmegaTheme.scaled(48))
                             .rotationEffect(.degrees(-90))
                         if goal.isComplete {
                             Image(systemName: "checkmark")
                                 .font(OmegaTheme.font(.bodyLarge, .bold))
-                                .foregroundColor(.green)
+                                .foregroundColor(theme.successColor)
                         } else {
                             Text("\(Int(goal.progress * 100))%")
                                 .font(OmegaTheme.font(.meta, .bold, design: .rounded))

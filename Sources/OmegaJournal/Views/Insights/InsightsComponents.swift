@@ -22,17 +22,20 @@ struct InsightSection<Content: View>: View {
             }
             content
         }
-        .padding(20)
+        .padding(OmegaTheme.Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.cardColor.opacity(0.44)))
+        .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous).fill(theme.cardColor.opacity(0.44)))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
                 .strokeBorder(theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08), lineWidth: 1)
         )
     }
 }
 
 struct ReflectionMetric: View {
+    /// Shared tile height (base points): value + label + one detail line.
+    static let minHeight: CGFloat = 78
+
     let value: String
     let label: String
     let detail: String
@@ -45,8 +48,8 @@ struct ReflectionMetric: View {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.heading, .medium))
                 .foregroundColor(tint)
-                .frame(width: 33, height: 33)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.14)))
+                .frame(width: OmegaTheme.scaled(33), height: OmegaTheme.scaled(33))
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous).fill(tint.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(OmegaTheme.font(.heading, .bold, design: .rounded))
@@ -55,17 +58,23 @@ struct ReflectionMetric: View {
                 Text(label)
                     .font(OmegaTheme.font(.meta, .semibold))
                     .foregroundColor(theme.bodyTextColor)
+                    .lineLimit(1)
+                // One line on every tile, so the row of four keeps one height
+                // (a 2-line detail made "Words written" taller than its peers).
                 Text(detail)
                     .font(OmegaTheme.font(.meta))
                     .foregroundColor(theme.secondaryTextColor)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .omegaTooltip(detail)
             }
             Spacer(minLength: 0)
         }
-        .padding(15)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(theme.cardColor.opacity(0.48)))
+        .padding(OmegaTheme.Spacing.ml)
+        .frame(maxWidth: .infinity, minHeight: OmegaTheme.scaled(Self.minHeight), alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous).fill(theme.cardColor.opacity(0.48)))
         .overlay(
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
                 .strokeBorder(theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08), lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
@@ -84,8 +93,8 @@ struct PatternRow: View {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.caption, .semibold))
                 .foregroundColor(tint)
-                .frame(width: 27, height: 27)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tint.opacity(0.13)))
+                .frame(width: OmegaTheme.scaled(27), height: OmegaTheme.scaled(27))
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous).fill(tint.opacity(0.13)))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(OmegaTheme.font(.meta))
@@ -97,7 +106,7 @@ struct PatternRow: View {
             }
             Spacer()
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, OmegaTheme.Spacing.xs)
         .accessibilityElement(children: .combine)
     }
 }
@@ -110,6 +119,7 @@ struct MoodCheckInChart: View {
     var onOpenDay: ((MoodPoint) -> Void)? = nil
 
     private let theme = ThemeManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered: HoveredMoodPoint?
 
     private struct HoveredMoodPoint {
@@ -123,31 +133,63 @@ struct MoodCheckInChart: View {
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 chart
+                legend
                 hoverStrip
             }
         }
     }
 
-    private var chart: some View {
-        Chart(points) { point in
-            PointMark(
-                x: .value("Date", point.date, unit: .day),
-                y: .value("Mood", point.avg)
-            )
-            .symbolSize(58)
-            .foregroundStyle(theme.accentColor)
+    private var weeks: [W2BrowseMoodSeries.Week] {
+        W2BrowseMoodSeries.weekly(points.map { (date: $0.date, average: $0.avg) })
+    }
 
+    /// Weekly average as a line over a soft area (the trend), daily check-ins
+    /// as small faint dots underneath (the evidence), neutral as a dashed
+    /// rule. Axis labels are words — a column of emoji read as decoration.
+    private var chart: some View {
+        let weekly = weeks
+        return Chart {
+            ForEach(weekly, id: \.start) { week in
+                AreaMark(
+                    x: .value("Week", week.start, unit: .weekOfYear),
+                    yStart: .value("Floor", 1.0),
+                    yEnd: .value("Weekly average", week.average)
+                )
+                .interpolationMethod(.monotone)
+                .foregroundStyle(
+                    LinearGradient(colors: [theme.accentColor.opacity(0.28), theme.accentColor.opacity(0.02)],
+                                   startPoint: .top, endPoint: .bottom)
+                )
+                LineMark(
+                    x: .value("Week", week.start, unit: .weekOfYear),
+                    y: .value("Weekly average", week.average)
+                )
+                .interpolationMethod(.monotone)
+                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                .foregroundStyle(theme.accentColor)
+                .symbol {
+                    Circle().fill(theme.accentColor).frame(width: 6, height: 6)
+                }
+            }
+            ForEach(points) { point in
+                PointMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value("Daily", point.avg)
+                )
+                .symbolSize(18)
+                .foregroundStyle(theme.secondaryTextColor.opacity(0.55))
+            }
             RuleMark(y: .value("Neutral", 3.0))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .foregroundStyle(theme.secondaryTextColor.opacity(0.38))
         }
         .chartYScale(domain: 1...5)
         .chartYAxis {
-            AxisMarks(values: [1, 2, 3, 4, 5]) { value in
+            AxisMarks(position: .leading, values: [1, 3, 5]) { value in
                 AxisGridLine().foregroundStyle(theme.secondaryTextColor.opacity(0.10))
                 AxisValueLabel {
-                    let label = UIMoodGlyph.face(forLevel: value.as(Int.self) ?? 3)
-                    Text(label).font(OmegaTheme.font(.meta))
+                    Text((Mood(rawValue: value.as(Int.self) ?? 3) ?? .neutral).label)
+                        .font(OmegaTheme.font(.meta))
                 }
             }
         }
@@ -179,16 +221,44 @@ struct MoodCheckInChart: View {
                     Circle()
                         .stroke(theme.accentColor.opacity(0.9), lineWidth: 2)
                         .background(Circle().fill(theme.accentColor.opacity(0.18)))
-                        .frame(width: 16, height: 16)
+                        .frame(width: OmegaTheme.scaled(16), height: OmegaTheme.scaled(16))
                         .position(hovered.location)
                         .allowsHitTesting(false)
                         .transition(.opacity)
                 }
             }
         }
-        .frame(height: 190)
-        .animation(.easeInOut(duration: 0.12), value: hovered?.point.date)
-        .accessibilityLabel("Mood check-in chart")
+        .frame(height: OmegaTheme.scaled(190))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.12), value: hovered?.point.date)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(W2BrowseMoodSeries.summary(weekly) { (Mood(rawValue: $0) ?? .neutral).label })
+    }
+
+    private var legend: some View {
+        HStack(spacing: OmegaTheme.Spacing.l) {
+            legendItem("Weekly average") {
+                Capsule().fill(theme.accentColor).frame(width: OmegaTheme.scaled(16), height: 3)
+            }
+            legendItem("Daily check-in") {
+                Circle().fill(theme.secondaryTextColor.opacity(0.55)).frame(width: 6, height: 6)
+            }
+            legendItem("Neutral") {
+                Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: 16, y: 0)) }
+                    .stroke(theme.secondaryTextColor.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .frame(width: OmegaTheme.scaled(16), height: 1)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func legendItem<Swatch: View>(_ title: String, @ViewBuilder swatch: () -> Swatch) -> some View {
+        HStack(spacing: OmegaTheme.Spacing.sm) {
+            swatch()
+            Text(title)
+                .font(OmegaTheme.font(.meta))
+                .foregroundColor(theme.secondaryTextColor)
+        }
     }
 
     @ViewBuilder
@@ -216,7 +286,7 @@ struct MoodCheckInChart: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 40, alignment: .topLeading)
+                .frame(minHeight: OmegaTheme.scaled(40), alignment: .topLeading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .transition(.opacity)
@@ -230,7 +300,7 @@ struct MoodCheckInChart: View {
                     .foregroundColor(theme.secondaryTextColor.opacity(0.75))
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: 40)
+            .frame(minHeight: OmegaTheme.scaled(40))
         }
     }
 
@@ -268,7 +338,7 @@ struct MoodDistributionRow: View {
                 HStack(spacing: 10) {
                     Text(item.mood.face)
                         .font(OmegaTheme.font(.bodyLarge))
-                        .frame(width: 22)
+                        .frame(width: OmegaTheme.scaled(22))
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(item.mood.label)
@@ -302,8 +372,8 @@ struct MoodDistributionRow: View {
                           systemImage: "line.diagonal")
                         .font(OmegaTheme.font(.meta, .semibold))
                         .foregroundColor(theme.accentColor)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, OmegaTheme.Spacing.ms)
+                        .padding(.vertical, OmegaTheme.Spacing.xs)
                         .background(Capsule().fill(theme.accentColor.opacity(0.13)))
                 }
             }
@@ -351,7 +421,7 @@ struct WeekdayRhythmChart: View {
             }
         }
         .chartYAxisLabel("entries", position: .leading)
-        .frame(height: 150)
+        .frame(height: OmegaTheme.scaled(150))
         .accessibilityLabel("Entries per weekday chart")
     }
 }
@@ -368,7 +438,7 @@ struct InsightsEntryRow: View {
             HStack(spacing: 10) {
                 Text(entry.mood.face)
                     .font(OmegaTheme.font(.bodyLarge))
-                    .frame(width: 22)
+                    .frame(width: OmegaTheme.scaled(22))
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -396,14 +466,14 @@ struct InsightsEntryRow: View {
                     .foregroundColor(theme.secondaryTextColor.opacity(isHovered ? 0.9 : 0.45))
                     .accessibilityHidden(true)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 8)
+            .padding(.horizontal, OmegaTheme.Spacing.m)
+            .padding(.vertical, OmegaTheme.Spacing.s)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                     .fill(theme.cardColor.opacity(isHovered ? 0.62 : 0.4))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                     .strokeBorder(theme.accentColor.opacity(isHovered ? 0.35 : 0), lineWidth: 1)
             )
             .contentShape(Rectangle())
@@ -446,15 +516,15 @@ struct DayEntriesSheet: View {
                     Label("Close", systemImage: "xmark")
                         .font(OmegaTheme.font(.meta, .semibold))
                         .foregroundColor(theme.accentColor)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, OmegaTheme.Spacing.ms)
+                        .padding(.vertical, OmegaTheme.Spacing.sm)
                         .background(Capsule().fill(theme.accentColor.opacity(0.14)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close day entries")
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, OmegaTheme.Spacing.l)
+            .padding(.vertical, OmegaTheme.Spacing.m)
             .background(theme.cardColor.opacity(0.22))
 
             Divider().opacity(0.25)
@@ -465,7 +535,7 @@ struct DayEntriesSheet: View {
                         CalendarEntryRow(entry: entry, onOpen: { onOpen(entry) })
                     }
                 }
-                .padding(16)
+                .padding(OmegaTheme.Spacing.l)
             }
         }
         .background(theme.backgroundColor)
@@ -503,7 +573,7 @@ struct WritingVolumeChart: View {
                         .font(OmegaTheme.font(.meta))
                 }
             }
-            .frame(height: 190)
+            .frame(height: OmegaTheme.scaled(190))
             .accessibilityLabel("Words per day chart")
         }
     }
@@ -520,7 +590,7 @@ func chartEmptyState(_ message: String, icon: String) -> some View {
                 .font(OmegaTheme.font(.caption))
                 .foregroundColor(.secondary)
         }
-        .padding(.vertical, 32)
+        .padding(.vertical, OmegaTheme.Spacing.xxl)
         Spacer()
     }
 }
@@ -573,8 +643,8 @@ struct ReflectionScopeBar: View {
                 .accessibilityHint("Authenticates before private entries can be included")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.horizontal, OmegaTheme.Spacing.m)
+        .padding(.vertical, OmegaTheme.Spacing.s)
         .background(Capsule().fill(theme.accentColor.opacity(0.07)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Privacy scope")

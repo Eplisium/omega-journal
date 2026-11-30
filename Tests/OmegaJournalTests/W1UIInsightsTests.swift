@@ -18,8 +18,8 @@ struct W1UIInsightsTests {
     @Test("words detail folds in the per-entry average")
     func wordsDetail() {
         #expect(UIInsightsCopy.wordsDetail(entryCount: 0, averagePerEntry: nil, locale: en) == "Nothing written yet")
-        #expect(UIInsightsCopy.wordsDetail(entryCount: 1, averagePerEntry: 34, locale: en) == "Across 1 entry")
-        #expect(UIInsightsCopy.wordsDetail(entryCount: 9, averagePerEntry: 16, locale: en) == "Across 9 entries · about 16 each")
+        #expect(UIInsightsCopy.wordsDetail(entryCount: 1, averagePerEntry: 34, locale: en) == "1 entry")
+        #expect(UIInsightsCopy.wordsDetail(entryCount: 9, averagePerEntry: 16, locale: en) == "9 entries · ~16 each")
     }
 
     @Test("average mood names its sample size")

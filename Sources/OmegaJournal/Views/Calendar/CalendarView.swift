@@ -24,6 +24,7 @@ struct CalendarView: View {
     @State private var displayMode: DisplayMode = .month
     @State private var presentedEntry: EntryDrillThroughRoute?
     @State private var presentedEntryID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let calendar = Calendar.current
     private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
@@ -124,8 +125,8 @@ struct CalendarView: View {
                         agendaWorkspace(snap)
                     }
                 }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 24)
+                .padding(.horizontal, OmegaTheme.Spacing.xxl)
+                .padding(.vertical, OmegaTheme.Spacing.xl)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.automatic)
@@ -166,8 +167,8 @@ struct CalendarView: View {
         }
         // Pinned leading: the stacked fallback used to float centred.
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 28)
-        .padding(.vertical, 18)
+        .padding(.horizontal, OmegaTheme.Spacing.xxl)
+        .padding(.vertical, OmegaTheme.Spacing.lg)
         .background(theme.backgroundColor)
     }
 
@@ -185,34 +186,16 @@ struct CalendarView: View {
     private var workspaceControls: some View {
         OJGlassGroup(spacing: 12) {
         HStack(spacing: 12) {
-            Picker("Calendar display", selection: $displayMode) {
-                ForEach(DisplayMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(GlassSupport.usesGlass(.toolbarControl) ? .large : .regular)
-            .frame(width: 150)
-            .accessibilityLabel("Calendar display")
-
-            Divider()
-                .frame(height: 22)
-                .opacity(0.3)
+            W2BrowseSegmentedControl(label: "Calendar display", options: DisplayMode.allCases,
+                                     selection: $displayMode, title: \.rawValue)
 
             monthNavigator
 
             PillActionButton(title: "Today", tooltip: "Jump to today", action: goToToday)
 
-            DatePicker(
-                "Jump to date",
-                selection: dayJumpBinding,
-                displayedComponents: .date
-            )
-            .datePickerStyle(.compact)
-            .labelsHidden()
-            .frame(width: 126)
-            .accessibilityLabel("Jump to date")
+            // A labelled button + graphical picker instead of the raw
+            // "11/29/2026" stepper field that matched nothing around it.
+            W2BrowseGoToDateButton(selection: dayJumpBinding)
         }
         }
         // Never let the controls squeeze: with the labels locked to their ideal
@@ -234,8 +217,9 @@ struct CalendarView: View {
                 .foregroundColor(theme.titleTextColor)
                 .lineLimit(1)
                 .fixedSize()
-                .frame(minWidth: 142)
-                .padding(.horizontal, 6)
+                .frame(minWidth: OmegaTheme.scaled(132))
+                .padding(.horizontal, OmegaTheme.Spacing.xxs)
+                .accessibilityAddTraits(.isHeader)
 
             MonthChevronButton(systemName: "chevron.right", label: "Next month", hint: "Show the next month") {
                 shiftMonth(1)
@@ -243,14 +227,8 @@ struct CalendarView: View {
         }
         .ojGlass(.toolbarControl, in: Capsule()) { navigator in
             navigator
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(theme.accentColor.opacity(0.08))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(theme.accentColor.opacity(0.16), lineWidth: 1)
-                )
+                .background(Capsule().fill(theme.accentColor.opacity(0.08)))
+                .overlay(Capsule().strokeBorder(theme.accentColor.opacity(0.16), lineWidth: 1))
         }
     }
 
@@ -281,8 +259,8 @@ struct CalendarView: View {
                     .foregroundColor(theme.secondaryTextColor)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, OmegaTheme.Spacing.l)
+            .padding(.vertical, OmegaTheme.Spacing.m)
             .background(cardSurface(opacity: 0.35))
             .overlay(cardBorder)
             .accessibilityElement(children: .combine)
@@ -300,7 +278,7 @@ struct CalendarView: View {
                     icon: "face.smiling"
                 )
             }
-            .padding(16)
+            .padding(OmegaTheme.Spacing.l)
             .frame(maxWidth: .infinity)
             .background(cardSurface(opacity: 0.45))
             .overlay(cardBorder)
@@ -314,8 +292,8 @@ struct CalendarView: View {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.bodyLarge, .medium))
                 .foregroundColor(theme.accentColor)
-                .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(theme.accentColor.opacity(0.12)))
+                .frame(width: OmegaTheme.scaled(24), height: OmegaTheme.scaled(24))
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous).fill(theme.accentColor.opacity(0.12)))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
@@ -336,12 +314,16 @@ struct CalendarView: View {
 
     private func monthWorkspace(_ snap: CalendarMonthSnapshot) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 20) {
+            // Grid takes every spare point; the inspector keeps a fixed width
+            // and stretches to the grid's height, so the two cards end on one
+            // line instead of leaving a dead block under a short inspector.
+            HStack(alignment: .top, spacing: OmegaTheme.Spacing.lg) {
                 monthGridCard(snap)
-                    .frame(minWidth: 520, maxWidth: .infinity)
-                selectedDayInspector(snap)
-                    .frame(width: 360)
+                    .frame(minWidth: OmegaTheme.scaled(520), maxWidth: .infinity)
+                selectedDayInspector(snap, fillsHeight: true)
+                    .frame(width: Self.inspectorWidth)
             }
+            .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 20) {
                 monthGridCard(snap)
@@ -384,7 +366,7 @@ struct CalendarView: View {
                 }
             }
         }
-        .padding(20)
+        .padding(OmegaTheme.Spacing.lg)
         .background(cardSurface(opacity: 0.45))
         .overlay(cardBorder)
     }
@@ -393,11 +375,11 @@ struct CalendarView: View {
 
     private func agendaWorkspace(_ snap: CalendarMonthSnapshot) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 20) {
+            HStack(alignment: .top, spacing: OmegaTheme.Spacing.lg) {
                 agendaCard(snap)
-                    .frame(minWidth: 520, maxWidth: .infinity)
+                    .frame(minWidth: OmegaTheme.scaled(520), maxWidth: .infinity)
                 selectedDayInspector(snap)
-                    .frame(width: 360)
+                    .frame(width: Self.inspectorWidth)
             }
 
             VStack(alignment: .leading, spacing: 20) {
@@ -437,7 +419,7 @@ struct CalendarView: View {
                 }
             }
         }
-        .padding(20)
+        .padding(OmegaTheme.Spacing.lg)
         .background(cardSurface(opacity: 0.45))
         .overlay(cardBorder)
     }
@@ -455,7 +437,7 @@ struct CalendarView: View {
                 .foregroundColor(theme.secondaryTextColor)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 34)
+        .padding(.vertical, OmegaTheme.Spacing.xxl)
     }
 
     private func agendaDaySection(_ day: Date, entries: [JournalEntry]) -> some View {
@@ -480,10 +462,10 @@ struct CalendarView: View {
                         .font(OmegaTheme.font(.meta, .semibold))
                         .foregroundColor(isSelected ? theme.accentColor : theme.secondaryTextColor)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
+                .padding(.horizontal, OmegaTheme.Spacing.m)
+                .padding(.vertical, OmegaTheme.Spacing.ms)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                         .fill(isSelected ? theme.accentColor.opacity(0.14) : theme.cardColor.opacity(0.34))
                 )
                 .contentShape(Rectangle())
@@ -500,38 +482,35 @@ struct CalendarView: View {
 
     // MARK: - Selected day inspector
 
-    private func selectedDayInspector(_ snap: CalendarMonthSnapshot) -> some View {
+    /// Fixed inspector column (base points; follows the text size setting).
+    static var inspectorWidth: CGFloat { OmegaTheme.scaled(330) }
+
+    private func selectedDayInspector(_ snap: CalendarMonthSnapshot, fillsHeight: Bool = false) -> some View {
         let entries = snap.entries(on: selectedDay, calendar: calendar)
         let words = entries.reduce(0) { $0 + $1.wordCount }
         let readingMinutes = entries.reduce(0) { $0 + $1.readingMinutes }
         let mood = CalendarMonthSnapshot.averageMood(entries)
         let metrics = ReflectionDayMetrics.summary(entryCount: entries.count, words: words, readingMinutes: readingMinutes)
         let dateTitle = selectedDay.formatted(date: .complete, time: .omitted)
+        let heading = W2BrowseDayHeading(date: selectedDay, calendar: calendar)
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("DAY INSPECTOR")
+                    // Weekday as the caption, the date as a one-line title
+                    // ("Sunday" / "Nov 29, 2026") — "Sunday, November 29, 2026"
+                    // wrapped mid-date in the fixed-width inspector.
+                    Text(heading.caption.uppercased())
                         .font(OmegaTheme.font(.meta, .semibold))
                         .tracking(0.8)
                         .foregroundColor(theme.secondaryTextColor)
-                    Text(dateTitle)
+                    Text(heading.title)
                         .font(OmegaTheme.font(.heading, .bold, design: .serif))
                         .foregroundColor(theme.titleTextColor)
-                    // One consolidated metrics line (was a subtitle plus a
-                    // 2×2 grid repeating the entry count, with zeros on empty days).
-                    if let metrics {
-                        HStack(spacing: 6) {
-                            if let mood {
-                                Text(mood.face)
-                                    .accessibilityLabel("Average mood \(mood.label)")
-                            }
-                            Text(metrics)
-                                .font(OmegaTheme.font(.meta, .medium))
-                                .foregroundColor(theme.secondaryTextColor)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityLabel(dateTitle)
+                        .accessibilityAddTraits(.isHeader)
                 }
 
                 Spacer(minLength: 8)
@@ -547,13 +526,32 @@ struct CalendarView: View {
                 .accessibilityLabel("New entry for \(dateTitle)")
             }
 
+            // One consolidated metrics line (was a subtitle plus a 2×2 grid
+            // repeating the entry count). Its own full-width row: beside the
+            // New Entry button it wrapped ("… 34 words · 1 / min read").
+            if let metrics {
+                HStack(spacing: OmegaTheme.Spacing.sm) {
+                    if let mood {
+                        Text(mood.face)
+                            .accessibilityLabel("Average mood \(mood.label)")
+                    }
+                    Text(metrics)
+                        .font(OmegaTheme.font(.meta, .medium))
+                        .foregroundColor(theme.secondaryTextColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .padding(.top, -OmegaTheme.Spacing.sm)
+                .accessibilityElement(children: .combine)
+            }
+
             Divider().opacity(0.22)
 
             if entries.isEmpty {
                 Text("Nothing written on this day yet.")
                     .font(OmegaTheme.font(.caption, .medium))
                     .foregroundColor(theme.secondaryTextColor)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, OmegaTheme.Spacing.xxs)
             } else {
                 VStack(spacing: 7) {
                     ForEach(entries) { entry in
@@ -561,9 +559,10 @@ struct CalendarView: View {
                     }
                 }
             }
+            if fillsHeight { Spacer(minLength: 0) }
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(OmegaTheme.Spacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
         .background(cardSurface(opacity: 0.56))
         .overlay(cardBorder)
         .accessibilityElement(children: .contain)
@@ -611,7 +610,7 @@ struct CalendarView: View {
     private func navigate(to date: Date) {
         let day = calendar.startOfDay(for: date)
         let month = calendar.dateInterval(of: .month, for: day)?.start ?? day
-        withAnimation(.easeOut(duration: 0.18)) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
             selectedDay = day
             anchorMonth = month
         }
@@ -632,7 +631,7 @@ struct CalendarView: View {
         let targetDayNumber = min(max(selectedDayNumber, range.lowerBound), range.upperBound - 1)
         let target = calendar.date(byAdding: .day, value: targetDayNumber - 1, to: interval.start) ?? interval.start
 
-        withAnimation(.easeOut(duration: 0.18)) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
             anchorMonth = interval.start
             selectedDay = calendar.startOfDay(for: target)
         }
@@ -643,12 +642,12 @@ struct CalendarView: View {
     }
 
     private func cardSurface(opacity: Double) -> some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
             .fill(theme.cardColor.opacity(opacity))
     }
 
     private var cardBorder: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
             .strokeBorder(
                 theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08),
                 lineWidth: 1

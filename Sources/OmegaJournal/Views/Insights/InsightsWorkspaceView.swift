@@ -65,7 +65,7 @@ struct InsightsWorkspaceContent: View {
                         HStack(alignment: .top, spacing: 18) {
                             moodSection.frame(maxWidth: .infinity, alignment: .leading)
                             if data.state == .populated {
-                                patternsSection.frame(width: 300, alignment: .leading)
+                                patternsSection.frame(width: OmegaTheme.scaled(300), alignment: .leading)
                             }
                         }
                         VStack(alignment: .leading, spacing: 18) {
@@ -80,8 +80,8 @@ struct InsightsWorkspaceContent: View {
                     recentWritingSection
                 }
             }
-            .padding(.horizontal, 34)
-            .padding(.vertical, 30)
+            .padding(.horizontal, OmegaTheme.Spacing.xxl)
+            .padding(.vertical, OmegaTheme.Spacing.xxl)
             .frame(maxWidth: 1_200, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -175,15 +175,8 @@ struct InsightsWorkspaceContent: View {
     }
 
     private var periodSelector: some View {
-        Picker("Insight period", selection: periodBinding) {
-            ForEach(AnalyticsPeriod.allCases) { period in
-                Text(period.label).tag(period)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .frame(minWidth: 330, idealWidth: 430, maxWidth: 470)
-        .accessibilityLabel("Insight period")
+        W2BrowseSegmentedControl(label: "Insight period", options: AnalyticsPeriod.allCases,
+                                 selection: periodBinding, title: \.label)
     }
 
     // MARK: - Scope
@@ -221,13 +214,16 @@ struct InsightsWorkspaceContent: View {
                 .foregroundColor(theme.bodyTextColor)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20)
+        .padding(OmegaTheme.Spacing.lg)
+        // Full width, so its edges line up with the metric grid below
+        // (it used to hug its sentence and stop short of the grid's edge).
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
                 .fill(theme.accentColor.opacity(0.10))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
                 .strokeBorder(theme.accentColor.opacity(0.22), lineWidth: 1)
         )
     }
@@ -320,7 +316,7 @@ extension InsightsWorkspaceContent {
                 label: "Average mood",
                 detail: UIInsightsCopy.moodDetail(checkIns: checkInCount),
                 icon: "face.smiling",
-                tint: .orange
+                tint: theme.warningColor
             )
             ReflectionMetric(
                 value: bestDay.map { UIInsightsCopy.words($0.words) } ?? "—",
@@ -342,7 +338,7 @@ extension InsightsWorkspaceContent {
     }
 
     private var moodSection: some View {
-        InsightSection(title: "Mood over time", subtitle: "Daily average · hover for the entries behind it, click to open the day") {
+        InsightSection(title: "Mood over time", subtitle: "Weekly average with each day's check-ins · hover for the entries, click to open the day") {
             MoodCheckInChart(points: data.moodPoints, hoverTitleProvider: { data.moodHoverTitle(for: $0) }, onOpenDay: { openDay($0.date) })
         }
     }
@@ -366,7 +362,7 @@ extension InsightsWorkspaceContent {
                     icon: "flame",
                     title: "Current streak",
                     value: UIInsightsCopy.streak(data.streak),
-                    tint: .orange
+                    tint: theme.warningColor
                 )
             }
         }
@@ -425,7 +421,7 @@ extension InsightsWorkspaceContent {
                 .font(OmegaTheme.font(.caption))
                 .foregroundColor(theme.secondaryTextColor)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
+                .frame(maxWidth: OmegaTheme.scaled(420))
             HStack(spacing: 10) {
                 ForEach(copy.actions, id: \.self) { action in
                     emptyActionButton(action, primary: action == copy.actions.first)
@@ -433,7 +429,7 @@ extension InsightsWorkspaceContent {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 52)
+        .padding(.vertical, OmegaTheme.Spacing.xxxl)
         .background(surface(opacity: 0.42))
         .overlay(border)
         .accessibilityElement(children: .contain)
@@ -444,8 +440,8 @@ extension InsightsWorkspaceContent {
             Label(action.title(isAuthenticated: biometricAuth.isAuthenticated), systemImage: action.icon)
                 .font(OmegaTheme.font(.caption, .semibold))
                 .foregroundColor(primary ? theme.onAccentColor : theme.accentColor)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 7)
+                .padding(.horizontal, OmegaTheme.Spacing.ml)
+                .padding(.vertical, OmegaTheme.Spacing.s)
                 .background(Capsule().fill(primary ? theme.accentColor : theme.accentColor.opacity(0.14)))
         }
         .buttonStyle(.plain)
@@ -478,8 +474,8 @@ extension InsightsWorkspaceContent {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, OmegaTheme.Spacing.ml)
+        .padding(.vertical, OmegaTheme.Spacing.ms)
         .background(surface(opacity: 0.32))
         .overlay(border)
     }
@@ -513,12 +509,12 @@ extension InsightsWorkspaceContent {
     }
 
     private func surface(opacity: Double) -> some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
             .fill(theme.cardColor.opacity(opacity))
     }
 
     private var border: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
+        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
             .strokeBorder(theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08), lineWidth: 1)
     }
 }

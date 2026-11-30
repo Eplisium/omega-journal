@@ -20,11 +20,11 @@ struct MonthChevronButton: View {
             Image(systemName: systemName)
                 .font(OmegaTheme.font(.caption, .semibold))
                 .foregroundColor(theme.accentColor)
-                .frame(width: 40, height: 40)
+                .frame(width: OmegaTheme.scaled(36), height: OmegaTheme.scaled(W2BrowseCalendarHeader.controlHeight))
                 .background(
                     Circle()
                         .fill(theme.accentColor.opacity(isHovered ? 0.16 : 0))
-                        .frame(width: 28, height: 28)
+                        .frame(width: OmegaTheme.scaled(26), height: OmegaTheme.scaled(26))
                 )
                 .contentShape(Rectangle())
         }
@@ -54,8 +54,8 @@ struct PillActionButton: View {
                 .foregroundColor(theme.accentColor)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
+                .padding(.horizontal, OmegaTheme.Spacing.l)
+                .frame(height: OmegaTheme.scaled(W2BrowseCalendarHeader.controlHeight))
                 .ojGlass(.toolbarControl, in: Capsule(), interactive: true) {
                     $0.background(Capsule().fill(theme.accentColor.opacity(isHovered ? 0.22 : 0.14)))
                 }
@@ -145,11 +145,11 @@ struct CalendarDayCell: View {
                     }
                 }
             }
-            .padding(8)
+            .padding(OmegaTheme.Spacing.s)
             .frame(maxWidth: .infinity, minHeight: CalendarDayCell.minHeight, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(fillColor))
+            .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous).fill(fillColor))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                     .strokeBorder(
                         isSelected ? theme.accentColor : (isToday ? theme.accentColor.opacity(0.58) : Color.clear),
                         lineWidth: isSelected ? 2 : 1
@@ -195,12 +195,12 @@ struct CalendarEntryRow: View {
                     entryContent
                 }
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 9)
+            .padding(.horizontal, OmegaTheme.Spacing.m)
+            .padding(.vertical, OmegaTheme.Spacing.ms)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(theme.cardColor.opacity(0.42)))
+            .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous).fill(theme.cardColor.opacity(0.42)))
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
                     .strokeBorder(isLockedPrivate ? theme.accentColor.opacity(0.34) : Color.clear, lineWidth: 1)
             )
             .contentShape(Rectangle())
@@ -215,7 +215,7 @@ struct CalendarEntryRow: View {
         HStack(spacing: 10) {
             Text(entry.mood.face)
                 .font(OmegaTheme.font(.heading))
-                .frame(width: 24)
+                .frame(width: OmegaTheme.scaled(24))
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
@@ -250,7 +250,7 @@ struct CalendarEntryRow: View {
             Image(systemName: "lock.fill")
                 .font(OmegaTheme.font(.body, .semibold))
                 .foregroundColor(theme.accentColor)
-                .frame(width: 24)
+                .frame(width: OmegaTheme.scaled(24))
             VStack(alignment: .leading, spacing: 2) {
                 Text("Private entry")
                     .font(OmegaTheme.font(.caption, .semibold))
