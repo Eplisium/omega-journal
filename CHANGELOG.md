@@ -5,14 +5,13 @@ All notable changes to Omega Journal are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Release downloads and checksums are on
 [GitHub Releases](https://github.com/Eplisium/omega-journal/releases).
 
-Everything under **Unreleased** is on `main` or being built for the next release. Items marked
-*(planned)* are in progress, and each one is checked again before the release notes are written.
+Everything under **Unreleased** is on `main` for the next release.
 
 ## [Unreleased]
 
 ### Added
 
-- **Ask your journal (⇧⌘A).** Ask a question and get an answer drawn from your entries, with
+- **Ask your journal (⌥⌘A).** Ask a question and get an answer drawn from your entries, with
   links to the entries it used. It runs on Apple's on-device model (macOS 26 and Apple
   Intelligence).
 - **Writing help on your Mac.** Suggest a title and tags, and *Go deeper* follow-up questions.
@@ -26,23 +25,27 @@ Everything under **Unreleased** is on `main` or being built for the next release
 - **More Shortcuts:** append to today, log a mood, and find and open entries. Entries, notebooks
   and tags can be used in Shortcuts.
 - **Text size** in Settings scales the whole app.
-- **Update check for the direct download** *(planned)*: optional and off by default. Once a day it
+- **Update check for the direct download:** optional and off by default. Once a day it
   asks GitHub whether a newer version is out and shows the release notes with a Download button.
   Help › Check for Updates… runs it on demand. The App Store version doesn't include it.
-- **Local diagnostics** *(planned)*: macOS performance and crash reports (MetricKit) are kept as
+- **Local diagnostics:** macOS performance and crash reports (MetricKit) are kept as
   files on your Mac, the newest 30, for you to attach to a bug report. Help › Reveal Diagnostics
   shows the folder. Nothing is sent anywhere.
-- **Portable, passphrase-protected backups** that include attachments and can be restored on
-  another Mac *(planned)*.
+- **Portable, passphrase-protected backups** (Settings › Data & Backups) that include
+  attachments and can be restored on this or another Mac.
 - **Complete archive export** with check-ins, habits, notebooks, templates and settings, not
-  only entries *(planned)*.
-- **Backups while the app is running**, keeping 7 daily, 4 weekly and 12 monthly copies
-  *(planned)*.
-- **Undo (⌘Z)** for trash, archive, hide and pin *(planned)*.
-- **Reading preferences:** font family and line width *(planned)*.
-- **App Lock after idle time** (1, 5, 15 or 60 minutes) *(planned)*.
+  only entries.
+- **Backups while the app is running**, keeping 7 daily, 4 weekly and 12 monthly copies.
+- **Undo (⌘Z)** in the Edit menu for trash, archive, hide, pin, favorite and mood, including bulk
+  edits. A toast's Undo button does the same, and never undoes twice.
+- **Reading preferences:** one font family and line width (narrow, medium, wide) shared by the
+  reader and the editor, so switching between them doesn't move the text.
+- **App Lock after idle time** (1, 5, 15 or 60 minutes). App Lock also locks when the Mac locks
+  its screen, sleeps or starts the screensaver.
+- **Open in New Window** (File menu, ⌥⌘O, the row's context menu, or ⌥-double-click) shows one
+  entry in a window of its own, behind the same App Lock.
 - **A few tips** for the command palette, hidden entries and Ask your journal, each shown once
-  and easy to turn off *(planned)*.
+  and easy to turn off.
 
 ### Changed
 
@@ -55,15 +58,24 @@ Everything under **Unreleased** is on `main` or being built for the next release
 - Entry rows use short relative dates and spelled-out word counts. One mood-face table is used
   everywhere (Bad is 🙁).
 - The reader shows backlinks only when something links to the entry.
-- Faster typing in long entries, and less work each time a save happens *(planned)*.
+- Faster typing in long entries, and less work each time a save happens.
+- The editor's toolbar is a single row when the window is wide enough: Done, mood, formatting,
+  Tags (a button that opens the tag editor), mode and tools. Narrower windows keep two rows.
+- Settings: the reading font and line width rows come first and apply to reading and writing;
+  goal fields share one width; Add context and Updates rows use the same switches as the rest.
+- The App Store build may make outgoing connections (`network.client`) so Apple's MapKit can load
+  the Map and look up place names. The app has no networking code of its own there.
 - A single click in the list opens an entry immediately, and row thumbnails are decoded off the
-  main thread *(planned)*.
-- Keyboard shortcuts no longer clash with standard macOS ones (Enter Full Screen, Use Selection
-  for Find, Save As) *(planned)*.
-- With two windows open, menu commands act on the front window only *(planned)*.
-- Quick Capture stays in the menu bar after the last window closes *(planned)*.
+  main thread.
+- Keyboard shortcuts no longer clash with standard macOS ones: Edit Entry is ⌘↩ (was ⌘E), Zen
+  Mode ⇧⌘↩ (was ⌃⌘F), Pin ⌃⌘P (was ⇧⌘P), Favorite ⌃⌘L (was ⇧⌘S), Duplicate ⌘D (was ⌃⌘D) and Ask
+  your journal ⌥⌘A (was ⇧⌘A).
+- With two windows open, menu commands act on the front window only, and menu titles follow it
+  (Pin / Unpin, Favorite / Unfavorite).
+- Quick Capture stays in the menu bar after the last window closes; the app keeps running while
+  the menu bar item is shown.
 - Calendar, Insights, the Map empty state and the sidebar are more consistent with standard Mac
-  controls, and the Paper theme has better contrast *(planned)*.
+  controls, and the Paper theme has better contrast.
 
 ### Fixed
 
@@ -71,17 +83,13 @@ Everything under **Unreleased** is on `main` or being built for the next release
 - Place coordinates are kept when the editor saves.
 - Voice memos stay in the private temporary folder, and App Lock clears them away.
 - Suggested titles use sentence case.
-- Cancelling a transcription stops it and removes its temporary audio *(planned)*.
-- Done on a new entry that has only added context no longer keeps an empty entry *(planned)*.
-- Backups never write an unencrypted copy of the database to disk, even for a moment
-  *(planned)*.
-- Exports say so when an entry or attachment couldn't be read, instead of reporting success
-  *(planned)*.
-- Restoring after a failed close no longer deletes the live journal's write-ahead log
-  *(planned)*.
-- Recent searches are stored encrypted *(planned)*.
-- Toasts are announced to VoiceOver, and the remaining unlabelled buttons have labels
-  *(planned)*.
+- Cancelling a transcription stops it and removes its temporary audio.
+- Done on a new entry that has only added context no longer keeps an empty entry.
+- Backups never write an unencrypted copy of the database to disk, even for a moment.
+- Exports say so when an entry or attachment couldn't be read, instead of reporting success.
+- Restoring after a failed close no longer deletes the live journal's write-ahead log.
+- Recent searches are stored encrypted.
+- Toasts are announced to VoiceOver, and the remaining unlabelled buttons have labels.
 
 ### Performance
 
@@ -90,8 +98,8 @@ Everything under **Unreleased** is on `main` or being built for the next release
 - Search runs off the main thread with prepared, indexed matching.
 - After trash, restore, archive, hide, bulk and tag edits, only the changed rows are reloaded.
 - The link graph layout is faster and stops animating once it settles.
-- Faster launch: less work before the window appears, and SQLite tuning *(planned)*.
-- The decrypted-body cache has a memory limit *(planned)*.
+- Faster launch: less work before the window appears, and SQLite tuning.
+- The decrypted-body cache has a memory limit.
 
 ### Security
 

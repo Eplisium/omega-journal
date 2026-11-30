@@ -107,10 +107,10 @@ This README describes the current source implementation, not a claim that every 
 
 ## Coming in 1.3
 
-On `main` now, or in progress for the next release. [CHANGELOG.md](CHANGELOG.md) tracks each item, and *(planned)* ones are checked again before release.
+On `main` now for the next release; [CHANGELOG.md](CHANGELOG.md) lists each item.
 
-- **On `main`:** Ask your journal, on-device writing help and memo transcripts, the Map, Add context, EPUB book export, Apple Journal import, more Shortcuts, app-wide text size, a calmer Today, a native Settings window, and faster search, saving and bulk edits.
-- **Planned:** portable passphrase backups with attachments, a complete archive export, backups while the app runs with daily/weekly/monthly retention, Undo for trash/archive/hide/pin, reading fonts and line width, App Lock after idle time, faster typing in long entries, shortcuts that no longer clash with macOS, correct menu commands with several windows, an optional update check for the DMG and local diagnostics.
+- Ask your journal, on-device writing help and memo transcripts, the Map, Add context, EPUB book export, Apple Journal import, more Shortcuts, app-wide text size, a calmer Today, a native Settings window, and faster search, saving and bulk edits.
+- Portable passphrase backups with attachments, a complete archive export, backups while the app runs with daily/weekly/monthly retention, Undo (⌘Z) for trash/archive/hide/pin/favorite/mood, one reading font and line width for reader and editor, App Lock after idle time and when the Mac locks, Open in New Window, faster typing in long entries, shortcuts that no longer clash with macOS, menu commands that act on the front window, an optional update check for the DMG and local diagnostics.
 
 ## Build from source
 
@@ -291,7 +291,7 @@ With Apple Intelligence on macOS 26+, turn on **Settings → Writing → Writing
 
 - **Suggest title & tags** for the entry you're writing.
 - **Go deeper:** a few follow-up questions about what you wrote.
-- **Ask your journal (⇧⌘A):** ask a question and get an answer drawn from your entries, with links to the entries it used.
+- **Ask your journal (⌥⌘A):** ask a question and get an answer drawn from your entries, with links to the entries it used.
 
 Everything runs on Apple's on-device model; no text leaves your Mac. Writing help is never offered on hidden entries, and Ask your journal uses hidden entries only while they are unlocked. On Macs without Apple Intelligence these features don't appear.
 
@@ -328,7 +328,7 @@ Reflection requires explicit private inclusion as well as authentication. Full e
 
 **Single-entry export:** **Export Entry… / ⌃⌘E** asks for Touch ID or your account password before exporting a locked hidden entry.
 
-**App Lock (optional, off by default):** Settings → Privacy & Security can require Touch ID or your Mac password at launch and after the app has been in the background for a chosen time. While locked, the window is covered and its contents are disabled and hidden from VoiceOver. This is separate from hidden-entry locking, and it doesn't encrypt anything more on disk.
+**App Lock (optional, off by default):** Settings → Privacy & Security can require Touch ID or your Mac password at launch and after the app has been in the background for a chosen time (**Lock after**). **Lock when idle** also locks it after 1, 5, 15 or 60 minutes without a click or keystroke, even while it is in front. Whenever App Lock is on, it also locks when the Mac locks its screen, goes to sleep or starts the screensaver. While locked, every window (including entries opened in their own window) is covered and its contents are disabled and hidden from VoiceOver. This is separate from hidden-entry locking, and it doesn't encrypt anything more on disk.
 
 ### Files outside the app
 
@@ -338,9 +338,9 @@ Opening an attachment in another application creates a decrypted temporary copy 
 
 - **Add context → Place:** when the Place source is on and you add context, your current coordinate is sent to Apple Maps to look up the place name. The place and coordinates are then stored inside the encrypted entry body. Calendar events and photos are read locally.
 - **The Map** loads map tiles from Apple Maps for the area on screen.
-- **Update check** (next release, direct download only, off by default): one HTTPS request to the GitHub Releases API at most once a day, with no identifiers except the app version in the User-Agent. The App Store build has no network entitlement and no update check.
+- **Update check** (direct download only, off by default): one HTTPS request to the GitHub Releases API at most once a day, with no identifiers except the app version in the User-Agent. The App Store build has no update check; its only network entitlement is outgoing connections (`network.client`) so Apple's MapKit can load map tiles and look up place names.
 
-**Diagnostics** (next release) are local only: macOS MetricKit reports (hangs, crashes, CPU and disk use, no journal content) are kept as the newest 30 JSON files in `Application Support/OmegaJournal/Diagnostics` (folder `0700`, files `0600`). Help › Reveal Diagnostics opens the folder so you can attach them to a bug report. Nothing is uploaded.
+**Diagnostics** are local only: macOS MetricKit reports (hangs, crashes, CPU and disk use, no journal content) are kept as the newest 30 JSON files in `Application Support/OmegaJournal/Diagnostics` (folder `0700`, files `0600`). Help › Reveal Diagnostics opens the folder so you can attach them to a bug report. Nothing is uploaded.
 
 The full write-up, including what is *not* protected, is [docs/security.md](docs/security.md).
 
@@ -348,17 +348,18 @@ Ordinary Markdown, JSON, HTML, PDF, and EPUB exports contain readable content. T
 
 ## Backups and recovery
 
-Automatic database backup is attempted during database startup at most once per local calendar day; failures can retry on the next launch. The latest **seven daily backups** are retained. This is launch-triggered, not an always-running daily scheduler.
+An automatic database backup is taken at most once per local calendar day: shortly after launch, then by an hourly check while the app keeps running, off the main thread. Retention is tiered: **7 daily, 4 weekly and 12 monthly** backups (days that have a backup count, so a Mac left off for months still keeps its history). **Back up now** copies go to a separate bucket (last 10) that never pushes out the automatic history.
 
-Settings → Data & Backups includes manual backup, an extra backup folder, integrity checking, backup verification, and restore. Additional safety snapshots are taken before migrations and restores. Restore validates the database and schema compatibility, snapshots the current journal, and attempts rollback on failure.
+Settings → Data & Backups includes manual backup, an extra backup folder, integrity checking, backup verification, restore and **portable backups**. Additional safety snapshots are taken before migrations and restores. Restore validates the database and schema compatibility, snapshots the current journal, and attempts rollback on failure.
+
+**Portable backups (`.ojbackup`)** are one passphrase-sealed file with the database, every attachment and the journal key. **Create…** writes one; **Restore…** checks the passphrase and verifies the file before replacing anything, takes a "Before restore" snapshot, and re-seals everything with this Mac's key, so a portable backup moves a journal to another Mac. There is no way to recover a forgotten passphrase.
 
 **Recovery boundaries:**
 
-- Database snapshots **do not contain attachment files**. Restoring leaves the attachment directory alone; missing attachment files are not recreated.
-- Automatic backup encryption depends on the original Keychain key. A copied `.sqlite3` backup alone is not a portable recovery package for another Mac.
-- The snapshot is created with SQLite `VACUUM INTO` and then sealed. Completed backups are encrypted; snapshot creation is not an entirely ciphertext-only disk operation.
-- A passphrase-encrypted `.ojenc` export provides a portable entry/attachment export. Losing its passphrase means losing access; there is no passphrase recovery.
-- Exports are not all equivalent to a complete app-state backup. JSON entry exports do not replace database backups for settings/check-ins and other database state.
+- Automatic and manual database snapshots **do not contain attachment files**. Restoring one leaves the attachment directory alone; missing attachment files are not recreated. Use a portable backup to keep attachments.
+- Automatic backup encryption depends on the original Keychain key. A copied `.sqlite3` backup alone is not a portable recovery package for another Mac; a portable backup is.
+- Snapshots are built in memory and encrypted before their only write, so no plaintext copy of the database is written to the backups folder.
+- The JSON / passphrase-encrypted `.ojenc` export is a **complete archive** (entries, attachments, version history, notebooks, templates, check-ins, habits, tag colours and settings) that imports additively. Losing an `.ojenc` passphrase means losing access; there is no passphrase recovery.
 
 Keep an independent, tested recovery strategy for both journal data and attachments. Do not treat seven local snapshots on the same disk as protection against losing that disk.
 
@@ -390,20 +391,30 @@ Imports and exports have format-specific fidelity; neither PDF nor a static webs
 
 ### Navigation and entry actions
 
-- **⌘N:** new entry; **⇧⌘N:** template; **⌥⌘N:** today's prompt.
+The menus are the source of truth (`W2ShellShortcutMap`); none of these replace a standard macOS shortcut.
+
+- **⌘N:** new entry; **⇧⌘N:** template; **⌥⌘N:** today's prompt; **⌥⌘O:** open the entry in a new window.
 - **⇧⌘I:** import entries.
 - **⌘1 / ⌘2 / ⌘3 / ⌘4:** Today / Journal / Calendar / Insights.
 - **⌘K:** command palette; **⌘,:** Settings.
 - **⌘F:** native find while editing with the text view focused; otherwise list search.
-- **⌥⌘F:** search all entries; **⇧⌥⌘F:** editor replace.
+- **⌥⌘F:** search all entries; **⌥⇧⌘F:** editor find & replace.
 - **⌘[ / ⌘]:** previous / next entry.
-- **⌘E:** edit; **⌘Return:** finish editing when the body editor handles the command.
-- **⇧⌘P:** pin; **⇧⌘S:** favorite; **⌃⌘A:** archive.
-- **⌃⌘D:** duplicate; **⌃⌘E:** export entry; **⌘P:** reader print.
-- **⌘L:** lock hidden entries; **⌃⌘F:** Zen mode.
-- **⇧⌘A:** Ask your journal (Macs with Apple Intelligence).
+- **⌘↩:** edit the selected entry; inside the editor the same keys mean Done.
+- **⌃⌘P:** pin / unpin; **⌃⌘L:** favorite / unfavorite; **⌃⌘A:** archive.
+- **⌘D:** duplicate; **⌃⌘E:** export entry; **⌘P:** reader print.
+- **⌘L:** lock hidden entries; **⇧⌘↩:** Zen mode.
+- **⌥⌘A:** Ask your journal (Macs with Apple Intelligence).
+- **⌘Z / ⇧⌘Z:** undo / redo trash, archive, hide, pin, favorite and mood; ⌘Z also runs a toast's Undo.
 - **⌥⌘J:** optional system-wide new-entry shortcut.
 - **Escape:** dismiss suggestions/transient UI or exit Zen, depending on focus; not an instruction to discard edits.
+
+Changed in 1.3 to stop clashing with macOS: Edit ⌘E → ⌘↩, Zen ⌃⌘F → ⇧⌘↩, Pin ⇧⌘P → ⌃⌘P, Favorite ⇧⌘S → ⌃⌘L, Duplicate ⌃⌘D → ⌘D, Ask ⇧⌘A → ⌥⌘A.
+
+### Windows and the menu bar
+
+- **Open in New Window** (File menu, ⌥⌘O, an entry row's context menu, or ⌥-double-click a row) shows one entry in its own window. It has its own launch gate and the same App Lock cover; menu commands act on whichever window is in front.
+- With **Menu bar quick capture** on, Omega Journal keeps running after its last window closes so Quick Capture stays in the menu bar. Captures made with no window open are still saved; the Dock icon or ⌥⌘J opens a window again.
 
 ### Formatting
 
