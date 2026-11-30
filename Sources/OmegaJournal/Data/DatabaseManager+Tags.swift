@@ -158,6 +158,7 @@ extension DatabaseManager {
             """
         guard let stmt = prepareRead(sql) else { return [] }
         defer { sqlite3_finalize(stmt) }
+        bindJournalFilter(stmt, journalId)
         var results: [(String, Int)] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
             results.append((

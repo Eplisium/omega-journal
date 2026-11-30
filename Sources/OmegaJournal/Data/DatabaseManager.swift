@@ -161,6 +161,21 @@ final class DatabaseManager {
     var lastErrorMessage: String?
 
     let isPrimaryInstance: Bool
+    /// When true, launch-time housekeeping (tag reconcile, trash purge, the
+    /// daily backup) waits for `runDeferredMaintenance()` instead of running
+    /// inside `bootstrap()` before the first frame. The app's shared instance
+    /// defers; tools and tests keep the synchronous behaviour.
+    let defersMaintenance: Bool
+    /// Set once `runDeferredMaintenance()` has run for this manager.
+    var maintenanceDone = false
+    /// True while a background backup snapshot is being written.
+    var backupInFlight = false
+    /// The background daily backup started by deferred maintenance (tests await it).
+    var pendingBackupTask: Task<Bool, Never>?
+    /// Hourly check that takes the daily backup while the app stays open.
+    var autoBackupTimer: Timer?
+    /// Set by `shutdown()`; the connection is closed for good.
+    var isShutDown = false
 
     /// `~/Library/Application Support` built from the (container) home folder,
     /// for the never-expected case that Foundation returns no such directory.
@@ -198,6 +213,9 @@ final class DatabaseManager {
         dbPath = paths.db
         attachmentsDir = paths.attachments
         isPrimaryInstance = true
+        // The real app opens its window first and tidies up afterwards;
+        // test-mode launches keep the synchronous order tests rely on.
+        defersMaintenance = !paths.isTest
         if !paths.isTest {
             // Decrypted attachment copies never outlive the session.
             JournalCrypto.installTemporaryFileCleanup()
@@ -207,10 +225,11 @@ final class DatabaseManager {
 
     /// Opens an independent database at an explicit path (tests, tooling).
     /// The shared instance remains the only one the app uses.
-    init(databasePath: String, attachmentsPath: String) {
+    init(databasePath: String, attachmentsPath: String, defersMaintenance: Bool = false) {
         dbPath = databasePath
         attachmentsDir = attachmentsPath
         isPrimaryInstance = false
+        self.defersMaintenance = defersMaintenance
         try? FileManager.default.createDirectory(
             at: URL(fileURLWithPath: databasePath).deletingLastPathComponent(), withIntermediateDirectories: true)
         bootstrap()
@@ -228,9 +247,14 @@ final class DatabaseManager {
         runMigrations()
         guard !isReadOnly else { return }
         enableFTSSecureDeleteIfSupported()
-        reconcileTagStorage()
-        purgeExpiredTrash()
-        autoBackup()
+        // Only migrations must finish before the UI; the full tag scan, the
+        // trash purge and the daily backup run after the first frame
+        // (`runDeferredMaintenance`, W2DataMaintenance.swift).
+        if defersMaintenance {
+            scheduleDeferredMaintenanceFallback()
+        } else {
+            runDeferredMaintenance()
+        }
     }
 
     func openDatabase() {
@@ -263,6 +287,7 @@ final class DatabaseManager {
         exec("PRAGMA foreign_keys=ON;")
         // Deleted entry text should not linger in free pages of the file.
         exec("PRAGMA secure_delete=ON;")
+        applyPerformancePragmas()
     }
 
     /// Refuses further writes on this connection and records why.
@@ -321,7 +346,8 @@ final class DatabaseManager {
     /// it was opened from (see `resolveBodies`). Lets a reload skip AES for
     /// every unchanged row. In memory only; cleared when the connection is
     /// reopened.
-    var bodyCache: [String: CachedBody] = [:]
+    /// Bounded (least-recently-used, byte budget) — see `W2DataBodyCache`.
+    let bodyCache = W2DataBodyCache()
 
     // MARK: - SQL Helpers
 

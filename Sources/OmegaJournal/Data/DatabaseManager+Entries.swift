@@ -47,17 +47,28 @@ extension DatabaseManager {
         return base + journalClause(journalId)
     }
 
-    /// `AND e.journal_id = '…'` for a journal-scoped fetch. Imported notebooks keep
-    /// their exported ids verbatim (`travel.2025`, `o'brien`), so the id is quoted
-    /// as a standard SQL string literal (`'` doubled) instead of being stripped of
-    /// punctuation — stripping silently filtered such notebooks to nothing.
+    /// Named parameter carrying the notebook id of a journal-scoped query.
+    static let journalParameter = ":journal_id"
+
+    /// `AND e.journal_id = :journal_id` for a journal-scoped fetch. The id is
+    /// BOUND (`bindJournalFilter`), never spliced into the SQL: imported
+    /// notebooks keep their exported ids verbatim (`travel.2025`, `o'brien`),
+    /// and a bound value matches them exactly whatever they contain.
     /// Shared with `tagsWithCounts`, so every journal-scoped query agrees.
     func journalClause(_ journalId: String?) -> String {
         guard let journalId, !journalId.isEmpty else { return "" }
-        // A NUL would truncate the SQL text; such an id can't match any row.
+        // A NUL would cut the bound C string short; such an id can't match any row.
         guard !journalId.unicodeScalars.contains("\0") else { return " AND 0" }
-        let literal = journalId.replacingOccurrences(of: "'", with: "''")
-        return " AND e.journal_id = '\(literal)'"
+        return " AND e.journal_id = \(Self.journalParameter)"
+    }
+
+    /// Binds the notebook id for a statement built with `journalClause`/
+    /// `scopeClause` (a no-op when the statement has no journal filter).
+    func bindJournalFilter(_ stmt: OpaquePointer?, _ journalId: String?) {
+        guard let journalId, !journalId.isEmpty else { return }
+        let index = sqlite3_bind_parameter_index(stmt, Self.journalParameter)
+        guard index > 0 else { return }
+        bindText(stmt, index: index, value: journalId)
     }
 
     func orderClause(_ sort: SortOrder) -> String {
@@ -88,6 +99,7 @@ extension DatabaseManager {
         if search.trimmingCharacters(in: .whitespaces).isEmpty {
             let sql = "SELECT \(Self.entryColumns) FROM entries e WHERE \(scopeSQL) \(orderBy);"
             guard let stmt = prepareRead(sql) else { return [] }
+            bindJournalFilter(stmt, journalId)
             return collectEntries(stmt)
         }
 
@@ -108,6 +120,7 @@ extension DatabaseManager {
         }
         let allSQL = "SELECT \(Self.entryColumns) FROM entries e WHERE \(scopeSQL) \(orderBy);"
         guard let allStmt = prepareRead(allSQL) else { return [] }
+        bindJournalFilter(allStmt, journalId)
         let q = search.trimmingCharacters(in: .whitespaces)
         return collectEntries(allStmt).filter { e in
             ftsIDs.contains(e.id)
@@ -140,6 +153,7 @@ extension DatabaseManager {
             let before = readFailureCount
             let sql = "SELECT \(Self.entryColumns) FROM entries e WHERE \(scopeClause(request.scope, journalId: journalId)) \(orderClause(request.sort));"
             if let stmt = prepareRead(sql, context: "fetchScopes") {
+                bindJournalFilter(stmt, journalId)
                 result[request.scope] = collectEntries(stmt, preloaded: (attachments, tags))
             } else {
                 result[request.scope] = []
@@ -160,6 +174,7 @@ extension DatabaseManager {
         """
         guard let stmt = prepareRead(sql) else { return [] }
         bindText(stmt, index: 1, value: ftsQuery)
+        bindJournalFilter(stmt, journalId)
         return collectEntries(stmt)
     }
 
@@ -177,6 +192,7 @@ extension DatabaseManager {
         guard let stmt = prepareRead(sql) else { return [] }
         defer { sqlite3_finalize(stmt) }
         bindText(stmt, index: 1, value: ftsQuery)
+        bindJournalFilter(stmt, journalId)
         var ids: [String] = []
         while sqlite3_step(stmt) == SQLITE_ROW { ids.append(String(cString: sqlite3_column_text(stmt, 0))) }
         return ids
@@ -707,6 +723,7 @@ extension DatabaseManager {
         let sql = "SELECT COUNT(*) FROM entries e WHERE \(scopeClause(scope, journalId: journalId));"
         guard let stmt = prepareRead(sql) else { return 0 }
         defer { sqlite3_finalize(stmt) }
+        bindJournalFilter(stmt, journalId)
         if sqlite3_step(stmt) == SQLITE_ROW { return Int(sqlite3_column_int(stmt, 0)) }
         return 0
     }
