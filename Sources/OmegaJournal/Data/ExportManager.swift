@@ -79,8 +79,10 @@ enum ExportManager {
     }
 
     /// Bump when the JSON layout changes. v3 = adds isHidden; v4 = adds formatVersion;
-    /// v5 = optional per-entry attachments (older files stay importable).
-    static let formatVersion = 6
+    /// v5 = optional per-entry attachments (older files stay importable);
+    /// v6 = optional revisions; v7 = optional `archive` section (notebooks,
+    /// templates, check-ins, habits, tag colours, portable settings).
+    static let formatVersion = 7
 
     /// Real app version from the bundle (falls back for `swift run`/tests).
     static var appVersion: String {
@@ -102,6 +104,8 @@ enum ExportManager {
         let appVersion: String
         let entryCount: Int
         let entries: [JSONEntry]
+        /// Added in v7: everything that isn't an entry. Absent in older files.
+        var archive: W2DataArchive? = nil
     }
 
     /// `attachmentData` supplies the decrypted bytes of an attachment; when nil,
@@ -114,7 +118,7 @@ enum ExportManager {
 
     static func jsonData(_ entries: [JournalEntry], attachmentData: ((Attachment) -> Data?)? = nil,
                          revisionData: ((JournalEntry) -> [JSONRevision])? = nil,
-                         db: DatabaseManager = .shared) throws -> Data {
+                         db: DatabaseManager = .shared, archive: W2DataArchive? = nil) throws -> Data {
         let journalNames = Dictionary(db.fetchJournals().map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         let jsonEntries = entries.map { e in
             JSONEntry(
@@ -145,7 +149,8 @@ enum ExportManager {
             exportDate: Date(),
             appVersion: appVersion,
             entryCount: entries.count,
-            entries: jsonEntries
+            entries: jsonEntries,
+            archive: archive
         )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

@@ -562,7 +562,7 @@ struct SettingsView: View {
         SettingsCard(
             title: card.title,
             icon: card.icon,
-            footnote: "JSON is a complete backup you can import again later. Markdown and PDF are for reading or sharing."
+            footnote: "JSON is a complete archive — entries, attachments, version history, notebooks, templates, check-ins, habits, tag colours and settings — you can import again later. Markdown and PDF are for reading or sharing and leave Trash out."
         ) {
             HStack(spacing: 8) {
                 SettingsPillButton(title: "Markdown", icon: "arrow.down.doc") {
@@ -584,7 +584,7 @@ struct SettingsView: View {
         SettingsCard(
             title: card.title,
             icon: card.icon,
-            footnote: "Accepts a JSON backup exported from Omega Journal, or a set of Markdown files."
+            footnote: "Accepts a JSON archive exported from Omega Journal, or a set of Markdown files. Nothing already in your journal is overwritten, so importing the same file twice adds nothing new."
         ) {
             HStack {
                 SettingsPillButton(title: "Import Entries…", icon: "tray.and.arrow.down") {

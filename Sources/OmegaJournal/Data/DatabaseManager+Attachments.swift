@@ -20,6 +20,12 @@ extension DatabaseManager {
     /// On-disk location of an attachment, or nil when the stored id/filename would
     /// resolve outside `attachmentsDir/<id>/` (malicious or corrupted rows).
     func attachmentFileURL(id: String, filename: String) -> URL? {
+        Self.attachmentFileURL(in: attachmentsDir, id: id, filename: filename)
+    }
+
+    /// `attachmentFileURL(id:filename:)` for an explicit attachments folder
+    /// (nonisolated: portable backups read and write files off the main actor).
+    nonisolated static func attachmentFileURL(in attachmentsDir: String, id: String, filename: String) -> URL? {
         let base = URL(fileURLWithPath: attachmentsDir, isDirectory: true).standardizedFileURL
         let dir = base.appendingPathComponent(id, isDirectory: true).standardizedFileURL
         let file = dir.appendingPathComponent(filename).standardizedFileURL

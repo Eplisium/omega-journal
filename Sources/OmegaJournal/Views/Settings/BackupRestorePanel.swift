@@ -59,7 +59,7 @@ struct BackupPanel: View {
 
     var body: some View {
         PanelCard(card: .backups,
-                  footnote: "Backups are encrypted with your Keychain key and contain entries, tags and check-ins (not attachment files). A copy of each daily backup also goes to the folder you choose — iCloud Drive or an external disk both work. Restoring first snapshots your current journal.") {
+                  footnote: W2DataBackupCopy.backupsFootnote + " A copy of each backup also goes to the folder you choose — iCloud Drive or an external disk both work. Restoring first snapshots your current journal.") {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folderCopy.title).font(OmegaTheme.font(.body, .medium))
@@ -82,7 +82,11 @@ struct BackupPanel: View {
             if let status {
                 Text(status).font(OmegaTheme.captionFont)
                     .foregroundColor(statusIsError ? theme.dangerColor : theme.successColor)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            SettingsRowDivider()
+            W2DataPortableBackupSection(vm: vm, report: { report($0, error: $1) }, didRestore: refresh)
+            SettingsRowDivider()
             if backups.isEmpty {
                 Text("No backups yet.").font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
             } else {
@@ -146,7 +150,8 @@ struct BackupPanel: View {
     }
 
     private func backupNow() {
-        if vm.db.backupNow() != nil { report("Backup complete."); refresh() }
+        vm.flushBeforeImmediateMutation()
+        if vm.db.backupNow() != nil { report("Backup complete (kept with your manual backups)."); refresh() }
         else { report("Backup failed — see the error message.", error: true) }
     }
 
@@ -220,7 +225,7 @@ struct EncryptedExportPanel: View {
 
     var body: some View {
         PanelCard(card: .encryptedExport,
-                  footnote: "Locked with a password you choose (AES-256-GCM). Anyone with the file and the password can read it, and there is no way to recover a forgotten password.") {
+                  footnote: "The complete journal — entries, attachments, version history, notebooks, templates, check-ins, habits and settings — locked with a password you choose (AES-256-GCM). Anyone with the file and the password can read it, and there is no way to recover a forgotten password.") {
             SecureField("Password", text: $passphrase).textFieldStyle(.roundedBorder)
             SecureField("Repeat password", text: $confirm).textFieldStyle(.roundedBorder)
             HStack {

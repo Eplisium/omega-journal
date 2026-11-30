@@ -37,10 +37,13 @@ enum ImportExportPanels {
                 vm.showToast("Nothing to export — the journal is empty", isError: true)
                 return
             }
-            save(vm: vm, suggested: "OmegaJournal-\(stamp()).json", type: .json, omittedHidden: omitted) { url in
-                try ExportManager.exportJSON(entries, to: url, attachmentData: { vm.db.readAttachmentData($0) },
-                                             revisionData: { vm.db.exportRevisions(for: $0) })
-            }
+            // The complete archive: entries + attachments + history + notebooks,
+            // templates, check-ins, habits and settings, with an honest summary.
+            guard let url = chooseSaveURL(suggested: "OmegaJournal-\(stamp()).json", type: .json) else { return }
+            do {
+                let report = try ExportManager.exportFullArchiveJSON(entries, to: url, db: vm.db, omittedHidden: omitted)
+                vm.showToast(report.summary + " → \(url.lastPathComponent)", isError: !report.isComplete)
+            } catch { showExportError(error, url: url, vm: vm) }
         }
     }
 
@@ -114,11 +117,10 @@ enum ImportExportPanels {
             panel.canCreateDirectories = true
             guard panel.runModal() == .OK, let url = panel.url else { return }
             do {
-                try ExportManager.exportEncrypted(entries, to: url, passphrase: passphrase,
-                                                  attachmentData: { vm.db.readAttachmentData($0) },
-                                                  revisionData: { vm.db.exportRevisions(for: $0) })
-                vm.showToast("Encrypted export saved" + (omitted > 0 ? " — \(omitted) hidden not included" : ""), isError: omitted > 0)
-            } catch { vm.showToast("Export failed: \(error.localizedDescription)", isError: true) }
+                let report = try ExportManager.exportFullArchiveEncrypted(entries, to: url, passphrase: passphrase,
+                                                                         db: vm.db, omittedHidden: omitted)
+                vm.showToast("Encrypted export saved: " + report.summary, isError: !report.isComplete)
+            } catch { showExportError(error, url: url, vm: vm) }
         }
     }
 
@@ -239,6 +241,25 @@ enum ImportExportPanels {
         }
     }
 
+    /// Asks where to save; nil when cancelled.
+    private static func chooseSaveURL(suggested: String, type: UTType) -> URL? {
+        let panel = NSSavePanel()
+        panel.title = "Export Journal"
+        panel.nameFieldStringValue = suggested
+        panel.allowedContentTypes = [type]
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    private static func showExportError(_ error: Error, url: URL, vm: JournalViewModel) {
+        if let cocoa = error as? CocoaError, cocoa.code == .fileWriteNoPermission {
+            vm.showToast("Export failed: “\(url.deletingLastPathComponent().lastPathComponent)” is not writable. Try your Documents or Desktop folder.", isError: true)
+        } else {
+            vm.showToast("Export failed: \(error.localizedDescription)", isError: true)
+        }
+    }
+
     @MainActor
     private static func save(vm: JournalViewModel, suggested: String, type: UTType, omittedHidden: Int = 0, write: @escaping (URL) throws -> Void) {
         let panel = NSSavePanel()
@@ -279,8 +300,11 @@ enum ImportExportPanels {
         let jsonURLs = urls.filter { $0.pathExtension.lowercased() == "json" }
         let mdURLs = urls.filter { ["md", "markdown", "txt"].contains($0.pathExtension.lowercased()) }
 
-        for url in jsonURLs { vm.importJSON(from: url) }
-        if !mdURLs.isEmpty { vm.importMarkdown(from: mdURLs) }
+        // Each JSON file reports exactly what landed (entries, other items,
+        // attachments that couldn't be saved); Markdown files import in one
+        // transaction — all or nothing.
+        for url in jsonURLs { vm.importArchiveFile(url) }
+        if !mdURLs.isEmpty { vm.importMarkdownFiles(mdURLs) }
         let ignored = urls.count - jsonURLs.count - mdURLs.count
         if ignored > 0, !(jsonURLs.isEmpty && mdURLs.isEmpty) {
             vm.showToast("\(ignored) unsupported \(ignored == 1 ? "file was" : "files were") ignored", isError: true)
