@@ -166,8 +166,14 @@ if [ "$CHANNEL" = "appstore" ]; then
 else
     if [ "$sandbox" = "true" ]; then fail "direct build must not be sandboxed"; else pass "app not sandboxed (direct)"; fi
 fi
-for forbidden in com.apple.security.network.client com.apple.security.network.server \
-                 com.apple.security.cs.disable-library-validation com.apple.security.get-task-allow; do
+# network.client: App Store only, outgoing connections for Apple's MapKit inside the sandbox.
+if [ "$CHANNEL" = "appstore" ]; then
+    expect "app network.client (App Store, MapKit)" "$(ent "$APP_ENT" com.apple.security.network.client)" "true"
+    app_forbidden="com.apple.security.network.server"
+else
+    app_forbidden="com.apple.security.network.client com.apple.security.network.server"
+fi
+for forbidden in $app_forbidden com.apple.security.cs.disable-library-validation com.apple.security.get-task-allow; do
     if [ "$(ent "$APP_ENT" "$forbidden")" = "true" ]; then fail "unexpected entitlement $forbidden"; else pass "no $forbidden"; fi
 done
 

@@ -283,7 +283,10 @@ plist="$APP/Contents/Info.plist"
 [ "$(oj_entitlement "$APP" ':com.apple.security.app-sandbox')" = "true" ] || oj_die "App Sandbox entitlement missing"
 [ "$(oj_entitlement "$APP" ':com.apple.security.device.audio-input')" = "true" ] || oj_die "audio-input entitlement missing"
 ENT_XML="$(oj_dump_entitlements "$APP")"
-case "$ENT_XML" in *com.apple.security.network.*) oj_die "network entitlement present; the app must not have one";; esac
+# Outgoing connections only, for Apple's MapKit (Map tiles, Add context's place lookup);
+# see packaging/OmegaJournal-AppStore.entitlements. Never a server entitlement.
+[ "$(oj_entitlement "$APP" ':com.apple.security.network.client')" = "true" ] || oj_die "network.client entitlement missing (MapKit needs it in the sandbox)"
+case "$ENT_XML" in *com.apple.security.network.server*) oj_die "network.server entitlement present; the app must not have one";; esac
 if [ "$SKIP_WIDGET" = "1" ]; then
     [ ! -d "$APPEX" ] || oj_die "OMEGA_JOURNAL_MAS_SKIP_WIDGET=1 but $OJ_WIDGET_APPEX is present"
     oj_verify_appintents_metadata "$APP"

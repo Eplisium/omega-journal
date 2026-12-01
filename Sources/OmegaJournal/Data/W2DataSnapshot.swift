@@ -183,9 +183,10 @@ nonisolated enum W2DataSnapshot {
         var copy = image
         // A WAL-mode header (bytes 18/19 == 2) can't be read without a -wal
         // file; the image is complete, so mark it rollback-mode for reading.
-        copy.withUnsafeMutableBytes { raw in
-            if raw[18] == 2 { raw[18] = 1 }
-            if raw[19] == 2 { raw[19] = 1 }
+        // (Data's own subscript: the raw-buffer one is ambiguous on Swift 6.2.)
+        for offset in [18, 19] {
+            let i = copy.startIndex + offset
+            if copy[i] == 2 { copy[i] = 1 }
         }
         guard let buffer = sqlite3_malloc64(sqlite3_uint64(copy.count)) else { sqlite3_close(h); return nil }
         copy.withUnsafeBytes { raw in buffer.copyMemory(from: raw.baseAddress!, byteCount: copy.count) }
