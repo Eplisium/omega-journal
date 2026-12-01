@@ -296,7 +296,7 @@ extension InsightsWorkspaceContent {
     /// felt, and the standout day. (Entries-per-day and average length were
     /// folded into details — they repeated the same numbers.)
     private var heroMetrics: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: heroColumns, spacing: 12) {
             ReflectionMetric(
                 value: "\(data.writingDays)",
                 label: data.writingDays == 1 ? "Writing day" : "Writing days",
@@ -327,6 +327,16 @@ extension InsightsWorkspaceContent {
                 tint: .pink
             )
         }
+    }
+
+    /// Fixed columns that always fill the content width (see `UIInsightsHeroLayout`).
+    private var heroColumns: [GridItem] {
+        // Content width = the workspace, capped at 1,200, minus the side padding.
+        let measured = workspaceSize.width > 0
+            ? min(workspaceSize.width, 1_200) - 2 * OmegaTheme.Spacing.xxl : 0
+        let count = UIInsightsHeroLayout.columns(forWidth: Double(measured),
+                                                 minimumTileWidth: Double(OmegaTheme.scaled(180)))
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
     }
 
     // MARK: Sections

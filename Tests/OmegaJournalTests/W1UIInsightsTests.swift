@@ -7,6 +7,19 @@ import OmegaJournalCore
 struct W1UIInsightsTests {
     let en = Locale(identifier: "en_US")
 
+    @Test("hero tiles always fill the row: 4 across, else 2x2, else 1")
+    func heroColumns() {
+        // The wide window from the QA shot (1,136pt of content) used to get a 5-column grid.
+        #expect(UIInsightsHeroLayout.columns(forWidth: 1_136) == 4)
+        #expect(UIInsightsHeroLayout.columns(forWidth: 756) == 4)      // 4×180 + 3×12 exactly
+        #expect(UIInsightsHeroLayout.columns(forWidth: 755) == 2)
+        #expect(UIInsightsHeroLayout.columns(forWidth: 372) == 2)
+        #expect(UIInsightsHeroLayout.columns(forWidth: 371) == 1)
+        #expect(UIInsightsHeroLayout.columns(forWidth: 0) == 4)        // before the first measure
+        #expect(UIInsightsHeroLayout.columns(forWidth: 600, tileCount: 3) == 3)
+        #expect(UIInsightsHeroLayout.columns(forWidth: 500, tileCount: 3) == 1)   // odd count: no 2+1
+    }
+
     @Test("best day and totals carry units")
     func units() {
         #expect(UIInsightsCopy.words(34, locale: en) == "34 words")

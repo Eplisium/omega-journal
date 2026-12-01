@@ -63,3 +63,22 @@ public enum UIInsightsCopy {
         }
     }
 }
+
+// MARK: - Hero tile layout (pure)
+
+/// How many columns the four Insights hero tiles use. An adaptive grid filled
+/// five columns on a wide window and left the fifth empty, so the row stopped
+/// ~190pt short of the cards above and below it. Tiles always fill the row:
+/// four across, else two by two, else one per row.
+public enum UIInsightsHeroLayout {
+    public static func columns(forWidth width: Double, tileCount: Int = 4,
+                               minimumTileWidth: Double = 180, spacing: Double = 12) -> Int {
+        guard tileCount > 0 else { return 1 }
+        // Not measured yet: assume a normal window (four across).
+        guard width > 0 else { return tileCount }
+        func fits(_ n: Int) -> Bool { Double(n) * minimumTileWidth + Double(n - 1) * spacing <= width }
+        if fits(tileCount) { return tileCount }
+        if tileCount % 2 == 0, fits(2) { return 2 }
+        return 1
+    }
+}
