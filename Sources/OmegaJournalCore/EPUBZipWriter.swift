@@ -61,8 +61,16 @@ public struct EPUBZipWriter {
         cal.timeZone = TimeZone(identifier: "UTC")!
         let c = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: modified)
         let year = max(1980, min(2107, c.year ?? 2020))
-        dosDate = UInt16((year - 1980) << 9 | (c.month ?? 1) << 5 | (c.day ?? 1))
-        dosTime = UInt16((c.hour ?? 0) << 11 | (c.minute ?? 0) << 5 | (c.second ?? 0) / 2)
+        // Split into typed steps: the one-line form timed out Swift 6.2's type checker.
+        let month: Int = c.month ?? 1
+        let day: Int = c.day ?? 1
+        let hour: Int = c.hour ?? 0
+        let minute: Int = c.minute ?? 0
+        let second: Int = c.second ?? 0
+        let datePart: Int = ((year - 1980) << 9) | (month << 5) | day
+        let timePart: Int = (hour << 11) | (minute << 5) | (second / 2)
+        dosDate = UInt16(datePart)
+        dosTime = UInt16(timePart)
     }
 
     /// Relative, forward-slash names only (no `..`, no leading `/`).

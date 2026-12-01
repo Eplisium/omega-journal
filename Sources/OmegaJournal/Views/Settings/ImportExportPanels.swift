@@ -30,7 +30,7 @@ enum ImportExportPanels {
     }
 
     static func exportJSON(vm: JournalViewModel) {
-        // swiftlint:disable:next unhandled_throwing_task - the only `try` is in save()'s write closure; save() catches and shows it
+        // The only `try` is in save()'s write closure; save() catches and shows it
         Task {
             let (entries, omitted) = await entriesForExport(vm: vm)
             guard !entries.isEmpty else {

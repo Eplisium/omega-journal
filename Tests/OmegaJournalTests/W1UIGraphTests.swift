@@ -38,8 +38,11 @@ struct W1UIGraphLayoutTests {
             // Deterministic budget: far below the 1,999,000 pairs of the old O(n²) step.
             #expect(l.lastStepInteractions < 2000 * 2000 / 2 / 8, "\(l.lastStepInteractions)")
         }
-        // Generous wall-clock guard (debug build, shared CI runners).
-        #expect(worst < .milliseconds(400), "\(worst)")
+        // Generous wall-clock guard (debug build, shared CI runners). Thread Sanitizer
+        // slows every memory access several-fold, so it gets a wider budget; the
+        // interaction count above is the real algorithmic check either way.
+        let underTSan = ProcessInfo.processInfo.environment["TSAN_OPTIONS"] != nil
+        #expect(worst < .milliseconds(underTSan ? 2_000 : 400), "\(worst)")
     }
 
     @Test("small graphs keep exact pairwise repulsion")

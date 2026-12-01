@@ -381,7 +381,7 @@ struct W2DataArchiveTests {
         defer { try? FileManager.default.removeItem(at: rootA) }
         let e = W2DataEnv.entry("Old", "format")
         #expect(a.saveEntry(e))
-        var json = try JSONSerialization.jsonObject(with: try ExportManager.jsonData([e], db: a)) as! [String: Any]
+        var json = try #require(try JSONSerialization.jsonObject(with: try ExportManager.jsonData([e], db: a)) as? [String: Any])
         json["formatVersion"] = 6
         json.removeValue(forKey: "archive")
         let v6 = try JSONSerialization.data(withJSONObject: json)
