@@ -30,12 +30,13 @@ public enum OmegaJournalLink: String, CaseIterable, Sendable {
     public static func parse(_ url: URL, acceptedSchemes: Set<String>) -> OmegaJournalLink? {
         guard let scheme = url.scheme?.lowercased(),
               acceptedSchemes.map({ $0.lowercased() }).contains(scheme) else { return nil }
-        // Older Foundation (macOS 15) gives `""`, not nil, as the host of
-        // `omegajournal:on-this-day`, so fall back to the path on empty too.
-        let host = url.host ?? ""
-        let route = (host.isEmpty ? url.path(percentEncoded: false) : host)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            .lowercased()
+        // Read the route straight from the text after `scheme:` rather than via
+        // host/path: Foundation on macOS 15 reports neither for an opaque
+        // `omegajournal:on-this-day`, while newer versions do.
+        let afterScheme = url.absoluteString.dropFirst(scheme.count + 1).drop { $0 == "/" }
+        let route = String(afterScheme.prefix { !"/?#".contains($0) })
+            .removingPercentEncoding?
+            .lowercased() ?? ""
         return OmegaJournalLink(rawValue: route)
     }
 
