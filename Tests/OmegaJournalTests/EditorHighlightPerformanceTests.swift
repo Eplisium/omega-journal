@@ -46,7 +46,7 @@ struct EditorHighlightPerformanceTests {
         let r = try! #require(c.lastHighlightRange)
         #expect(r.length < 400, "restyled \(r.length) chars")
         #expect(r.length > 0)
-        #expect(elapsed < 0.25, "incremental pass took \(elapsed)s")
+        #expect(elapsed < PerfBudget.seconds(0.25), "incremental pass took \(elapsed)s")
     }
 
     @Test("adding a code fence forces a full pass; plain edits do not")

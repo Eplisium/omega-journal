@@ -163,6 +163,17 @@ extension Trait where Self == LockStateTrait {
 /// Polling helpers that replace fixed `Task.sleep`s around debounces and timers.
 /// A fixed sleep is either too short on a loaded machine (flaky) or too long
 /// everywhere else (slow); polling returns as soon as the condition holds.
+/// Wall-clock budgets for perf guards. Thread Sanitizer instruments every memory
+/// access and runs several times slower, so its CI job gets a wider budget; the
+/// algorithmic checks (interaction counts, restyled ranges) stay exact.
+enum PerfBudget {
+    static let underThreadSanitizer = ProcessInfo.processInfo.environment["TSAN_OPTIONS"] != nil
+    static let scale: Double = underThreadSanitizer ? 5 : 1
+
+    static func seconds(_ base: Double) -> Double { base * scale }
+    static func milliseconds(_ base: Int) -> Duration { .milliseconds(Int(Double(base) * scale)) }
+}
+
 enum TestWait {
     /// Polls `condition` until it is true or `timeout` passes. Returns the
     /// final value, so `#expect(await TestWait.until { … })` reads naturally.

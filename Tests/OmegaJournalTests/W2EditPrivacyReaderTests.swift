@@ -271,7 +271,7 @@ struct W2EditPrivacyReaderTests {
             #expect(r.length < 1_000, "restyled \(r.length) chars")
         }
         #expect(c.fenceScanCount == scans, "plain typing rescanned every code fence")
-        #expect(worst < 0.1, "slowest keystroke pass took \(worst)s")
+        #expect(worst < PerfBudget.seconds(0.1), "slowest keystroke pass took \(worst)s")
     }
 }
 
