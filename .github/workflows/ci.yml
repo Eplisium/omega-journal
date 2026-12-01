@@ -170,12 +170,11 @@ jobs:
 
   # The oldest macOS GitHub hosts (15), with Xcode 26.3: Swift 6.2, the manifest's tools
   # version, older than the main job's Xcode $XCODE_VERSION. Catches #available mistakes and
-  # Swift 6.2 language gaps. Allowed to fail until it has a green run on main.
+  # Swift 6.2 language gaps. Required since its first green run on main (2bd57b2).
   test-oldest-os:
     name: Test on macOS 15 (Swift 6.2)
     runs-on: macos-15
     timeout-minutes: 40
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,14 +194,12 @@ jobs:
       - name: Test
         run: swift test --skip-build --no-parallel
 
-  # Thread Sanitizer over the whole suite. A local parallel run (Xcode 26 / Swift 6.4,
-  # 1093 tests) reported no races; allowed to fail until it has also been green here,
-  # then drop continue-on-error.
+  # Thread Sanitizer over the whole suite. Required since its first green run on main
+  # (2bd57b2, no races). Wall-clock perf guards scale their budget under TSan (PerfBudget).
   tsan:
     name: Thread Sanitizer
     runs-on: macos-26
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
