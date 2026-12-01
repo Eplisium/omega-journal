@@ -293,9 +293,10 @@ final class LiveContextPlace: NSObject, ContextPlaceProviding, CLLocationManager
         String(format: "%.3f, %.3f", locale: Locale(identifier: "en_US_POSIX"), c.latitude, c.longitude)
     }
 
-    /// Nonisolated so the non-Sendable MapKit request never crosses an actor
-    /// boundary (Swift 6.2 rejects sending it out of the main actor).
-    nonisolated static func name(for location: CLLocation) async -> String? {
+    /// `@concurrent` so the non-Sendable MapKit request is made and awaited on the
+    /// same (generic) executor as MapKit's own async property and never crosses an
+    /// isolation boundary — Swift 6.2 rejects sending it out of the caller's actor.
+    @concurrent nonisolated static func name(for location: CLLocation) async -> String? {
         if #available(macOS 26.0, *) {
             guard let request = MKReverseGeocodingRequest(location: location),
                   let item = try? await request.mapItems.first else { return nil }
