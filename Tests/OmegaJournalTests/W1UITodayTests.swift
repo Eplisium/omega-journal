@@ -31,11 +31,13 @@ struct W1UITodayTests {
 @Suite("W1UI: What's new")
 @MainActor
 struct W1UIWhatsNewTests {
-    @Test("revision moves up so people who saw 2.2 get the new highlights")
+    @Test("revision moves up so people on 1.2.0 (2.2) and pre-release builds (2.3) see the 1.3.0 highlights")
     func bumped() {
-        #expect(OnboardingState.whatsNewVersion == "2.3")
-        #expect(ReleaseNotes.shouldShowWhatsNew(lastSeenVersion: "2.2", current: OnboardingState.whatsNewVersion,
-                                                hasCompletedOnboarding: true))
+        #expect(OnboardingState.whatsNewVersion == "2.4")
+        for seen in ["2.2", "2.3"] {
+            #expect(ReleaseNotes.shouldShowWhatsNew(lastSeenVersion: seen, current: OnboardingState.whatsNewVersion,
+                                                    hasCompletedOnboarding: true))
+        }
     }
 
     @Test("highlights stay short")

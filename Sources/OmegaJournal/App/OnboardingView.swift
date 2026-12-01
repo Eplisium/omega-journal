@@ -11,7 +11,7 @@ final class OnboardingState {
     /// Revision of the highlights in `WhatsNewView`, compared against what the user last saw.
     /// Bump it whenever the highlights change. It is an internal counter, not the app version
     /// (1.x builds already stored "2.0", so it only ever moves up from there).
-    static let whatsNewVersion = "2.3"
+    static let whatsNewVersion = "2.4"
 
     var isPresentingTour = false
     var isPresentingWhatsNew = false
@@ -117,9 +117,9 @@ struct WhatsNewView: View {
         ("sparkles", "Ask your journal", "With Apple Intelligence, ask a question and get answers from your entries, on this Mac."),
         ("book.closed", "Import from Apple Journal", "Bring in a Journal export from Settings › Data, places included."),
         ("map", "Map and context", "Add your place, today's events or photos to an entry, then see your places on a map."),
-        ("waveform", "Voice memo transcripts", "Turn a voice memo into text on this Mac and add it to the entry."),
-        ("sun.max", "A calmer Today", "Today's prompt and your writing come first; the rest stays quiet below."),
-        ("gearshape", "A proper Settings window", "⌘, opens Settings in its own window. Text size is under Appearance."),
+        ("externaldrive.badge.checkmark", "Backups that travel", "Passphrase-protected backups include attachments and restore on any Mac."),
+        ("arrow.uturn.backward", "Undo for everything", "⌘Z undoes trash, archive, pin, favorite and mood, bulk edits included."),
+        ("macwindow.on.rectangle", "Open in New Window", "Give an entry a window of its own with ⌥⌘O or ⌥-double-click."),
     ]
 
     var body: some View {

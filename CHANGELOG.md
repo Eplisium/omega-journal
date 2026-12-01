@@ -9,6 +9,8 @@ Everything under **Unreleased** is on `main` for the next release.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
 ### Added
 
 - **Ask your journal (⌥⌘A).** Ask a question and get an answer drawn from your entries, with
@@ -58,7 +60,8 @@ Everything under **Unreleased** is on `main` for the next release.
 - Entry rows use short relative dates and spelled-out word counts. One mood-face table is used
   everywhere (Bad is 🙁).
 - The reader shows backlinks only when something links to the entry.
-- Faster typing in long entries, and less work each time a save happens.
+- Faster typing: about a third less CPU in a short entry and about half in a very long one
+  (62,000 characters), and less work each time a save happens.
 - The editor's toolbar is a single row when the window is wide enough: Done, mood, formatting,
   Tags (a button that opens the tag editor), mode and tools. Narrower windows keep two rows.
 - Settings: the reading font and line width rows come first and apply to reading and writing;
@@ -76,6 +79,7 @@ Everything under **Unreleased** is on `main` for the next release.
   the menu bar item is shown.
 - Calendar, Insights, the Map empty state and the sidebar are more consistent with standard Mac
   controls, and the Paper theme has better contrast.
+- Insights' four tiles always fill their row: four across, or two by two in a narrow window.
 
 ### Fixed
 
@@ -90,6 +94,8 @@ Everything under **Unreleased** is on `main` for the next release.
 - Restoring after a failed close no longer deletes the live journal's write-ahead log.
 - Recent searches are stored encrypted.
 - Toasts are announced to VoiceOver, and the remaining unlabelled buttons have labels.
+- `omegajournal:` links without `//` (such as `omegajournal:on-this-day`) open the right view on
+  macOS 15.
 
 ### Performance
 
@@ -113,8 +119,8 @@ Everything under **Unreleased** is on `main` for the next release.
   debug symbols (`dist/*.dSYM.zip`) and write the Homebrew cask update
   (`scripts/make_cask_bump.sh`).
 - CI pins every action to a commit SHA, runs ShellCheck on every script, fails SwiftLint on new
-  findings (older ones are in a baseline), and adds Thread Sanitizer and macOS 15 jobs (both
-  allowed to fail for now). It also checks that every declaration of the macOS 14 deployment
+  findings (older ones are in a baseline), and adds Thread Sanitizer and macOS 15 (Swift 6.2) jobs,
+  both required. It also checks that every declaration of the macOS 14 deployment
   target agrees.
 - Migration tests start from journals at schema V9 through V14. The test helpers poll instead
   of using fixed sleeps, and stop leaving a temporary folder behind on each run.
@@ -213,7 +219,8 @@ First release.
   calendar and On This Day.
 - Mood check-ins, writing rhythm and insights.
 
-[Unreleased]: https://github.com/Eplisium/omega-journal/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Eplisium/omega-journal/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Eplisium/omega-journal/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Eplisium/omega-journal/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Eplisium/omega-journal/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/Eplisium/omega-journal/compare/v1.0.1...v1.0.2

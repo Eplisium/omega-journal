@@ -82,13 +82,13 @@ Or by hand:
 
 Requires macOS 14 Sonoma or later.
 
-**Updates.** Homebrew updates with `brew upgrade`. For the DMG, watch [Releases](https://github.com/Eplisium/omega-journal/releases) for now; the next release adds an optional once-a-day update check (Help › Check for Updates…, off by default, direct download only). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+**Updates.** Homebrew updates with `brew upgrade`. The DMG has an optional once-a-day update check (Settings, or Help › Check for Updates…; off by default, direct download only), or watch [Releases](https://github.com/Eplisium/omega-journal/releases). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
-**Honest about privacy:** some metadata (titles, tags, moods, dates, check-ins) is stored unencrypted so search stays fast, and automatic backups don't include attachment files. See [Privacy and security](#privacy-and-security), the plain-language [security and privacy write-up](docs/security.md), [Backups and recovery](#backups-and-recovery), and [Current limitations](#current-limitations).
+**Honest about privacy:** some metadata (titles, tags, moods, dates, check-ins) is stored unencrypted so search stays fast, and automatic backups don't include attachment files (portable backups do). See [Privacy and security](#privacy-and-security), the plain-language [security and privacy write-up](docs/security.md), [Backups and recovery](#backups-and-recovery), and [Current limitations](#current-limitations).
 
 ## Contents
 
-- [Coming in 1.3](#coming-in-13)
+- [New in 1.3](#new-in-13)
 - [Build from source](#build-from-source)
 - [Workspaces](#workspaces)
 - [Writing and reading](#writing-and-reading)
@@ -105,16 +105,16 @@ Requires macOS 14 Sonoma or later.
 
 This README describes the current source implementation, not a claim that every feature has passed a fresh end-to-end or accessibility audit. Partially integrated features are called out explicitly.
 
-## Coming in 1.3
+## New in 1.3
 
-On `main` now for the next release; [CHANGELOG.md](CHANGELOG.md) lists each item.
+[CHANGELOG.md](CHANGELOG.md) lists each item.
 
 - Ask your journal, on-device writing help and memo transcripts, the Map, Add context, EPUB book export, Apple Journal import, more Shortcuts, app-wide text size, a calmer Today, a native Settings window, and faster search, saving and bulk edits.
 - Portable passphrase backups with attachments, a complete archive export, backups while the app runs with daily/weekly/monthly retention, Undo (⌘Z) for trash/archive/hide/pin/favorite/mood, one reading font and line width for reader and editor, App Lock after idle time and when the Mac locks, Open in New Window, faster typing in long entries, shortcuts that no longer clash with macOS, menu commands that act on the front window, an optional update check for the DMG and local diagnostics.
 
 ## Build from source
 
-Runs on macOS 14 Sonoma or later. Building needs Xcode 26 or later (Swift 6.2+, Swift 6 language mode; includes Swift Testing). On-device AI infrastructure has separate macOS 26/Apple Intelligence requirements and is not yet a complete user workflow.
+Runs on macOS 14 Sonoma or later. Building needs Xcode 26 or later (Swift 6.2+, Swift 6 language mode; includes Swift Testing). Ask your journal, writing help and Foundation Models features need macOS 26 with Apple Intelligence; the rest of the app runs on macOS 14.
 
 ```bash
 git clone https://github.com/Eplisium/omega-journal.git
@@ -368,11 +368,11 @@ Keep an independent, tested recovery strategy for both journal data and attachme
 ### Exports
 
 - **Markdown document:** readable combined journal text and metadata.
-- **JSON (format V6):** entry lifecycle/hidden state and notebook identity; the standard UI export embeds attachments and revision history.
+- **JSON (format V7):** a complete archive: entries with lifecycle/hidden state, attachments, revision history, notebooks, templates, check-ins, habits, tag colours and settings. V6 files still import.
 - **PDF:** journal export, selected-entry export, printing, and year-review PDF.
 - **Markdown folder:** one file per nontrashed entry with front matter plus an attachments folder.
 - **Static website:** self-contained HTML index/entry pages and attachments. Export creates files; it does not publish them online.
-- **Encrypted `.ojenc`:** JSON entry/attachment payload sealed using AES-GCM and a PBKDF2-derived passphrase key. The current encrypted-export path does **not** include revision history.
+- **Encrypted `.ojenc`:** the same complete V7 archive, sealed using AES-GCM and a PBKDF2-derived passphrase key.
 - **Book (EPUB):** the whole journal or the selected entries as an e-book for Apple Books or any e-reader, with images. Trash is never included.
 
 Full entry-backup exports include archive/trash; Markdown-folder and website exports exclude trash. Exports operate on the view model's loaded notebook scope—select **all notebooks** before exporting across notebooks. If authentication is cancelled, hidden entries are omitted rather than exported silently.
