@@ -19,11 +19,17 @@ extension DatabaseManager {
                 return
             }
             var targets: [String] = []
-            while sqlite3_step(stmt) == SQLITE_ROW {
+            let readsBefore = readFailureCount
+            forEachRow(stmt, context: "hardDeleteTrashedEntries") {
                 let id = String(cString: sqlite3_column_text(stmt, 0))
                 if wanted.contains(id) { targets.append(id) }
             }
             sqlite3_finalize(stmt)
+            guard readsBefore == readFailureCount else {
+                flagTransactionFailure()
+                reportError("Couldn't read Trash — nothing was deleted.")
+                return
+            }
             for id in targets { hardDeleteEntry(id: id) }
             deleted = targets.count
         }

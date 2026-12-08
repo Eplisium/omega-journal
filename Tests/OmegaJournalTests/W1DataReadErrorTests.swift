@@ -36,6 +36,100 @@ struct W1DataReadErrorTests {
         #expect(rc == SQLITE_OK)
     }
 
+    @Test("unreadable ciphertext precheck fails closed when it cannot prepare")
+    func bodyPrecheckFailsClosed() {
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ids = Self.seed(db, count: 1)
+        db.finalizeCachedStatements()
+        #expect(db.exec("ALTER TABLE entries RENAME COLUMN body_enc TO body_enc_unavailable;"))
+        let before = db.readFailureCount
+        let state = db.existingBodyState(id: ids[0])
+        #expect(state.unreadable)
+        #expect(db.readFailureCount > before)
+    }
+
+    @Test("ciphertext precheck fails closed when stepping a query fails")
+    func bodyPrecheckStepFailsClosed() {
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ids = Self.seed(db, count: 1)
+        db.finalizeCachedStatements()
+        Self.installBoom(db)
+        #expect(db.exec("CREATE TEMP VIEW entries AS SELECT id, boom() AS body_enc FROM main.entries;"))
+        let before = db.readFailureCount
+        let state = db.existingBodyState(id: ids[0])
+        #expect(state.unreadable)
+        #expect(db.readFailureCount > before)
+        #expect(db.exec("DROP VIEW temp.entries;"))
+    }
+
+    @Test("failed body precheck aborts save and preserves text and tags until retry")
+    func failedPrecheckAbortsSave() throws {
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ids = Self.seed(db, count: 1)
+        let original = try #require(db.fetchEntry(id: ids[0]))
+        let vm = JournalViewModel(database: db)
+        var draft = original
+        draft.body = "replacement body"
+        draft.tags = ["replacement"]
+        db.finalizeCachedStatements()
+        Self.installBoom(db)
+        #expect(db.exec("CREATE TEMP VIEW entries AS SELECT id, boom() AS body_enc FROM main.entries;"))
+        vm.autoSave(draft)
+        vm.flushPendingSave()
+        #expect(vm.hasUnsavedChanges(entryId: draft.id))
+        #expect(db.exec("DROP VIEW temp.entries;"))
+        db.finalizeCachedStatements()
+        let preserved = try #require(db.fetchEntry(id: draft.id))
+        #expect(preserved.body == original.body)
+        #expect(preserved.tags == original.tags)
+        #expect(vm.retryFailedSaves())
+        let saved = try #require(db.fetchEntry(id: draft.id))
+        #expect(saved.body == draft.body)
+        #expect(saved.tags == draft.tags)
+    }
+
+    @Test("FTS query step failures are reported instead of looking like no matches")
+    func ftsStepFailureIsReported() {
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = Self.seed(db, count: 2)
+        Self.installBoom(db)
+        #expect(db.exec("CREATE TEMP VIEW entries AS SELECT * FROM main.entries WHERE boom();"))
+        let before = db.readFailureCount
+        _ = db.ftsRankedIds("Entry")
+        #expect(db.readFailureCount > before)
+        #expect(db.exec("DROP VIEW temp.entries;"))
+    }
+
+    @Test("tag counts report a query step failure")
+    func tagCountStepFailure() {
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        _ = Self.seed(db, count: 2)
+        Self.installBoom(db)
+        #expect(db.exec("CREATE TEMP VIEW entries AS SELECT * FROM main.entries WHERE boom();"))
+        let before = db.readFailureCount
+        _ = db.tagsWithCounts()
+        #expect(db.readFailureCount > before)
+        #expect(db.exec("DROP VIEW temp.entries;"))
+    }
+
+    @Test("empty Trash rolls back when its target read fails")
+    func emptyTrashReadFailure() {
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let ids = Self.seed(db, count: 1)
+        #expect(db.trashEntry(id: ids[0]))
+        Self.installBoom(db)
+        #expect(db.exec("CREATE TEMP VIEW entries AS SELECT * FROM main.entries WHERE boom();"))
+        #expect(db.hardDeleteTrashedEntries(ids: ids) == nil)
+        #expect(db.exec("DROP VIEW temp.entries;"))
+        #expect(db.fetchEntry(id: ids[0])?.isTrashed == true)
+    }
+
     @Test("a reload that can't read keeps the lists and shows fixed wording")
     func reloadFailureKeepsLists() throws {
         let (root, db) = DataSafetyTests.makeDB()

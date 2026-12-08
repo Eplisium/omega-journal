@@ -169,28 +169,29 @@ struct AppCommandHandling: ViewModifier {
         }
         entry.body = IntentEntryCatalog.appending(addition, to: entry.body)
         entry.updatedAt = now
-        // A later retry of an unsaved snapshot must not drop the addition.
-        vm.unsavedSnapshots[entry.id]?.body = entry.body
-        vm.db.saveEntry(entry)
+        let saved = vm.attemptSnapshotWrite(entry)
+        vm.updateSaveStateAfterWrite()
         vm.updateEntry(entry)
         vm.select(entry)
         if wasEditing { vm.startEditing(entry) }
+        guard saved else { return }
         vm.showToast("Added to today's entry")
     }
 
     static func logMood(_ mood: Mood, vm: JournalViewModel, selection: inout SidebarItem?, now: Date = Date()) {
         selection = .all
         if let target = todaysEntry(in: vm, now: now) {
-            vm.setMood(mood, for: target)
+            guard vm.setMood(mood, for: target) else { return }
             vm.select(target)
             vm.showToast("Mood logged: \(mood.label)")
             return
         }
         var entry = vm.createEntry(title: "Mood check-in")
         entry.mood = mood
-        vm.db.saveEntry(entry)
+        let saved = vm.attemptSnapshotWrite(entry)
+        vm.updateSaveStateAfterWrite()
         vm.updateEntry(entry)
-        vm.showToast("Mood logged: \(mood.label)")
+        if saved { vm.showToast("Mood logged: \(mood.label)") }
     }
 }
 

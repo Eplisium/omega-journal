@@ -671,7 +671,8 @@ final class JournalViewModel {
         entry.body = body
         entry.tags = OmegaCore.normalizeTags(tags)
         entry.isHidden = isHidden
-        db.saveEntry(entry)
+        _ = attemptSnapshotWrite(entry)
+        updateSaveStateAfterWrite()
         entries.insert(entry, at: 0)
         if isHidden { hiddenEntries.insert(entry, at: 0) }
         sortInPlace()
@@ -685,16 +686,16 @@ final class JournalViewModel {
 
     func createEntryFromPrompt() {
         let prompt = PromptGenerator.today()
-        createEntry(title: prompt, body: "", tags: ["prompt"])
-        showToast("New entry from today's prompt")
+        let entry = createEntry(title: prompt, body: "", tags: ["prompt"])
+        if !hasUnsavedChanges(entryId: entry.id) { showToast("New entry from today's prompt") }
     }
 
     func createEntry(from template: EntryTemplate) {
         let filled = TemplateExpander.instantiate(
             name: template.name, body: template.body, tags: template.tags,
             context: TemplateContext(date: Date(), prompt: PromptGenerator.today(), moodLabel: Mood.neutral.label))
-        createEntry(title: filled.title, body: filled.body, tags: filled.tags)
-        showToast("Started “\(template.name)”")
+        let entry = createEntry(title: filled.title, body: filled.body, tags: filled.tags)
+        if !hasUnsavedChanges(entryId: entry.id) { showToast("Started “\(template.name)”") }
     }
 
     /// Creates an entry back-dated to a specific day — used by the calendar view.
@@ -708,7 +709,8 @@ final class JournalViewModel {
         let time = cal.dateComponents([.hour, .minute, .second], from: Date())
         entry.createdAt = cal.date(bySettingHour: time.hour ?? 12, minute: time.minute ?? 0, second: time.second ?? 0, of: date) ?? date
         entry.updatedAt = entry.createdAt
-        db.saveEntry(entry)
+        _ = attemptSnapshotWrite(entry)
+        updateSaveStateAfterWrite()
         entries.append(entry)
         sortInPlace()
         if searchResults != nil { refreshQuery() }
@@ -726,7 +728,7 @@ final class JournalViewModel {
             // A copy of a private entry must stay private and in its notebook.
             let copy = createEntry(title: entry.title.isEmpty ? "" : "\(entry.title) (copy)", body: entry.body,
                                    tags: entry.tags, journalId: entry.journalId, isHidden: entry.isHidden)
-            showToast("Duplicated entry")
+            if !hasUnsavedChanges(entryId: copy.id) { showToast("Duplicated entry") }
             return copy
         }
     }
@@ -872,7 +874,7 @@ final class JournalViewModel {
     @discardableResult
     func discardUntouchedDraft() -> Bool {
         guard let draft = editingEntry, isUntouchedNewDraft(draft) else { return false }
-        db.hardDeleteEntry(id: draft.id)
+        guard db.hardDeleteEntry(id: draft.id) else { return false }
         entries.removeAll { $0.id == draft.id }
         searchResults?.removeAll { $0.id == draft.id }
         archivedEntries.removeAll { $0.id == draft.id }
@@ -1060,7 +1062,13 @@ final class JournalViewModel {
         for id in unsavedSnapshots.keys.sorted() {
             guard let snapshot = unsavedSnapshots[id] else { continue }
             let merged: JournalEntry
-            if let stored = db.fetchEntry(id: id) {
+            let readsBefore = db.readFailureCount
+            let stored = db.fetchEntry(id: id)
+            if db.readFailureCount != readsBefore {
+                // A failed read is not proof that the entry was deleted.
+                continue
+            }
+            if let stored {
                 merged = Self.overlayEditorFields(of: snapshot, onto: stored)
             } else if entry(id: id) != nil {
                 merged = snapshot
@@ -1153,12 +1161,11 @@ final class JournalViewModel {
     /// Flushes any pending autosave first so a stale snapshot can't overwrite it.
     func updateBody(_ body: String, for entry: JournalEntry) {
         flushBeforeImmediateMutation()
-        var u = entry
+        guard var u = self.entry(id: entry.id) else { return }
         u.body = body
         u.updatedAt = Date()
-        // The new body supersedes an older unsaved snapshot's body.
-        unsavedSnapshots[u.id]?.body = body
-        if db.saveEntry(u), unsavedSnapshots[u.id]?.title == u.title { unsavedSnapshots[u.id] = nil }
+        // Preserve the reader edit as a retryable snapshot if the write fails.
+        attemptSnapshotWrite(u)
         updateSaveStateAfterWrite()
         updateEntry(u)
         refreshTagCounts()

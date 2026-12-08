@@ -160,7 +160,7 @@ extension DatabaseManager {
         defer { sqlite3_finalize(stmt) }
         bindJournalFilter(stmt, journalId)
         var results: [(String, Int)] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
+        forEachRow(stmt, context: "tagsWithCounts") {
             results.append((
                 String(cString: sqlite3_column_text(stmt, 0)),
                 Int(sqlite3_column_int(stmt, 1))

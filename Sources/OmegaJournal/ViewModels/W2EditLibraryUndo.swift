@@ -71,7 +71,10 @@ extension JournalViewModel {
             showToast(Self.undoMessage(verb: "Restored", count: 0, requested: ids.count))
             return
         }
-        for id in restorable { db.restoreEntry(id: id) }
+        guard db.inTransaction({ for id in restorable { db.restoreEntry(id: id) } }) else {
+            showToast("Couldn't restore entries — nothing was changed", isError: true)
+            return
+        }
         relocateEntries(restorable)
         registerLibraryUndo(restorable.count == 1 ? "Restore Entry" : "Restore Entries") { vm in
             vm.redoTrash(ids: restorable)
@@ -84,6 +87,7 @@ extension JournalViewModel {
         flushBeforeImmediateMutation()
         let trashable = ids.filter { db.fetchEntry(id: $0).map { !$0.isTrashed } == true }
         guard !trashable.isEmpty, db.bulkTrash(ids: trashable) else { return }
+        spotlight.schedulePrivacyReindex(db: db)
         if let selected = selectedEntryId, trashable.contains(selected) { selectedEntryId = nil }
         if let editing = editingEntryId, trashable.contains(editing) { editingEntryId = nil }
         relocateEntries(trashable)
@@ -101,7 +105,10 @@ extension JournalViewModel {
             showToast(Self.undoMessage(verb: archived ? "Archived" : "Unarchived", count: 0, requested: ids.count))
             return
         }
-        for id in changing { db.setArchived(id: id, archived: archived) }
+        guard db.inTransaction({ for id in changing { db.setArchived(id: id, archived: archived) } }) else {
+            showToast("Couldn't change archive state — nothing was changed", isError: true)
+            return
+        }
         if let selected = selectedEntryId, changing.contains(selected) { selectedEntryId = nil }
         relocateEntries(changing)
         registerLibraryUndo(archived ? "Archive" : "Unarchive") { vm in

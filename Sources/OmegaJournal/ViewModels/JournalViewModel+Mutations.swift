@@ -17,35 +17,43 @@ extension JournalViewModel {
 
     func togglePin(_ entry: JournalEntry) {
         flushBeforeImmediateMutation()
-        var u = entry; u.isPinned.toggle(); u.updatedAt = Date()
-        db.saveEntry(u)
+        guard var u = self.entry(id: entry.id) else { return }
+        let was = u.isPinned
+        u.isPinned.toggle(); u.updatedAt = Date()
+        guard db.saveEntry(u) else { return }
         updateEntry(u)
-        let id = u.id, was = entry.isPinned
+        let id = u.id
         registerLibraryUndo(u.isPinned ? "Pin" : "Unpin") { $0.undoSetPinned(id: id, pinned: was) }
         showToast(u.isPinned ? "Pinned" : "Unpinned")
     }
 
     func toggleFavorite(_ entry: JournalEntry) {
         flushBeforeImmediateMutation()
-        var u = entry; u.isFavorite.toggle(); u.updatedAt = Date()
-        db.saveEntry(u)
+        guard var u = self.entry(id: entry.id) else { return }
+        let was = u.isFavorite
+        u.isFavorite.toggle(); u.updatedAt = Date()
+        guard db.saveEntry(u) else { return }
         updateEntry(u)
-        let id = u.id, was = entry.isFavorite
+        let id = u.id
         registerLibraryUndo(u.isFavorite ? "Favorite" : "Unfavorite") { $0.undoSetFavorite(id: id, favorite: was) }
         showToast(u.isFavorite ? "Added to favorites" : "Removed from favorites")
     }
 
-    func setMood(_ mood: Mood, for entry: JournalEntry) {
+    @discardableResult
+    func setMood(_ mood: Mood, for entry: JournalEntry) -> Bool {
         flushBeforeImmediateMutation()
-        var u = entry; u.mood = mood; u.updatedAt = Date()
+        guard var u = self.entry(id: entry.id) else { return false }
+        let previous = u.mood
+        u.mood = mood; u.updatedAt = Date()
+        guard db.saveEntry(u) else { return false }
         // A later retry of an unsaved snapshot must not revert this mood.
         unsavedSnapshots[u.id]?.mood = mood
-        db.saveEntry(u)
         updateEntry(u)
-        if entry.mood != mood {
-            let id = u.id, previous = entry.mood
+        if previous != mood {
+            let id = u.id
             registerLibraryUndo("Change Mood") { $0.undoSetMood(id: id, mood: previous) }
         }
+        return true
     }
 
     // MARK: - Targeted refresh
@@ -117,7 +125,8 @@ extension JournalViewModel {
         // letting it fire later would overwrite deleted_at and resurrect the
         // entry, and cancelling it would lose the edit. Save it now, THEN trash.
         flushBeforeImmediateMutation()
-        db.trashEntry(id: entry.id)
+        guard db.trashEntry(id: entry.id) else { return }
+        spotlight.schedulePrivacyReindex(db: db)
         if selectedEntryId == entry.id { selectedEntryId = nil }
         if editingEntryId == entry.id { editingEntryId = nil }
         relocateEntries([entry.id])
@@ -129,7 +138,7 @@ extension JournalViewModel {
 
     func restoreFromTrash(_ entry: JournalEntry) {
         flushBeforeImmediateMutation()
-        db.restoreEntry(id: entry.id)
+        guard db.restoreEntry(id: entry.id) else { return }
         if selectedEntryId == entry.id { selectedEntryId = nil }
         if editingEntryId == entry.id { editingEntryId = nil }
         relocateEntries([entry.id])
@@ -140,7 +149,11 @@ extension JournalViewModel {
 
     func deleteForever(_ entry: JournalEntry) {
         flushBeforeImmediateMutation()
-        db.hardDeleteEntry(id: entry.id)
+        guard !hasUnsavedChanges(entryId: entry.id) else {
+            showToast("Can't delete an entry with unsaved changes. Retry saving first.", isError: true)
+            return
+        }
+        guard db.hardDeleteEntry(id: entry.id) else { return }
         entries.removeAll { $0.id == entry.id }
         searchResults?.removeAll { $0.id == entry.id }
         archivedEntries.removeAll { $0.id == entry.id }
@@ -158,6 +171,10 @@ extension JournalViewModel {
     func emptyTrash() {
         flushBeforeImmediateMutation()
         let ids = trashedEntries.map(\.id)
+        guard !ids.contains(where: { hasUnsavedChanges(entryId: $0) }) else {
+            showToast("Can't empty Trash while an entry has unsaved changes. Retry saving first.", isError: true)
+            return
+        }
         guard let count = db.hardDeleteTrashedEntries(ids: ids) else {
             showToast("Couldn't empty Trash — nothing was deleted", isError: true)
             reload()
@@ -174,7 +191,7 @@ extension JournalViewModel {
         guard !entry.isTrashed else { return }
         flushBeforeImmediateMutation()
         let newValue = !entry.isArchived
-        db.setArchived(id: entry.id, archived: newValue)
+        guard db.setArchived(id: entry.id, archived: newValue) else { return }
         if selectedEntryId == entry.id { selectedEntryId = nil }
         relocateEntries([entry.id])
         if newValue { pushUndo(.unarchive(ids: [entry.id])) }
@@ -198,7 +215,8 @@ extension JournalViewModel {
 
     func applyHidden(_ entry: JournalEntry, hidden: Bool) {
         flushBeforeImmediateMutation()
-        db.setHidden(id: entry.id, hidden: hidden)
+        guard db.setHidden(id: entry.id, hidden: hidden) else { return }
+        if hidden { spotlight.schedulePrivacyReindex(db: db) }
         // Close editor if hiding, but keep the entry selected so the card
         // stays visible (masked) in the list.
         if hidden && editingEntryId == entry.id { editingEntryId = nil }
@@ -250,6 +268,7 @@ extension JournalViewModel {
             reload()
             return
         }
+        spotlight.schedulePrivacyReindex(db: db)
         if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
         if let editing = editingEntryId, ids.contains(editing) { editingEntryId = nil }
         pushUndo(.restoreTrashed(ids: ids))
@@ -272,7 +291,10 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        for id in ids { db.setArchived(id: id, archived: true) }
+        guard db.inTransaction({ for id in ids { db.setArchived(id: id, archived: true) } }) else {
+            showToast("Couldn't archive the selection — nothing was changed", isError: true)
+            return
+        }
         pushUndo(.unarchive(ids: ids))
         registerLibraryUndo("Archive") { $0.undoSetArchived(ids: ids, archived: false) }
         clearBulkSelection()
@@ -287,7 +309,10 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        for id in ids { db.setArchived(id: id, archived: false) }
+        guard db.inTransaction({ for id in ids { db.setArchived(id: id, archived: false) } }) else {
+            showToast("Couldn't unarchive the selection — nothing was changed", isError: true)
+            return
+        }
         if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
         registerLibraryUndo("Unarchive") { $0.undoSetArchived(ids: ids, archived: true) }
         clearBulkSelection()
@@ -302,7 +327,10 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        for id in ids { db.restoreEntry(id: id) }
+        guard db.inTransaction({ for id in ids { db.restoreEntry(id: id) } }) else {
+            showToast("Couldn't restore the selection — nothing was changed", isError: true)
+            return
+        }
         if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
         registerLibraryUndo(ids.count == 1 ? "Restore Entry" : "Restore Entries") { $0.redoTrash(ids: ids) }
         clearBulkSelection()
@@ -319,7 +347,14 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        for id in ids { db.hardDeleteEntry(id: id) }
+        guard !ids.contains(where: { hasUnsavedChanges(entryId: $0) }) else {
+            showToast("Can't delete entries with unsaved changes. Retry saving first.", isError: true)
+            return
+        }
+        guard db.inTransaction({ for id in ids { db.hardDeleteEntry(id: id) } }) else {
+            showToast("Couldn't delete the selection — nothing was deleted", isError: true)
+            return
+        }
         if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
         if let editing = editingEntryId, ids.contains(editing) { editingEntryId = nil }
         clearBulkSelection()

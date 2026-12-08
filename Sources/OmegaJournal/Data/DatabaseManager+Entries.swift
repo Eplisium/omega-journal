@@ -194,8 +194,15 @@ extension DatabaseManager {
         bindText(stmt, index: 1, value: ftsQuery)
         bindJournalFilter(stmt, journalId)
         var ids: [String] = []
-        while sqlite3_step(stmt) == SQLITE_ROW { ids.append(String(cString: sqlite3_column_text(stmt, 0))) }
-        return ids
+        while true {
+            switch sqlite3_step(stmt) {
+            case SQLITE_ROW: ids.append(String(cString: sqlite3_column_text(stmt, 0)))
+            case SQLITE_DONE: return ids
+            default:
+                noteReadFailure(#function)
+                return []
+            }
+        }
     }
 
     /// The rows `ids`, assembled exactly like a list fetch (junction tags,
@@ -480,12 +487,24 @@ extension DatabaseManager {
 
     /// Stored ciphertext for the row, and whether it is currently decryptable.
     func existingBodyState(id: String) -> (exists: Bool, unreadable: Bool) {
-        let row: (exists: Bool, sealed: Data?)? = withCachedStatement("SELECT body_enc FROM entries WHERE id = ?;") { stmt in
+        var stepFailed = false
+        let row: (exists: Bool, sealed: Data?)? = withCachedRead("SELECT body_enc FROM entries WHERE id = ?;") { stmt in
             bindText(stmt, index: 1, value: id)
-            guard sqlite3_step(stmt) == SQLITE_ROW else { return (false, nil) }
-            return (true, blobAt(stmt, index: 0))
+            switch sqlite3_step(stmt) {
+            case SQLITE_ROW: return (true, blobAt(stmt, index: 0))
+            case SQLITE_DONE: return (false, nil)
+            default:
+                noteReadFailure(#function)
+                stepFailed = true
+                return (true, nil)
+            }
         }
-        guard let row, row.exists else { return (false, false) }
+        guard let row, !stepFailed else {
+            // A failed precheck must never permit a write to replace ciphertext.
+            flagTransactionFailure()
+            return (true, true)
+        }
+        guard row.exists else { return (false, false) }
         guard let sealed = row.sealed else { return (true, false) }
         // The exact bytes decrypted before are readable; skip the AES pass.
         if let cached = bodyCache[id], cached.sealed == sealed { return (true, false) }
@@ -497,7 +516,14 @@ extension DatabaseManager {
         // The editor's count (stamp stripped, markdown word rules), so goals,
         // the goal ring and "sort by words" agree with what the user sees.
         let wordCount = entry.wordCount // memoized JournalEntry.countWords(body)
+        let readFailuresBefore = readFailureCount
         let existing = existingBodyState(id: entry.id)
+        // Do not attempt any upsert, tag or FTS writes if the precheck failed.
+        guard readFailureCount == readFailuresBefore else {
+            reportError("Save failed: could not check the stored entry. Please retry.")
+            flagTransactionFailure()
+            return
+        }
         // Never replace ciphertext we cannot read: an unreadable body loads as
         // "" and re-saving that would destroy the only copy. Metadata changes
         // still go through; the body/word_count columns are left untouched.
@@ -587,7 +613,8 @@ extension DatabaseManager {
     }
 
     /// Moves an entry to the trash. Recoverable for `trashRetentionDays`.
-    func trashEntry(id: String) {
+    @discardableResult
+    func trashEntry(id: String) -> Bool {
         execChecked("UPDATE entries SET deleted_at = ? WHERE id = ?;", context: "Move to trash failed") { stmt in
             sqlite3_bind_double(stmt, 1, Date().timeIntervalSince1970)
             bindText(stmt, index: 2, value: id)
@@ -595,20 +622,23 @@ extension DatabaseManager {
     }
 
     /// Pulls an entry back out of the trash.
-    func restoreEntry(id: String) {
+    @discardableResult
+    func restoreEntry(id: String) -> Bool {
         execChecked("UPDATE entries SET deleted_at = NULL WHERE id = ?;", context: "Restore failed") { stmt in
             bindText(stmt, index: 1, value: id)
         }
     }
 
-    func setArchived(id: String, archived: Bool) {
+    @discardableResult
+    func setArchived(id: String, archived: Bool) -> Bool {
         execChecked("UPDATE entries SET is_archived = ? WHERE id = ?;", context: "Archive failed") { stmt in
             sqlite3_bind_int(stmt, 1, archived ? 1 : 0)
             bindText(stmt, index: 2, value: id)
         }
     }
 
-    func setHidden(id: String, hidden: Bool) {
+    @discardableResult
+    func setHidden(id: String, hidden: Bool) -> Bool {
         execChecked("UPDATE entries SET is_hidden = ? WHERE id = ?;", context: "Hide failed") { stmt in
             sqlite3_bind_int(stmt, 1, hidden ? 1 : 0)
             bindText(stmt, index: 2, value: id)
@@ -617,13 +647,22 @@ extension DatabaseManager {
 
     /// Irreversibly removes an entry, its attachments and its search index rows.
     /// Runs as one transaction so a crash can never leave half an entry behind.
-    func hardDeleteEntry(id: String) {
+    /// When nested, success means accepted into the outer transaction, not committed;
+    /// callers must wait for the outermost commit before updating UI or reporting success.
+    @discardableResult
+    func hardDeleteEntry(id: String) -> Bool {
         beginTransaction()
-        defer { endTransaction() }
         // Attachment files are removed only AFTER the outermost COMMIT (see
         // deleteAttachment / pendingFileRemovals): a rolled-back delete must
         // not have already destroyed the files its restored rows point at.
-        for attachment in fetchAttachments(entryId: id) {
+        let readsBefore = readFailureCount
+        let attachments = fetchAttachments(entryId: id)
+        guard readFailureCount == readsBefore else {
+            flagTransactionFailure()
+            reportError("Delete entry failed: could not read its attachments.")
+            return endTransaction()
+        }
+        for attachment in attachments {
             deleteAttachment(id: attachment.id)
         }
         execChecked("DELETE FROM entries WHERE id = ?;", context: "Delete entry failed") { stmt in
@@ -631,6 +670,7 @@ extension DatabaseManager {
         }
         removeFTS(entryId: id)
         forgetCachedBody(id: id)
+        return endTransaction()
     }
 
     // MARK: - Bulk operations (one transaction each)
