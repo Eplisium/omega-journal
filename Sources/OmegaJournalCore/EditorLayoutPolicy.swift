@@ -62,10 +62,3 @@ public enum EditorLayoutPolicy {
         }
     }
 }
-
-/// Footer save indicator. The save state stays visible in every editor mode,
-/// including Zen (it used to be replaced by an "exit zen" hint there).
-public enum EditorSaveIndicator {
-    public static func label(isPending: Bool) -> String { isPending ? "Saving…" : "Saved" }
-    public static func accessibilityLabel(isPending: Bool) -> String { isPending ? "Saving" : "All changes saved" }
-}

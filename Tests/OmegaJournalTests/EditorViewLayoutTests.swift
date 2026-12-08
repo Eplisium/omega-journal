@@ -160,11 +160,4 @@ struct EditorViewLayoutTests {
         #expect(f.minX >= -0.5 && f.maxX <= width + 0.5, "save state clipped: \(f) in \(width)")
         _ = window
     }
-
-    @Test("save indicator wording")
-    func saveIndicatorWording() {
-        #expect(EditorSaveIndicator.label(isPending: true) == "Saving…")
-        #expect(EditorSaveIndicator.label(isPending: false) == "Saved")
-        #expect(EditorSaveIndicator.accessibilityLabel(isPending: false) == "All changes saved")
-    }
 }
