@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import Darwin
 import OmegaJournalCore
 
 extension DatabaseManager {
@@ -23,7 +24,65 @@ extension DatabaseManager {
 
     var schemaVersion: Int { getSchemaVersion() }
 
+    static let migrationCleanupKey = "internal_privacy_cleanup_pending_v1"
+
+    /// Read the marker without treating an SQL error as an absent marker.
+    func migrationPrivacyCleanupPending() -> Bool? {
+        guard let stmt = prepareRead("SELECT value FROM settings WHERE key = ?;") else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        bindText(stmt, index: 1, value: Self.migrationCleanupKey)
+        switch sqlite3_step(stmt) {
+        case SQLITE_DONE: return false
+        case SQLITE_ROW:
+            guard let value = sqlite3_column_text(stmt, 0) else { return nil }
+            return String(cString: value) == "1"
+        default:
+            noteReadFailure(#function)
+            return nil
+        }
+    }
+
+    /// Call outside a transaction. The marker stays set on any failure.
+    func completeMigrationPrivacyCleanup(vacuum: () -> Bool, checkpoint: () -> Bool) -> Bool {
+        guard vacuum(), checkpoint() else { return false }
+        return setSetting(Self.migrationCleanupKey, value: "0")
+    }
+
+    /// nil on failure, never treating an unreadable schema as a new journal.
+    private func migrationHasEntriesTable() -> Bool? {
+        guard let stmt = prepareRead("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'entries';") else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        switch sqlite3_step(stmt) {
+        case SQLITE_ROW: return true
+        case SQLITE_DONE: return false
+        default:
+            noteReadFailure(#function)
+            return nil
+        }
+    }
+
     func runMigrations() {
+        // The sidecar lock serializes cooperating processes across the version
+        // check, individual migrations, VACUUM and checkpoint. Old app versions
+        // and external SQLite clients do not honor it; SQLite still arbitrates
+        // access and a blocked checkpoint is treated as incomplete.
+        let canonical = URL(fileURLWithPath: dbPath).standardizedFileURL.resolvingSymlinksInPath().path
+        let lockFD = open(canonical + ".migration.lock", O_CREAT | O_RDWR | O_NOFOLLOW, mode_t(0o600))
+        guard lockFD >= 0 else {
+            enterReadOnlyMode("Could not lock the journal for its safety checks. Reopen it to retry.")
+            return
+        }
+        defer { close(lockFD) }
+        guard flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
+            enterReadOnlyMode("Another Omega Journal process is upgrading this journal. Reopen it to retry.")
+            return
+        }
+        defer { flock(lockFD, LOCK_UN) }
+        guard exec("PRAGMA synchronous=FULL;") else {
+            enterReadOnlyMode("Could not enable durable journal upgrade writes. Reopen it to retry.")
+            return
+        }
+        defer { _ = exec("PRAGMA synchronous=NORMAL;") }
         guard exec("""
             CREATE TABLE IF NOT EXISTS schema_version (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -42,6 +101,21 @@ extension DatabaseManager {
         if current > target {
             enterReadOnlyMode("This journal was created by a newer version of Omega Journal (schema \(current), this app supports \(target)). It was opened read-only; update the app to edit it.")
             return
+        }
+        guard let hasEntriesTable = migrationHasEntriesTable() else {
+            enterReadOnlyMode("Could not check the journal schema. Reopen it to retry.")
+            return
+        }
+        let isNewJournal = current == 0 && !hasEntriesTable
+
+        // A previous run may have committed a privacy migration before it was
+        // interrupted. This is checked even when the schema is already current.
+        if current >= 8 {
+            guard let pending = migrationPrivacyCleanupPending() else {
+                enterReadOnlyMode("Could not check journal cleanup status. Reopen it to retry.")
+                return
+            }
+            if pending && !runPendingMigrationPrivacyCleanup() { return }
         }
         if current == target { return }
 
@@ -66,29 +140,45 @@ extension DatabaseManager {
             }
         }
 
-        var needsVacuum = false
         for m in migrations where current < m.version {
             beginTransaction()
             var ok = m.run()
+            // The privacy cleanup obligation commits atomically with each
+            // migration that can leave old plaintext pages behind.
+            if ok && !isNewJournal && (m.version == 8 || m.version == 13) {
+                ok = setSetting(Self.migrationCleanupKey, value: "1")
+            }
             if ok { ok = setSchemaVersion(m.version) }
             if !ok { flagTransactionFailure() }
             let committed = endTransaction()
             if !ok || !committed {
-                enterReadOnlyMode("Upgrading the journal to schema V\(m.version) failed and was rolled back; your data is unchanged. The journal opened read-only. A pre-upgrade snapshot is in the backups folder.")
+                enterReadOnlyMode("Upgrading the journal to schema V\(m.version) failed; that step was rolled back, but earlier steps may have completed. The journal opened read-only. Check for a pre-upgrade snapshot in the backups folder.")
                 return
             }
-            // V8 (bodies encrypted) and V13 (stale FTS postings purged) leave
-            // the old plaintext in free pages until the file is rewritten.
-            if m.version == 8 || m.version == 13 { needsVacuum = true }
         }
-        if needsVacuum {
-            // VACUUM rewrites the database so the old bodies are physically
-            // gone; the TRUNCATE checkpoint then folds the rewrite into the
-            // main file and empties the -wal (whose stale frames could still
-            // hold old pages). Neither can run inside a transaction.
+        if !isNewJournal {
+            guard let pending = migrationPrivacyCleanupPending() else {
+                enterReadOnlyMode("Could not check journal cleanup status. Reopen it to retry.")
+                return
+            }
+            if pending && !runPendingMigrationPrivacyCleanup() { return }
+        }
+    }
+
+    /// Complete the pending V8/V13 rewrite only after a successful truncate
+    /// checkpoint. A busy reader keeps the marker set for the next open.
+    private func runPendingMigrationPrivacyCleanup() -> Bool {
+        let done = completeMigrationPrivacyCleanup(vacuum: {
             exec("VACUUM;")
-            exec("PRAGMA wal_checkpoint(TRUNCATE);")
+        }, checkpoint: {
+            var logFrames: Int32 = 0
+            var checkpointed: Int32 = 0
+            return sqlite3_wal_checkpoint_v2(db, nil, SQLITE_CHECKPOINT_TRUNCATE, &logFrames, &checkpointed) == SQLITE_OK
+        })
+        if !done {
+            enterReadOnlyMode("Journal privacy cleanup could not finish; earlier upgrade steps may already be complete. Close other journal processes and reopen to retry.")
         }
+        return done
     }
 
     func tableExists(_ name: String) -> Bool {

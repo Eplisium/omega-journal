@@ -79,10 +79,11 @@ extension DatabaseManager {
     static let archiveTables = ["journals", "templates", "metrics", "entry_metrics", "habits", "habit_log"]
 
     /// Settings that must not travel: device paths/bookmarks, backup
-    /// bookkeeping, and anything sealed with this Mac's key or quoting entry
-    /// text (recent searches).
+    /// bookkeeping, this database file's own upgrade bookkeeping, and anything
+    /// sealed with this Mac's key or quoting entry text (recent searches).
     static let nonPortableSettingKeys: Set<String> = [
         backupFolderKey, backupFolderBookmarkKey, "lastBackupDate", RecentSearches.settingKey,
+        migrationCleanupKey,
     ]
 
     static func isPortableSetting(key: String, value: String) -> Bool {
