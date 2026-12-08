@@ -133,8 +133,10 @@ Code: [`ContextService.swift`](../Sources/OmegaJournal/Services/ContextService.s
 ## Backups and recovery
 
 - An encrypted backup of the database is made at most once a day (also while the app keeps
-  running), kept 7 daily, 4 weekly and 12 monthly. The copy is built in memory and encrypted
-  before it is written, so no plaintext database copy lands on disk.
+  running), kept 7 daily, 4 weekly and 12 monthly. Normally the copy is built in memory and
+  encrypted before it is written. If the in-memory route is unavailable, a temporary plaintext
+  SQLite copy is made in a private folder and removed after use; a crash may leave it there until
+  cleanup on a later launch. The backup file itself is encrypted.
 - **Backups made with the Keychain key open only on this Mac with this key.** To move your
   journal to another Mac, or to keep a copy you can recover from anywhere, use a portable
   backup (`.ojbackup`) or a passphrase export (`.ojenc`). If you forget the passphrase, there is no way to recover it.

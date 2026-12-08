@@ -5,7 +5,8 @@
 # Deliberately `only_rules`: the codebase has its own consistent style, and style rules
 # (identifier_name, line_length, trailing_comma, ...) would only produce churn. Every rule
 # here flags something that can be a real bug, a leak, a crash or an accessibility gap.
-# CI runs this as a non-blocking report (see .github/workflows/ci.yml, job "lint").
+# CI runs it with `--strict --baseline scripts/swiftlint-baseline.json` (.github/workflows/ci.yml,
+# job "lint"): a new finding fails the build; fix it rather than growing the baseline.
 #
 # Tests/.swiftlint.yml relaxes force_try for test code.
 

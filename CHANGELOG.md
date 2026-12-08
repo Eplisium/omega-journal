@@ -89,13 +89,24 @@ Everything under **Unreleased** is on `main` for the next release.
 - Suggested titles use sentence case.
 - Cancelling a transcription stops it and removes its temporary audio.
 - Done on a new entry that has only added context no longer keeps an empty entry.
-- Backups never write an unencrypted copy of the database to disk, even for a moment.
+- Backups are built in memory and encrypted before they are written, so no unencrypted copy of the
+  database lands in the backups folder.
 - Exports say so when an entry or attachment couldn't be read, instead of reporting success.
 - Restoring after a failed close no longer deletes the live journal's write-ahead log.
 - Recent searches are stored encrypted.
 - Toasts are announced to VoiceOver, and the remaining unlabelled buttons have labels.
 - `omegajournal:` links without `//` (such as `omegajournal:on-this-day`) open the right view on
   macOS 15.
+- When a pin, favorite, mood, archive, hide, trash, restore or delete can't be written, the entry
+  stays as it was and the app says so, instead of showing a change that didn't happen. Actions on
+  a selection apply to every entry or to none.
+- A new entry, a reader edit or a Shortcut that couldn't be saved is kept and retried, and the
+  Shortcut no longer reports success. An entry with unsaved changes can't be permanently deleted
+  until it has been saved.
+- Spotlight titles (if you turned them on): hiding or trashing an entry removes its title straight
+  away. A removal that fails is retried, also after a relaunch and after you turn the option off.
+- The clean-up that scrubs old unencrypted text from the database file after an upgrade is
+  finished on a later launch if it was interrupted.
 
 ### Performance
 

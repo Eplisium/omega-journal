@@ -84,7 +84,7 @@ Schema fixtures for V9–V14 live in `Tests/OmegaJournalTests/Fixtures/migration
 ## Architecture
 
 ```
-Sources/OmegaJournalCore/   Pure logic only, ~65 files: search grammar and FTS sanitizer,
+Sources/OmegaJournalCore/   Pure logic only, ~75 files: search grammar and FTS sanitizer,
                             Markdown, import parsers, export formats, smart folders,
                             stats/streaks, layout policies, PassphraseVault,
                             W2EngUpdatePolicy. No AppKit, no DB.
@@ -98,8 +98,11 @@ Sources/OmegaJournal/       SwiftUI app: App/, Data/ (DatabaseManager = all SQL)
 - **Autosave race rule (critical):** the 700ms debounced autosave (`JournalViewModel.autoSave`) holds a full pre-mutation entry snapshot. EVERY immediate mutation — pin, favorite, mood, archive, hide, plus the trash/bulk paths — must call `flushBeforeImmediateMutation()` (or cancel the debounce) FIRST, or the stale snapshot lands after the mutation and silently reverts it. `AutosaveFlushAndRoundTripTests.pendingAutosaveCannotRevertImmediateMutations` guards pin/archive/hide.
 - `stopEditing()` persists the pending autosave itself before clearing `editingEntryId` — the `EditorView.onDisappear` flush runs too late (id already nil) and cannot be relied on.
 - Multi-statement mutations (`saveEntry`, `hardDeleteEntry`, `renameTag`, `deleteTag`, `reconcileTagStorage`, `rebuildFTS`) run inside re-entrant `beginTransaction`/`endTransaction` blocks in `DatabaseManager`. Statement failures flag the transaction so the outermost unwind rolls back instead of committing a partial write. New multi-statement mutations must do the same.
-- JSON export format (currently `ExportManager.formatVersion`, 6): v3 added optional `isHidden` (older files still import; hidden state must round-trip — backups never unhide private entries).
+- JSON export format (currently `ExportManager.formatVersion`, 7): v3 added optional `isHidden` (older files still import; hidden state must round-trip — backups never unhide private entries).
 - Schema migrations live as sequential `migrateToVN()` functions in `Data/DatabaseManager+Migrations.swift` (plus the `+RevisionsMigration`, `+OrganizationMigration` and `+CheckinMigration` files), tracked in the `schema_version` table (see `DatabaseManager.currentSchemaVersion`). Migrations run against real user data — they must be idempotent. New schema change = add the next `migrateToVN()` and bump the constant.
+- `runMigrations()` holds an exclusive `flock` on `<database>.migration.lock` for the whole pass; a busy lock opens the journal read-only for that session. V8 and V13 leave old plaintext in free pages, so each commits `DatabaseManager.migrationCleanupKey` = `1` in its own transaction and the VACUUM + truncating checkpoint that clears it is retried on every open until it succeeds (`MigrationPrivacyCleanupSafetyTests`). A new migration that removes plaintext must set the same marker. The marker is listed in `nonPortableSettingKeys` and never exported.
+- Write failures must not look like success: check the `Bool` every `DatabaseManager` write returns before patching published state, registering undo or showing a toast; run multi-row changes through `db.inTransaction { }` so they apply to all rows or none; create/append paths go through `attemptSnapshotWrite` so a failed write stays as a retryable snapshot. Never permanently delete an entry that has an unsaved snapshot. `BackendMutationSafetyTests` guards these.
+- Spotlight (`Services/SpotlightIndexer.swift`, opt-in, titles of non-hidden entries only): operations run one at a time in a chain, the index cache is updated only after CoreSpotlight accepts a change, and a failed or owed domain purge is kept as a token in UserDefaults and retried, also after relaunch and after opting out. After a successful hide, trash or delete call `spotlight.schedulePrivacyReindex(db:)`, not `scheduleReindex`. While the option is off and no purge is owed, nothing calls CoreSpotlight (`SpotlightSafetyTests`).
 - Tests may `@testable import OmegaJournal` (the executable target) because the test target depends on both targets.
 
 ## Tag storage (dual store — handle with care)
