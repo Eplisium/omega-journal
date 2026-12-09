@@ -186,6 +186,9 @@ final class DatabaseManager {
     }
 
     static func defaultPaths() -> (db: String, attachments: String, isTest: Bool) {
+        // A test runner that has not chosen a test journal gets a throwaway
+        // one here, never the journal in Application Support.
+        TestRunnerIsolation.ensure()
         let fileManager = FileManager.default
         // Application Support as THIS process sees it: the real folder when
         // unsandboxed, the container's when sandboxed.
@@ -202,6 +205,10 @@ final class DatabaseManager {
             legacyDir: sandboxed ? AppEnvironment.legacyJournalDirectory : ownDir,
             containerDir: sandboxed ? ownDir : AppEnvironment.containerJournalDirectory,
             fileExists: { fileManager.fileExists(atPath: $0) })
+        // Last line of defence: a test runner stops here rather than open
+        // (and write test rows into) the journal in Application Support.
+        precondition(paths.isTest || !BiometricAuth.isTestRunnerProcess,
+                     "A test runner resolved the real journal location; refusing to open it.")
         // An explicit, test-only override keeps lifecycle integration tests
         // completely isolated from a person's real journal database.
         try? fileManager.createDirectory(atPath: paths.directory, withIntermediateDirectories: true)
