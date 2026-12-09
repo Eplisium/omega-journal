@@ -7,13 +7,59 @@ import OmegaJournalCore
 // Every function here reads `scopedAnalyticsEntries` / `reflectionEntries`, which already exclude
 // hidden entries unless the user opted in AND is biometrically unlocked.
 
-struct ThemeSnapshot: Equatable {
+nonisolated struct ThemeSnapshot: Equatable, Sendable {
     var keywords: [KeywordCount] = []
     /// -1…1 average NLTagger sentiment, nil when nothing could be scored.
     var averageSentiment: Double?
     var positiveDays = 0
     var negativeDays = 0
     var analyzedEntries = 0
+
+    init() {}
+
+    init(_ summary: TextInsights.ThemeSummary) {
+        keywords = summary.keywords
+        averageSentiment = summary.averageSentiment
+        positiveDays = summary.positiveEntries
+        negativeDays = summary.negativeEntries
+        analyzedEntries = summary.analyzedEntries
+    }
+
+    /// Entries read for themes: the most recent ones.
+    static let entryLimit = 300
+
+    /// Runs the NaturalLanguage pass OFF the main actor. It costs about 2 ms
+    /// per entry, and Insights used to run it on the main thread every time
+    /// the period changed: a visible stall that grew with the journal.
+    /// Returns nil when the surrounding task was cancelled (the period or the
+    /// entries changed again), so a stale answer is never shown.
+    @concurrent static func compute(texts: [String]) async -> ThemeSnapshot? {
+        TextInsights.themeSummary(of: texts, isCancelled: { Task.isCancelled }).map(ThemeSnapshot.init)
+    }
+}
+
+/// The last few theme results, so returning to Insights or to a period
+/// already looked at shows its themes at once instead of re-reading every
+/// entry. Keyed by the content fingerprint of the included entries AND by
+/// whether private entries were readable, so a result derived while unlocked
+/// can never answer for the locked scope.
+struct InsightsThemeCache {
+    struct Key: Hashable {
+        let fingerprint: Int
+        let privateLocked: Bool
+    }
+
+    static let capacity = 6
+    private var values: [Key: ThemeSnapshot] = [:]
+    /// Oldest first.
+    private var order: [Key] = []
+
+    func value(for key: Key) -> ThemeSnapshot? { values[key] }
+
+    mutating func store(_ snapshot: ThemeSnapshot, for key: Key) {
+        if values.updateValue(snapshot, forKey: key) == nil { order.append(key) }
+        while order.count > Self.capacity { values[order.removeFirst()] = nil }
+    }
 }
 
 struct CheckinCorrelationRow: Identifiable, Equatable {
@@ -46,18 +92,21 @@ extension JournalViewModel {
         CheckinStats.moodByTag(source.map { ($0.mood.rawValue, $0.tags) })
     }
 
-    /// On-device NaturalLanguage themes + sentiment. Capped to the 300 most recent entries.
+    /// What the theme pass reads: title + body of the most recent entries.
+    func themeTexts(for source: [JournalEntry]) -> [String] {
+        source.sorted { $0.createdAt > $1.createdAt }.prefix(ThemeSnapshot.entryLimit)
+            .map { [$0.title, $0.body].filter { !$0.isEmpty }.joined(separator: ". ") }
+    }
+
+    /// On-device NaturalLanguage themes + sentiment, synchronously (tests,
+    /// tools). Views use `ThemeSnapshot.compute(texts:)`, which runs off the
+    /// main actor.
     func themeSnapshot(for source: [JournalEntry]) -> ThemeSnapshot {
-        let recent = source.sorted { $0.createdAt > $1.createdAt }.prefix(300)
-        let texts = recent.map { [$0.title, $0.body].filter { !$0.isEmpty }.joined(separator: ". ") }
-        var snap = ThemeSnapshot()
-        snap.keywords = TextInsights.topKeywords(in: texts, limit: 24)
-        let scores = texts.compactMap { TextInsights.sentiment(of: $0) }
-        snap.analyzedEntries = scores.count
-        snap.averageSentiment = scores.isEmpty ? nil : scores.reduce(0, +) / Double(scores.count)
-        snap.positiveDays = scores.filter { TextInsights.band($0) == .positive }.count
-        snap.negativeDays = scores.filter { TextInsights.band($0) == .negative }.count
-        return snap
+        TextInsights.themeSummary(of: themeTexts(for: source)).map(ThemeSnapshot.init) ?? ThemeSnapshot()
+    }
+
+    func themeCacheKey(fingerprint: Int) -> InsightsThemeCache.Key {
+        InsightsThemeCache.Key(fingerprint: fingerprint, privateLocked: hiddenLocked)
     }
 
     /// Mood vs each check-in metric (sleep, energy, stress, custom).

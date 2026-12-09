@@ -104,6 +104,9 @@ final class JournalViewModel {
     // Reflection scope
     var analyticsPeriod: AnalyticsPeriod = .thirtyDays
     var analyticsVisibility: AnalyticsVisibility = .visibleOnly
+    /// Recent Insights theme results (see `InsightsThemeCache`). Written from
+    /// a view task, never read by a view body, so it stays untracked.
+    @ObservationIgnored var insightsThemeCache = InsightsThemeCache()
 
     // UI state
     var editorMode: EditorMode = .write

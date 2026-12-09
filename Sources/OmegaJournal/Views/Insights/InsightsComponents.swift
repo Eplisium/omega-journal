@@ -139,6 +139,9 @@ struct MoodCheckInChart: View {
         }
     }
 
+    /// Area (pt²) of the weekly-average dot: a 6 pt circle.
+    static let weeklySymbolArea: CGFloat = 36
+
     private var weeks: [W2BrowseMoodSeries.Week] {
         W2BrowseMoodSeries.weekly(points.map { (date: $0.date, average: $0.avg) })
     }
@@ -167,9 +170,12 @@ struct MoodCheckInChart: View {
                 .interpolationMethod(.monotone)
                 .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 .foregroundStyle(theme.accentColor)
-                .symbol {
-                    Circle().fill(theme.accentColor).frame(width: 6, height: 6)
-                }
+                // A shape symbol, never a view-builder symbol: built against the
+                // current SDK, Charts draws view symbols through a Canvas that
+                // traps ("child view IDs must be unique") as soon as the weekly
+                // points change, i.e. on a period switch.
+                .symbol(Circle())
+                .symbolSize(Self.weeklySymbolArea)
             }
             ForEach(points) { point in
                 PointMark(

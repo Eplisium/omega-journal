@@ -9,6 +9,21 @@ Everything under **Unreleased** is on `main` for the next release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Insights no longer quits when you switch the period.** In the packaged app, changing between
+  7 days, 30 days, 3 months, Year and All time could close the app while the mood chart redrew.
+- **Insights opens and switches periods without a stall.** Themes & tone used to be worked out on
+  the main thread on every period change, which froze the window for longer the more you had
+  written. It now runs in the background, in one pass, and a period you already looked at shows
+  its themes at once.
+
+### Changed
+
+- **Tests can no longer open your real journal.** A test run that had not chosen its own test
+  journal used the one in Application Support, and one such run left an empty copy of every
+  entry behind. Test processes are now always sent to a throwaway journal.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added

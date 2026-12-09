@@ -15,6 +15,8 @@ struct SmartInsightsSections: View {
     private let store = CheckinStore.shared
     private let theme = ThemeManager.shared
     @State private var themes = ThemeSnapshot()
+    /// False until the first theme pass for this view has answered.
+    @State private var themesReady = false
     @State private var showYearReview = false
 
     var body: some View {
@@ -31,12 +33,29 @@ struct SmartInsightsSections: View {
                 }
             }
         }
-        .task(id: themeTaskID) { themes = vm.themeSnapshot(for: entries) }
+        .task(id: themeTaskID) { await loadThemes() }
         .sheet(isPresented: $showYearReview) { YearReviewView(vm: vm) }
     }
 
     private var themeTaskID: Int {
         contentFingerprint ?? ReflectionFingerprint.make(entries.map { ($0.id, $0.updatedAt) })
+    }
+
+    /// Themes for the current entries: from the cache when this exact set was
+    /// read before, otherwise computed off the main actor. While that runs the
+    /// previous themes stay on screen; a cancelled run (the entries changed
+    /// again) leaves them for the newer run to replace.
+    private func loadThemes() async {
+        let key = vm.themeCacheKey(fingerprint: themeTaskID)
+        if let cached = vm.insightsThemeCache.value(for: key) {
+            themes = cached
+            themesReady = true
+            return
+        }
+        guard let fresh = await ThemeSnapshot.compute(texts: vm.themeTexts(for: entries)) else { return }
+        vm.insightsThemeCache.store(fresh, for: key)
+        themes = fresh
+        themesReady = true
     }
 
     private func section<C: View>(_ title: String, _ subtitle: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -141,7 +160,9 @@ struct SmartInsightsSections: View {
     private var themesSection: some View {
         section("Themes & tone", "Found on this Mac with Apple's NaturalLanguage — nothing leaves your device") {
             if themes.keywords.isEmpty {
-                Text("Write a little more and recurring themes will appear.").font(OmegaTheme.captionFont).foregroundColor(theme.secondaryTextColor)
+                // Not "write more" while the first pass is still reading.
+                Text(themesReady ? "Write a little more and recurring themes will appear." : "Reading your entries for themes…")
+                    .font(OmegaTheme.captionFont).foregroundColor(theme.secondaryTextColor)
             } else {
                 let maxCount = Double(themes.keywords.first?.count ?? 1)
                 FlowLayout(spacing: 8) {
