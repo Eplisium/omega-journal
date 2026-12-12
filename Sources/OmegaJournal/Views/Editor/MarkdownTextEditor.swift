@@ -306,6 +306,12 @@ struct EditorFonts {
     let h1: NSFont
     let h2: NSFont
     let h3: NSFont
+    /// `####`–`######` (the reader sizes these too; they used to get only the marker colour).
+    let h4to6: NSFont
+
+    func heading(_ level: Int) -> NSFont {
+        switch level { case 1: h1; case 2: h2; case 3: h3; default: h4to6 }
+    }
 
     init(base: NSFont) {
         self.base = base
@@ -315,6 +321,7 @@ struct EditorFonts {
         h1 = NSFont.systemFont(ofSize: base.pointSize + 10, weight: .bold)
         h2 = NSFont.systemFont(ofSize: base.pointSize + 6, weight: .bold)
         h3 = NSFont.systemFont(ofSize: base.pointSize + 3, weight: .semibold)
+        h4to6 = NSFont.systemFont(ofSize: base.pointSize, weight: .semibold)
     }
 }
 
@@ -969,59 +976,32 @@ struct MarkdownTextEditor: NSViewRepresentable {
                 }
             }
 
-            func inCode(_ r: NSRange) -> Bool {
-                codeRanges.contains { NSIntersectionRange($0, r).length > 0 }
+            // The grammar is Core's (`MarkdownHighlight`, shared with parseBlocks);
+            // this only maps kinds to attributes, in span order (later wins).
+            for span in MarkdownHighlight.spans(in: ns, range: range, codeRanges: codeRanges) {
+                storage.addAttributes(Self.attributes(for: span.kind, fonts: f, palette: pal), range: span.range)
             }
-
-            func style(_ pattern: String, _ attrs: [NSAttributedString.Key: Any], group: Int = 0) {
-                guard let regex = Self.regex(pattern) else { return }
-                regex.enumerateMatches(in: text, range: range) { match, _, _ in
-                    guard let match, group < match.numberOfRanges else { return }
-                    let r = match.range(at: group)
-                    if r.location != NSNotFound && NSMaxRange(r) <= ns.length && !inCode(r) {
-                        storage.addAttributes(attrs, range: r)
-                    }
-                }
-            }
-
-            // Headings — scale the font by level (most specific last so it wins).
-            // `[ \t]` not `\s`: with anchorsMatchLines `\s` crosses the newline after a lone `#`.
-            style(#"^#[ \t].*$"#, [.font: f.h1])
-            style(#"^##[ \t].*$"#, [.font: f.h2])
-            style(#"^###[ \t].*$"#, [.font: f.h3])
-            style(#"^#{1,6}[ \t]"#, [.foregroundColor: pal.accent.withAlphaComponent(0.6)])
-
-            // Emphasis
-            style(#"\*\*[^*\n]+\*\*"#, [.font: f.bold])
-            style(#"(?<!\*)\*[^*\n]+\*(?!\*)"#, [.font: f.italic])
-            style(#"(?<![\w_])_[^_\n]+_(?![\w_])"#, [.font: f.italic])
-            style(#"~~[^~\n]+~~"#, [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: pal.muted])
-
-            // Inline code
-            style(#"`[^`\n]+`"#, [.font: mono, .foregroundColor: pal.code])
-
-            // Structure
-            style(#"^[ \t]*[-*+]\s"#, [.foregroundColor: pal.accent])
-            style(#"^[ \t]*\d+[.)]\s"#, [.foregroundColor: pal.accent])
-            style(#"^[ \t]*[-*+] \[[xX]\].*$"#, [.foregroundColor: pal.muted])
-            style(#"^[ \t]*[-*+] \[[ xX]\]"#, [.foregroundColor: pal.accent, .font: f.bold])
-            style(#"^(?:[ \t]*>)+.*$"#, [.foregroundColor: pal.muted, .font: f.italic])
-            style(#"^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$"#, [.foregroundColor: pal.muted.withAlphaComponent(0.6)])
-
-            // Links & tags
-            // URL may contain one level of balanced parens, e.g. wiki/Foo_(bar).
-            style(#"\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)"#, [.foregroundColor: pal.link])
-            style(#"(?<![\w/])#[A-Za-z0-9_-]+"#, [.foregroundColor: pal.tag])
 
             storage.endEditing()
         }
 
-        private static var regexCache: [String: NSRegularExpression] = [:]
-        private static func regex(_ pattern: String) -> NSRegularExpression? {
-            if let r = regexCache[pattern] { return r }
-            guard let r = try? NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines]) else { return nil }
-            regexCache[pattern] = r
-            return r
+        static func attributes(for kind: MarkdownHighlightKind, fonts f: EditorFonts,
+                               palette pal: MarkdownEditorPalette) -> [NSAttributedString.Key: Any] {
+            switch kind {
+            case .heading(let level): [.font: f.heading(level)]
+            case .headingMarker: [.foregroundColor: pal.accent.withAlphaComponent(0.6)]
+            case .bold: [.font: f.bold]
+            case .italic: [.font: f.italic]
+            case .strikethrough: [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: pal.muted]
+            case .inlineCode: [.font: f.mono, .foregroundColor: pal.code]
+            case .listMarker: [.foregroundColor: pal.accent]
+            case .completedTask: [.foregroundColor: pal.muted]
+            case .taskMarker: [.foregroundColor: pal.accent, .font: f.bold]
+            case .quote: [.foregroundColor: pal.muted, .font: f.italic]
+            case .rule: [.foregroundColor: pal.muted.withAlphaComponent(0.6)]
+            case .link, .wikiLink: [.foregroundColor: pal.link]
+            case .tag: [.foregroundColor: pal.tag]
+            }
         }
 
         /// Fonts for the current style; rebuilt only when the signature moved.
