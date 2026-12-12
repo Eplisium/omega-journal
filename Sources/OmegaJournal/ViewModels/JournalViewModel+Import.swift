@@ -13,8 +13,8 @@ import OmegaJournalCore
 
 extension JournalViewModel {
     /// Every importer returns the pipeline's one report type.
-    typealias ImportReport = W2DataImportReport
-    typealias FolderImportReport = W2DataImportReport
+    typealias ImportReport = JournalImportReport
+    typealias FolderImportReport = JournalImportReport
     typealias AppleJournalImportPreview = ImportSources.AppleJournalImportPreview
 
     /// Every stored entry, trashed included; nil when the read looks failed
@@ -40,7 +40,7 @@ extension JournalViewModel {
 
     /// The shared glue around `ImportPipeline.run`. nil = the stored journal
     /// couldn't be read safely, so nothing was attempted.
-    private func runImport(_ items: [PendingImport], archive: W2DataArchive? = nil) -> ImportPipeline.Outcome? {
+    private func runImport(_ items: [PendingImport], archive: JournalArchive? = nil) -> ImportPipeline.Outcome? {
         guard let stored = allStoredEntries() else { return nil }
         flushBeforeImmediateMutation()
         let outcome = ImportPipeline.run(items, into: db, known: stored, archive: archive)
@@ -56,8 +56,8 @@ extension JournalViewModel {
         return outcome
     }
 
-    private static func unreadableJournalReport() -> W2DataImportReport {
-        var report = W2DataImportReport()
+    private static func unreadableJournalReport() -> JournalImportReport {
+        var report = JournalImportReport()
         report.failure = ImportPipeline.Failure.unreadableJournal.message
         return report
     }
@@ -238,9 +238,9 @@ extension JournalViewModel {
 
     /// Reads and imports a JSON export (`importJSON(from:)` with the report).
     @discardableResult
-    func importArchiveFile(_ url: URL, toast: Bool = true) -> W2DataImportReport {
+    func importArchiveFile(_ url: URL, toast: Bool = true) -> JournalImportReport {
         guard let data = try? Data(contentsOf: url) else {
-            var report = W2DataImportReport()
+            var report = JournalImportReport()
             report.failure = "Import failed: couldn't read “\(url.lastPathComponent)”."
             if toast { showToast(report.summary, isError: true) }
             return report
@@ -254,8 +254,8 @@ extension JournalViewModel {
     /// journal untouched. Existing ids and local rows/settings are never
     /// overwritten, so importing the same file twice adds nothing.
     @discardableResult
-    func importArchive(data: Data, toast: Bool = true) -> W2DataImportReport {
-        let report: W2DataImportReport
+    func importArchive(data: Data, toast: Bool = true) -> JournalImportReport {
+        let report: JournalImportReport
         do {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
@@ -263,7 +263,7 @@ extension JournalViewModel {
             report = runImport(export.entries.map(ImportPipeline.pending(from:)), archive: export.archive)?.report
                 ?? Self.unreadableJournalReport()
         } catch {
-            var failed = W2DataImportReport()
+            var failed = JournalImportReport()
             failed.failure = "Import failed: \(error.localizedDescription)"
             report = failed
         }

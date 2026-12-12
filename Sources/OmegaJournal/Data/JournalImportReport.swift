@@ -7,13 +7,13 @@ import OmegaJournalCore
 /// for every source. Counts only what landed: an attachment that couldn't be
 /// read, decoded or saved, or an archive row this journal couldn't take, is
 /// reported instead of being counted as imported.
-nonisolated struct W2DataImportReport: Equatable {
+nonisolated struct JournalImportReport: Equatable {
     var added = 0
     var alreadyPresent = 0
     var attachmentsAdded = 0
     var attachmentsFailed = 0
     var revisionsAdded = 0
-    var archive = W2DataArchiveRestoreReport()
+    var archive = JournalArchiveRestoreReport()
     /// Non-nil when nothing was imported (unreadable file, rolled back…).
     var failure: String?
     /// Source files or pages that couldn't be read (folder / Markdown imports).

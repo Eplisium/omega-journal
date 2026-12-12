@@ -207,7 +207,7 @@ final class DatabaseManager: ConnectionBacked {
         // Only migrations must finish before the UI; the full tag scan, the
         // trash purge and the daily backup run after the first frame — the
         // first window's onAppear calls `runDeferredMaintenance`
-        // (W2DataMaintenance.swift).
+        // (DatabaseManager+Maintenance.swift).
         if !defersMaintenance {
             runDeferredMaintenance()
         }
@@ -329,8 +329,8 @@ final class DatabaseManager: ConnectionBacked {
     /// it was opened from (see `resolveBodies`). Lets a reload skip AES for
     /// every unchanged row. In memory only; cleared when the connection is
     /// reopened.
-    /// Bounded (least-recently-used, byte budget) — see `W2DataBodyCache`.
-    let bodyCache = W2DataBodyCache()
+    /// Bounded (least-recently-used, byte budget) — see `BodyCache`.
+    let bodyCache = BodyCache()
 
     // MARK: - Test hooks
 

@@ -6,7 +6,7 @@ import OmegaJournalCore
 /// What a full (JSON / .ojenc) export actually wrote. The export used to write
 /// "" for bodies it couldn't decrypt and silently drop unreadable attachments,
 /// then report success; now those are counted and said out loud.
-nonisolated struct W2DataExportReport: Equatable {
+nonisolated struct ExportReport: Equatable {
     /// Entries the export was asked for (after any hidden ones were left out).
     var requested = 0
     /// Entries written to the file.
@@ -67,8 +67,8 @@ extension ExportManager {
     /// read, with attachments and version history, plus the archive section.
     /// Returns the bytes and an honest account of what was left out.
     static func fullArchiveData(_ entries: [JournalEntry], db: DatabaseManager,
-                                omittedHidden: Int = 0) throws -> (data: Data, report: W2DataExportReport) {
-        var report = W2DataExportReport()
+                                omittedHidden: Int = 0) throws -> (data: Data, report: ExportReport) {
+        var report = ExportReport()
         report.requested = entries.count
         report.omittedHidden = omittedHidden
         let readable = entries.filter { !db.isEntryUnreadable($0.id) }
@@ -95,7 +95,7 @@ extension ExportManager {
     /// Writes the complete archive as JSON.
     @discardableResult
     static func exportFullArchiveJSON(_ entries: [JournalEntry], to url: URL, db: DatabaseManager,
-                                      omittedHidden: Int = 0) throws -> W2DataExportReport {
+                                      omittedHidden: Int = 0) throws -> ExportReport {
         let (data, report) = try fullArchiveData(entries, db: db, omittedHidden: omittedHidden)
         try data.write(to: url, options: .atomic)
         return report
@@ -105,7 +105,7 @@ extension ExportManager {
     @discardableResult
     static func exportFullArchiveEncrypted(_ entries: [JournalEntry], to url: URL, passphrase: String, db: DatabaseManager,
                                            omittedHidden: Int = 0,
-                                           iterations: UInt32 = PassphraseVault.defaultIterations) throws -> W2DataExportReport {
+                                           iterations: UInt32 = PassphraseVault.defaultIterations) throws -> ExportReport {
         let (data, report) = try fullArchiveData(entries, db: db, omittedHidden: omittedHidden)
         try PassphraseVault.seal(data, passphrase: passphrase, iterations: iterations).write(to: url, options: .atomic)
         return report

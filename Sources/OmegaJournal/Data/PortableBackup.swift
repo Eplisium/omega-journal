@@ -19,7 +19,7 @@ import OmegaJournalCore
 //   kinds: 1 manifest (JSON), 2 journal key (32 bytes), 3 database image,
 //          4 attachment file (name "<attachment id>/<filename>", bytes sealed with the journal key)
 
-nonisolated enum W2DataPortableBackup {
+nonisolated enum PortableBackup {
     static let fileExtension = "ojbackup"
     static let payloadMagic = Data("OJPB1\n".utf8)
     static let formatVersion = 1
@@ -146,8 +146,8 @@ nonisolated enum W2DataPortableBackup {
                      appVersion: String, iterations: UInt32 = PassphraseVault.defaultIterations,
                      now: Date = Date()) throws -> (data: Data, manifest: Manifest) {
         guard !passphrase.isEmpty else { throw PassphraseVault.VaultError.emptyPassphrase }
-        let image = try W2DataSnapshot.compactedImage(ofDatabaseAt: dbPath)
-        guard let handle = W2DataSnapshot.openImage(image) else { throw PortableError.damaged("the snapshot can't be read") }
+        let image = try DatabaseSnapshot.compactedImage(ofDatabaseAt: dbPath)
+        guard let handle = DatabaseSnapshot.openImage(image) else { throw PortableError.damaged("the snapshot can't be read") }
         defer { sqlite3_close(handle) }
         let schema = (try? DatabaseManager.validateDatabase(handle, maxVersion: Int.max)) ?? 0
         var rows: [(id: String, filename: String)] = []
@@ -279,7 +279,7 @@ nonisolated enum W2DataPortableBackup {
 }
 
 /// What a portable restore did.
-nonisolated struct W2DataPortableRestoreReport: Equatable {
+nonisolated struct PortableRestoreReport: Equatable {
     var entries = 0
     var attachmentsRestored = 0
     var attachmentsFailed = 0
@@ -304,13 +304,13 @@ extension DatabaseManager {
     /// Writes a portable backup of this journal to `url`. Does the snapshot,
     /// key derivation and sealing off the main actor.
     func createPortableBackup(to url: URL, passphrase: String,
-                              iterations: UInt32 = PassphraseVault.defaultIterations) async throws -> W2DataPortableBackup.Manifest {
-        guard !openFailed, db != nil else { throw W2DataPortableBackup.PortableError.unavailable("The journal is not open.") }
+                              iterations: UInt32 = PassphraseVault.defaultIterations) async throws -> PortableBackup.Manifest {
+        guard !openFailed, db != nil else { throw PortableBackup.PortableError.unavailable("The journal is not open.") }
         guard !passphrase.isEmpty else { throw PassphraseVault.VaultError.emptyPassphrase }
         let key = try JournalCrypto.key()
         let path = dbPath, attachments = attachmentsDir, version = ExportManager.appVersion
         return try await Task.detached(priority: .userInitiated) {
-            let made = try W2DataPortableBackup.make(dbPath: path, attachmentsDir: attachments, key: key,
+            let made = try PortableBackup.make(dbPath: path, attachmentsDir: attachments, key: key,
                                                      passphrase: passphrase, appVersion: version, iterations: iterations)
             try made.data.write(to: url, options: .atomic)
             return made.manifest
@@ -324,19 +324,19 @@ extension DatabaseManager {
     /// from another one) and its attachment files are written. The caller must
     /// reload all published state afterwards.
     @discardableResult
-    func restorePortableBackup(_ sealed: Data, passphrase: String) throws -> W2DataPortableRestoreReport {
+    func restorePortableBackup(_ sealed: Data, passphrase: String) throws -> PortableRestoreReport {
         JournalCrypto.resetKeyFailureCache()
-        let contents = try W2DataPortableBackup.open(sealed, passphrase: passphrase)
+        let contents = try PortableBackup.open(sealed, passphrase: passphrase)
         let verification = try Self.verifyDatabaseImage(contents.database)
         let localKey = try JournalCrypto.key()
         let sourceKey = contents.key
         let sameKey = sourceKey.withUnsafeBytes { a in localKey.withUnsafeBytes { b in a.elementsEqual(b) } }
-        var report = W2DataPortableRestoreReport()
+        var report = PortableRestoreReport()
         report.entries = verification.entryCount
         report.missingAtBackup = contents.manifest.missingAttachments
         report.rekeyed = !sameKey
         try restoreDatabaseImage(contents.database, prepare: sameKey ? nil : { staged in
-            report.unreadableValues = try W2DataPortableBackup.rekeyDatabase(at: staged, from: sourceKey, to: localKey)
+            report.unreadableValues = try PortableBackup.rekeyDatabase(at: staged, from: sourceKey, to: localKey)
         })
         let fm = FileManager.default
         for a in contents.attachments {

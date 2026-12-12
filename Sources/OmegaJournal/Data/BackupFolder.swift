@@ -131,7 +131,7 @@ extension DatabaseManager {
             guard let files = try? FileManager.default.contentsOfDirectory(
                 at: dir, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey], options: .skipsHiddenFiles)
             else { return [] }
-            return files.filter { $0.pathExtension == "sqlite3" && !W2DataSnapshot.fileIsPlaintextDatabase(at: $0) }.map { url in
+            return files.filter { $0.pathExtension == "sqlite3" && !DatabaseSnapshot.fileIsPlaintextDatabase(at: $0) }.map { url in
                 let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
                 return BackupInfo(url: url, date: v?.contentModificationDate ?? .distantPast,
                                   bytes: Int64(v?.fileSize ?? 0), isExternal: external)
@@ -164,7 +164,7 @@ extension DatabaseManager {
 
     /// Validates a serialized journal database held in memory.
     static func verifyDatabaseImage(_ plain: Data) throws -> BackupVerification {
-        guard let handle = W2DataSnapshot.openImage(plain) else {
+        guard let handle = DatabaseSnapshot.openImage(plain) else {
             throw RestoreError.invalid("The backup is not a valid database.")
         }
         defer { sqlite3_close(handle) }

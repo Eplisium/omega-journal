@@ -89,7 +89,7 @@ enum ExportManager {
         let entryCount: Int
         let entries: [JSONEntry]
         /// Added in v7: everything that isn't an entry. Absent in older files.
-        var archive: W2DataArchive? = nil
+        var archive: JournalArchive? = nil
     }
 
     /// `attachmentData` supplies the decrypted bytes of an attachment; when nil,
@@ -102,7 +102,7 @@ enum ExportManager {
 
     static func jsonData(_ entries: [JournalEntry], attachmentData: ((Attachment) -> Data?)? = nil,
                          revisionData: ((JournalEntry) -> [JSONRevision])? = nil,
-                         db: DatabaseManager = .shared, archive: W2DataArchive? = nil) throws -> Data {
+                         db: DatabaseManager = .shared, archive: JournalArchive? = nil) throws -> Data {
         let journalNames = Dictionary(db.fetchJournals().map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         let jsonEntries = entries.map { e in
             JSONEntry(

@@ -13,7 +13,7 @@ import OmegaJournalCore
 /// (`kSecClassGenericPassword`) and never touches disk. It is read from the
 /// data-protection keychain (access group `dataProtectionAccessGroup`, App
 /// Store build) first, then the legacy login keychain (every earlier build);
-/// see `MASDataKeyResolver`. Body text and attachment files are sealed as
+/// see `JournalKeyResolver`. Body text and attachment files are sealed as
 /// AES-GCM containers; auto-backup files are sealed whole.
 enum JournalCrypto {
 
@@ -27,11 +27,11 @@ enum JournalCrypto {
 
     /// The app's key resolver: data-protection keychain, then legacy login
     /// keychain. Pure value — safe to build on any thread.
-    nonisolated static func appKeyResolver() -> MASDataKeyResolver {
-        MASDataKeyResolver(
-            preferred: MASDataKeychainStore(kind: .dataProtection(accessGroup: dataProtectionAccessGroup),
+    nonisolated static func appKeyResolver() -> JournalKeyResolver {
+        JournalKeyResolver(
+            preferred: JournalKeychainStore(kind: .dataProtection(accessGroup: dataProtectionAccessGroup),
                                             service: service, account: account),
-            legacy: MASDataKeychainStore(kind: .legacyLogin, service: service, account: account))
+            legacy: JournalKeychainStore(kind: .legacyLogin, service: service, account: account))
     }
 
     enum KeyError: Error, LocalizedError, Equatable {
@@ -149,7 +149,7 @@ enum JournalCrypto {
 
     /// Resolver-based load (data-protection → legacy, copy forward, mint into
     /// the preferred store only when `allowCreate()`). Injectable for tests.
-    nonisolated static func loadOrCreateKey(using resolver: MASDataKeyResolver, allowCreate: () -> Bool) throws -> SymmetricKey {
+    nonisolated static func loadOrCreateKey(using resolver: JournalKeyResolver, allowCreate: () -> Bool) throws -> SymmetricKey {
         let resolved = try resolver.resolve(allowCreate: allowCreate)
         switch resolved.origin {
         case .legacyCopyFailed(let status):
@@ -170,9 +170,9 @@ enum JournalCrypto {
     /// Legacy login-keychain logic with injectable identity so tests never
     /// touch the real key (throwaway service names only).
     nonisolated static func loadOrCreateKey(service: String, account: String, allowCreate: () -> Bool) throws -> SymmetricKey {
-        let resolver = MASDataKeyResolver(
+        let resolver = JournalKeyResolver(
             preferred: nil,
-            legacy: MASDataKeychainStore(kind: .legacyLogin, service: service, account: account))
+            legacy: JournalKeychainStore(kind: .legacyLogin, service: service, account: account))
         return try loadOrCreateKey(using: resolver, allowCreate: allowCreate)
     }
 
@@ -203,7 +203,7 @@ enum JournalCrypto {
 
     /// Load-only fetch through a resolver. Copying a legacy-only key into the
     /// data-protection keychain is allowed here; minting is not.
-    nonisolated static func fetchExistingKey(using resolver: MASDataKeyResolver) -> SymmetricKey? {
+    nonisolated static func fetchExistingKey(using resolver: JournalKeyResolver) -> SymmetricKey? {
         try? resolver.resolve(allowCreate: { false }).key
     }
 

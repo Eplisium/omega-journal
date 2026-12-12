@@ -19,7 +19,7 @@ import OmegaJournalCore
 // Everything here is nonisolated and touches no shared state, so the daily
 // backup can run it off the main actor (WAL readers never block the writer).
 
-nonisolated enum W2DataSnapshot {
+nonisolated enum DatabaseSnapshot {
     enum SnapshotError: Error, LocalizedError, Equatable {
         case open(String)
         case copy(String)

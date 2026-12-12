@@ -378,7 +378,7 @@ struct DataSafetyTests {
     func w2SnapshotRoutes() throws {
         let (root, db) = Self.makeDB()
         defer {
-            W2DataSnapshot.forceStagedCopyForTesting = false
+            DatabaseSnapshot.forceStagedCopyForTesting = false
             try? FileManager.default.removeItem(at: root)
         }
         var e = JournalEntry.new()
@@ -386,15 +386,15 @@ struct DataSafetyTests {
         #expect(db.saveEntry(e))
 
         let inMemory = try #require(db.backupNow())
-        #expect(W2DataSnapshot.lastRouteForTesting == .memory)
+        #expect(DatabaseSnapshot.lastRouteForTesting == .memory)
         #expect(try db.verifyBackup(at: inMemory).entryCount == 1)
 
-        W2DataSnapshot.forceStagedCopyForTesting = true
+        DatabaseSnapshot.forceStagedCopyForTesting = true
         let staged = try #require(db.manualBackup(now: Date().addingTimeInterval(5)))
-        #expect(W2DataSnapshot.lastRouteForTesting == .staged)
+        #expect(DatabaseSnapshot.lastRouteForTesting == .staged)
         #expect(try db.verifyBackup(at: staged).entryCount == 1)
-        #expect(!W2DataSnapshot.fileIsPlaintextDatabase(at: staged))
-        let dir = W2DataSnapshot.stagingDirectory
+        #expect(!DatabaseSnapshot.fileIsPlaintextDatabase(at: staged))
+        let dir = DatabaseSnapshot.stagingDirectory
         #expect(dir.standardizedFileURL.path.hasPrefix(JournalCrypto.temporaryDirectory.standardizedFileURL.path))
         let perms = (try FileManager.default.attributesOfItem(atPath: dir.path)[.posixPermissions] as? NSNumber)?.intValue
         #expect(perms == 0o700)

@@ -102,7 +102,7 @@ extension DatabaseManager {
     /// every backup this app writes is sealed, so an unsealed one is either a
     /// crash leftover or a file someone else put there.
     func openSealedBackup(_ raw: Data) throws -> Data {
-        if W2DataSnapshot.isPlaintextDatabase(raw) {
+        if DatabaseSnapshot.isPlaintextDatabase(raw) {
             throw RestoreError.invalid("This file is an unencrypted database copy, not an Omega Journal backup, so it can't be restored here.")
         }
         guard let opened = try? JournalCrypto.decrypt(raw) else {

@@ -9,7 +9,7 @@ import OmegaJournalCore
 // against the whole stored journal, ONE transaction for entries, revisions
 // and archive rows (rolled back as a whole), then attachment files written
 // after the commit, each one counted — loaded, saved or failed — in a single
-// report type (`W2DataImportReport`). The view model only adds the glue:
+// report type (`JournalImportReport`). The view model only adds the glue:
 // flush, reload, toast, Spotlight.
 
 /// One file to attach to an imported entry, read only after the entries commit
@@ -93,7 +93,7 @@ enum ImportPipeline {
     /// What a run did: the report, plus the entries it tried to add (all of
     /// them rolled back when `failure` is `.rolledBack`).
     struct Outcome {
-        var report: W2DataImportReport
+        var report: JournalImportReport
         var attempted: [JournalEntry]
         var failure: Failure?
     }
@@ -103,14 +103,14 @@ enum ImportPipeline {
     /// transaction; attachments are written after it commits. On a rollback
     /// the report carries the failure and counts nothing as added.
     static func run(_ items: [PendingImport], into db: DatabaseManager, known stored: [JournalEntry],
-                    archive: W2DataArchive? = nil) -> Outcome {
+                    archive: JournalArchive? = nil) -> Outcome {
         var known = Known(stored)
-        var report = W2DataImportReport()
+        var report = JournalImportReport()
         let fresh = items.filter { known.admit($0) }
         report.alreadyPresent = items.count - fresh.count
         let attempted = fresh.map(\.entry)
         guard !fresh.isEmpty || archive != nil else { return Outcome(report: report, attempted: [], failure: nil) }
-        var archiveReport = W2DataArchiveRestoreReport()
+        var archiveReport = JournalArchiveRestoreReport()
         var added: [PendingImport] = []
         var revisions = 0
         let committed = db.inTransaction {
@@ -136,7 +136,7 @@ enum ImportPipeline {
             if let archive { archiveReport.tagColorsApplied = db.restoreArchiveTagColors(archive) }
         }
         guard committed else {
-            var failed = W2DataImportReport()
+            var failed = JournalImportReport()
             failed.failure = Failure.rolledBack.message
             failed.alreadyPresent = report.alreadyPresent
             return Outcome(report: failed, attempted: attempted, failure: .rolledBack)

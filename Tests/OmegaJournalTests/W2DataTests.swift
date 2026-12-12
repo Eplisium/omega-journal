@@ -119,16 +119,16 @@ struct W2DataBackupSafetyTests {
         #expect(db.saveEntry(W2DataEnv.entry("Secret", "the plaintext must not land")))
         let url = try #require(db.backupNow())
         let raw = try Data(contentsOf: url)
-        #expect(!W2DataSnapshot.isPlaintextDatabase(raw))
+        #expect(!DatabaseSnapshot.isPlaintextDatabase(raw))
         for name in W2DataEnv.files(db.backupsDirectory) {
-            #expect(!W2DataSnapshot.fileIsPlaintextDatabase(at: db.backupsDirectory.appendingPathComponent(name)), "\(name)")
+            #expect(!DatabaseSnapshot.fileIsPlaintextDatabase(at: db.backupsDirectory.appendingPathComponent(name)), "\(name)")
             #expect(!name.hasSuffix("-journal") && !name.hasSuffix("-wal"))
         }
         // The decrypted image is a complete, compacted journal.
         let image = try JournalCrypto.decrypt(raw)
-        #expect(W2DataSnapshot.isPlaintextDatabase(image))
+        #expect(DatabaseSnapshot.isPlaintextDatabase(image))
         #expect(try DatabaseManager.verifyDatabaseImage(image).entryCount == 1)
-        // VACUUM INTO outside W2DataSnapshot.swift is a SwiftLint error (vacuum_into_outside_snapshot).
+        // VACUUM INTO outside DatabaseSnapshot.swift is a SwiftLint error (vacuum_into_outside_snapshot).
     }
 
     @Test("a stray plaintext copy is sealed on launch, never listed, and refused by restore")
@@ -138,9 +138,9 @@ struct W2DataBackupSafetyTests {
         #expect(db.saveEntry(W2DataEnv.entry("Kept", "stray body")))
         let stray = db.backupsDirectory.appendingPathComponent("omega_journal_2020-01-01_00-00-00.sqlite3")
         // What an older build left behind: a plain VACUUM INTO copy.
-        try W2DataSnapshot.compactedImage(ofDatabaseAt: db.dbPath).write(to: stray)
+        try DatabaseSnapshot.compactedImage(ofDatabaseAt: db.dbPath).write(to: stray)
         let raw = try Data(contentsOf: stray)
-        #expect(W2DataSnapshot.isPlaintextDatabase(raw))
+        #expect(DatabaseSnapshot.isPlaintextDatabase(raw))
         #expect(!db.listBackups().map(\.lastPathComponent).contains(stray.lastPathComponent))
         #expect(throws: DatabaseManager.RestoreError.self) { try db.restoreBackup(from: stray) }
         #expect(db.fetchEntry(id: db.fetchAllEntriesForExport()[0].id)?.title == "Kept")
@@ -149,7 +149,7 @@ struct W2DataBackupSafetyTests {
         let old = Date().addingTimeInterval(DatabaseManager.stagingLeftoverMinimumAge + 60)
         let sealed = db.sealStrayPlaintextBackups(now: old)
         #expect(sealed == [stray.lastPathComponent])
-        #expect(!W2DataSnapshot.fileIsPlaintextDatabase(at: stray))
+        #expect(!DatabaseSnapshot.fileIsPlaintextDatabase(at: stray))
         #expect(db.listBackups().map(\.lastPathComponent).contains(stray.lastPathComponent))
         #expect(try db.verifyBackup(at: stray).entryCount == 1)
     }
@@ -247,12 +247,12 @@ struct W2DataPortableBackupTests {
         let srcAttachments = srcDir.appendingPathComponent("attachments", isDirectory: true)
         try FileManager.default.createDirectory(at: srcAttachments, withIntermediateDirectories: true)
         let srcPath = srcDir.appendingPathComponent("j.sqlite3").path
-        try W2DataSnapshot.compactedImage(ofDatabaseAt: a.dbPath).write(to: URL(fileURLWithPath: srcPath))
-        #expect(try W2DataPortableBackup.rekeyDatabase(at: srcPath, from: localKey, to: otherKey) == 0)
+        try DatabaseSnapshot.compactedImage(ofDatabaseAt: a.dbPath).write(to: URL(fileURLWithPath: srcPath))
+        #expect(try PortableBackup.rekeyDatabase(at: srcPath, from: localKey, to: otherKey) == 0)
         let attURL = try #require(DatabaseManager.attachmentFileURL(in: srcAttachments.path, id: att.id, filename: att.filename))
         try FileManager.default.createDirectory(at: attURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try AES.GCM.seal(Data("PNGDATA".utf8), using: otherKey).combined!.write(to: attURL)
-        let made = try W2DataPortableBackup.make(dbPath: srcPath, attachmentsDir: srcAttachments.path, key: otherKey,
+        let made = try PortableBackup.make(dbPath: srcPath, attachmentsDir: srcAttachments.path, key: otherKey,
                                                  passphrase: "pass phrase", appVersion: "test", iterations: W2DataEnv.fastIterations)
         #expect(made.manifest.attachmentCount == 1)
 
@@ -290,19 +290,19 @@ struct W2DataPortableBackupTests {
         #expect(throws: PassphraseVault.VaultError.wrongPassphraseOrCorrupt) {
             try b.restorePortableBackup(damaged, passphrase: "right one")
         }
-        #expect(throws: W2DataPortableBackup.PortableError.notPortableBackup) {
+        #expect(throws: PortableBackup.PortableError.notPortableBackup) {
             try b.restorePortableBackup(Data("not a backup".utf8), passphrase: "right one")
         }
         // A well-sealed payload with a broken database is refused before any swap.
-        var contents = try W2DataPortableBackup.open(sealed, passphrase: "right one")
+        var contents = try PortableBackup.open(sealed, passphrase: "right one")
         contents.database = Data(repeating: 0x42, count: 4096)
-        let junk = try PassphraseVault.seal(try W2DataPortableBackup.encode(contents), passphrase: "right one",
+        let junk = try PassphraseVault.seal(try PortableBackup.encode(contents), passphrase: "right one",
                                             iterations: W2DataEnv.fastIterations)
         #expect(throws: DatabaseManager.RestoreError.self) { try b.restorePortableBackup(junk, passphrase: "right one") }
         // Truncated payload.
-        let short = try PassphraseVault.seal(try W2DataPortableBackup.encode(contents).prefix(40), passphrase: "p",
+        let short = try PassphraseVault.seal(try PortableBackup.encode(contents).prefix(40), passphrase: "p",
                                              iterations: W2DataEnv.fastIterations)
-        #expect(throws: W2DataPortableBackup.PortableError.self) { try b.restorePortableBackup(short, passphrase: "p") }
+        #expect(throws: PortableBackup.PortableError.self) { try b.restorePortableBackup(short, passphrase: "p") }
 
         #expect(b.fetchEntry(id: mine.id)?.body == "must survive")
         #expect(b.listBackups() == backupsBefore) // no "before restore" snapshot was even needed
@@ -315,7 +315,7 @@ struct W2DataPortableBackupTests {
         #expect(db.saveEntry(W2DataEnv.entry("x", "y")))
         let ojenc = try PassphraseVault.seal(try ExportManager.jsonData(db.fetchAllEntriesForExport(), db: db),
                                              passphrase: "pw", iterations: W2DataEnv.fastIterations)
-        #expect(throws: W2DataPortableBackup.PortableError.encryptedExport) { try db.restorePortableBackup(ojenc, passphrase: "pw") }
+        #expect(throws: PortableBackup.PortableError.encryptedExport) { try db.restorePortableBackup(ojenc, passphrase: "pw") }
     }
 }
 
@@ -403,7 +403,7 @@ struct W2DataArchiveTests {
         #expect(report.summary == "Exported 1 of 2 entries — 1 couldn't be decrypted, 1 attachment couldn't be read")
         let text = try #require(String(data: data, encoding: .utf8))
         #expect(!text.contains(bad.id))
-        var r = W2DataExportReport()
+        var r = ExportReport()
         r.requested = 97; r.exported = 95; r.undecryptable = 2
         #expect(r.summary == "Exported 95 of 97 entries — 2 couldn't be decrypted")
     }
@@ -550,7 +550,7 @@ struct W2DataMaintenanceTests {
 
     @Test("the body cache is bounded: least-recently-used bodies are evicted, reads stay correct")
     func boundedCache() throws {
-        let cache = W2DataBodyCache(byteBudget: 2_000)
+        let cache = BodyCache(byteBudget: 2_000)
         let derived = W2DataEnv.entry("", "").derived
         for i in 0..<20 {
             cache["e\(i)"] = CachedBody(sealed: Data(repeating: UInt8(i), count: 100), body: String(repeating: "x", count: 100),
@@ -597,7 +597,7 @@ struct W2DataMaintenanceTests {
         #expect(W2DataBackupCopy.createProblem(passphrase: "long enough", confirm: "different") == "Passphrases don't match")
         #expect(W2DataBackupCopy.createProblem(passphrase: "long enough", confirm: "long enough") == nil)
         #expect(W2DataBackupCopy.defaultFileName().hasSuffix(".ojbackup"))
-        var r = W2DataPortableRestoreReport()
+        var r = PortableRestoreReport()
         r.entries = 3; r.attachmentsRestored = 2; r.attachmentsFailed = 1
         #expect(r.summary == "Restored 3 entries and 2 attachments — 1 attachment was missing or unreadable")
     }

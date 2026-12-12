@@ -95,15 +95,15 @@ custom_rules:
     regex: 'FileManager\.default\.temporaryDirectory'
     message: "Decrypted data must not touch the shared temp folder: use JournalCrypto.temporaryDirectory (private, swept)."
     severity: error
-  # Backups are sealed from an in-memory image (W2DataSnapshot); a VACUUM INTO
+  # Backups are sealed from an in-memory image (DatabaseSnapshot); a VACUUM INTO
   # a file elsewhere would leave a plaintext journal on disk.
   vacuum_into_outside_snapshot:
-    name: "VACUUM INTO outside W2DataSnapshot"
+    name: "VACUUM INTO outside DatabaseSnapshot"
     included: 'Sources/.*\.swift$'
-    excluded: 'Sources/OmegaJournal/Data/W2DataSnapshot\.swift$'
+    excluded: 'Sources/OmegaJournal/Data/DatabaseSnapshot\.swift$'
     regex: 'VACUUM INTO'
     match_kinds: [string]
-    message: "Snapshot the journal through W2DataSnapshot (in memory); VACUUM INTO a file leaves plaintext on disk."
+    message: "Snapshot the journal through DatabaseSnapshot (in memory); VACUUM INTO a file leaves plaintext on disk."
     severity: error
   # `.symbol { view }` in Swift Charts trapped in the packaged app ("child view
   # IDs must be unique") when the plotted weeks changed. Use shape symbols.

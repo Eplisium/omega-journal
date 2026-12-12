@@ -103,17 +103,17 @@ struct W2EditEditorTests {
         defer { Self.tearDown(vm, root) }
         _ = vm.createEntry(title: "Stamp", body: "x")
         vm.flushPendingSave()
-        let first = W2EditStorageStampMemo.stamp(for: vm.db)
-        let computed = W2EditStorageStampMemo.computeCount
-        for _ in 0..<20 { #expect(W2EditStorageStampMemo.stamp(for: vm.db) == first) }
-        #expect(W2EditStorageStampMemo.computeCount == computed, "the full-table aggregate re-ran without a write")
+        let first = DatabaseChangeStamp.stamp(for: vm.db)
+        let computed = DatabaseChangeStamp.computeCount
+        for _ in 0..<20 { #expect(DatabaseChangeStamp.stamp(for: vm.db) == first) }
+        #expect(DatabaseChangeStamp.computeCount == computed, "the full-table aggregate re-ran without a write")
         #expect(first == vm.db.widgetStorageStamp())
 
         var e = try #require(vm.entry(id: vm.editingEntryId))
         e.title = "Stamp 2"
         vm.db.saveEntry(e)
-        let second = W2EditStorageStampMemo.stamp(for: vm.db)
-        #expect(W2EditStorageStampMemo.computeCount == computed + 1)
+        let second = DatabaseChangeStamp.stamp(for: vm.db)
+        #expect(DatabaseChangeStamp.computeCount == computed + 1)
         #expect(second == vm.db.widgetStorageStamp())
     }
 

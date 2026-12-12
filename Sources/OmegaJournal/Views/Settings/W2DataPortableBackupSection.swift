@@ -24,7 +24,7 @@ enum W2DataBackupCopy {
         return nil
     }
 
-    static func created(_ manifest: W2DataPortableBackup.Manifest, file: String) -> String {
+    static func created(_ manifest: PortableBackup.Manifest, file: String) -> String {
         var text = "Saved “\(file)”: \(manifest.entryCount) \(manifest.entryCount == 1 ? "entry" : "entries"), \(manifest.attachmentCount) \(manifest.attachmentCount == 1 ? "attachment" : "attachments")."
         if manifest.missingAttachments > 0 {
             text += " \(manifest.missingAttachments) attachment \(manifest.missingAttachments == 1 ? "file was" : "files were") missing or unreadable and not included."
@@ -33,7 +33,7 @@ enum W2DataBackupCopy {
     }
 
     static func defaultFileName(now: Date = Date()) -> String {
-        "OmegaJournal-\(DateFormatters.dayStamp.string(from: now)).\(W2DataPortableBackup.fileExtension)"
+        "OmegaJournal-\(DateFormatters.dayStamp.string(from: now)).\(PortableBackup.fileExtension)"
     }
 }
 
@@ -80,10 +80,10 @@ struct W2DataPortableBackupSection: View {
     private func chooseRestoreFile() {
         let panel = NSOpenPanel()
         panel.title = W2DataBackupCopy.restoreTitle
-        panel.message = "Choose an Omega Journal portable backup (.\(W2DataPortableBackup.fileExtension))."
+        panel.message = "Choose an Omega Journal portable backup (.\(PortableBackup.fileExtension))."
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        if let type = UTType(filenameExtension: W2DataPortableBackup.fileExtension) { panel.allowedContentTypes = [type] }
+        if let type = UTType(filenameExtension: PortableBackup.fileExtension) { panel.allowedContentTypes = [type] }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         mode = .restore(url)
     }

@@ -5,7 +5,7 @@ import Security
 @testable import OmegaJournal
 
 /// In-memory key store: never touches the real Keychain.
-final class MASDataFakeKeyStore: MASDataKeyStore {
+final class MASDataFakeKeyStore: JournalKeyStore {
     var stored: Data?
     /// When set, every read reports this status (e.g. -34018).
     var readStatus: OSStatus?
@@ -20,7 +20,7 @@ final class MASDataFakeKeyStore: MASDataKeyStore {
         self.addStatus = addStatus
     }
 
-    func readKey() -> MASDataKeyRead {
+    func readKey() -> JournalKeyRead {
         reads += 1
         if let readStatus { return .unavailable(readStatus) }
         return stored.map { .found($0) } ?? .notFound
@@ -47,7 +47,7 @@ struct MASDataKeyStoreTests {
         let dpKey = Self.randomKeyData()
         let dp = MASDataFakeKeyStore(stored: dpKey)
         let legacy = MASDataFakeKeyStore(stored: Self.randomKeyData())
-        let r = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
+        let r = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
         #expect(Self.bytes(r.key) == dpKey)
         #expect(r.origin == .preferred)
         #expect(legacy.reads == 0)
@@ -59,13 +59,13 @@ struct MASDataKeyStoreTests {
         let legacyKey = Self.randomKeyData()
         let dp = MASDataFakeKeyStore()
         let legacy = MASDataFakeKeyStore(stored: legacyKey)
-        let r = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
+        let r = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
         #expect(Self.bytes(r.key) == legacyKey)
         #expect(r.origin == .legacyCopied)
         #expect(dp.stored == legacyKey)
         #expect(legacy.stored == legacyKey) // never deleted: the DMG build still needs it
         // Next launch: served straight from data protection.
-        let again = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
+        let again = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
         #expect(again.origin == .preferred)
         #expect(Self.bytes(again.key) == legacyKey)
     }
@@ -75,14 +75,14 @@ struct MASDataKeyStoreTests {
         let legacyKey = Self.randomKeyData()
         let dp = MASDataFakeKeyStore(readStatus: Self.missingEntitlement, addStatus: Self.missingEntitlement)
         let legacy = MASDataFakeKeyStore(stored: legacyKey)
-        let r = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
+        let r = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
         #expect(Self.bytes(r.key) == legacyKey)
         #expect(r.origin == .legacyOnly)
         #expect(dp.adds == 0)
 
         // No key anywhere on such a build: the new key goes to the legacy keychain.
         let emptyLegacy = MASDataFakeKeyStore()
-        let minted = try MASDataKeyResolver(preferred: dp, legacy: emptyLegacy).resolve(allowCreate: { true })
+        let minted = try JournalKeyResolver(preferred: dp, legacy: emptyLegacy).resolve(allowCreate: { true })
         #expect(minted.origin == .mintedLegacy)
         #expect(dp.adds == 0)
         #expect(emptyLegacy.stored == Self.bytes(minted.key))
@@ -93,7 +93,7 @@ struct MASDataKeyStoreTests {
         let dp = MASDataFakeKeyStore()
         let legacy = MASDataFakeKeyStore()
         #expect(throws: JournalCrypto.KeyError.keyMissing) {
-            _ = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
+            _ = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
         }
         #expect(dp.adds == 0 && legacy.adds == 0)
         #expect(dp.stored == nil && legacy.stored == nil)
@@ -103,7 +103,7 @@ struct MASDataKeyStoreTests {
     func mintsIntoPreferredStore() throws {
         let dp = MASDataFakeKeyStore()
         let legacy = MASDataFakeKeyStore()
-        let r = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
+        let r = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
         #expect(r.origin == .mintedPreferred)
         #expect(dp.stored == Self.bytes(r.key))
         #expect(legacy.stored == nil)
@@ -113,7 +113,7 @@ struct MASDataKeyStoreTests {
     func mintFallsBackWhenPreferredWriteFails() throws {
         let dp = MASDataFakeKeyStore(addStatus: Self.missingEntitlement)
         let legacy = MASDataFakeKeyStore()
-        let r = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
+        let r = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
         #expect(r.origin == .mintedLegacy)
         #expect(legacy.stored == Self.bytes(r.key))
     }
@@ -123,13 +123,13 @@ struct MASDataKeyStoreTests {
         let legacyKey = Self.randomKeyData()
         let dp = MASDataFakeKeyStore(addStatus: errSecInteractionNotAllowed)
         let legacy = MASDataFakeKeyStore(stored: legacyKey)
-        let r = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
+        let r = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { false })
         #expect(Self.bytes(r.key) == legacyKey)
         #expect(r.origin == .legacyCopyFailed(errSecInteractionNotAllowed))
         #expect(legacy.stored == legacyKey)
         // The JournalCrypto wrapper returns the key too (just logs).
         let viaCrypto = try JournalCrypto.loadOrCreateKey(
-            using: MASDataKeyResolver(preferred: dp, legacy: legacy), allowCreate: { false })
+            using: JournalKeyResolver(preferred: dp, legacy: legacy), allowCreate: { false })
         #expect(Self.bytes(viaCrypto) == legacyKey)
     }
 
@@ -137,12 +137,12 @@ struct MASDataKeyStoreTests {
     func gateFetchIsLoadOnly() {
         let dp = MASDataFakeKeyStore()
         let legacy = MASDataFakeKeyStore()
-        #expect(JournalCrypto.fetchExistingKey(using: MASDataKeyResolver(preferred: dp, legacy: legacy)) == nil)
+        #expect(JournalCrypto.fetchExistingKey(using: JournalKeyResolver(preferred: dp, legacy: legacy)) == nil)
         #expect(dp.adds == 0 && legacy.adds == 0)
 
         let legacyKey = Self.randomKeyData()
         legacy.stored = legacyKey
-        let fetched = JournalCrypto.fetchExistingKey(using: MASDataKeyResolver(preferred: dp, legacy: legacy))
+        let fetched = JournalCrypto.fetchExistingKey(using: JournalKeyResolver(preferred: dp, legacy: legacy))
         #expect(fetched.map(Self.bytes) == legacyKey)
         #expect(dp.stored == legacyKey)
     }
@@ -152,7 +152,7 @@ struct MASDataKeyStoreTests {
         let dp = MASDataFakeKeyStore()
         let legacy = MASDataFakeKeyStore(readStatus: errSecAuthFailed)
         #expect(throws: JournalCrypto.KeyError.keychainUnavailable(errSecAuthFailed)) {
-            _ = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
+            _ = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
         }
         #expect(dp.adds == 0)
     }
@@ -162,7 +162,7 @@ struct MASDataKeyStoreTests {
         let legacyKey = Self.randomKeyData()
         let dp = MASDataFakeKeyStore(stored: Data([1, 2, 3]))
         let legacy = MASDataFakeKeyStore(stored: legacyKey)
-        let r = try MASDataKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
+        let r = try JournalKeyResolver(preferred: dp, legacy: legacy).resolve(allowCreate: { true })
         #expect(Self.bytes(r.key) == legacyKey)
         #expect(r.origin == .legacyOnly)
         #expect(dp.stored == Data([1, 2, 3]))
@@ -171,8 +171,8 @@ struct MASDataKeyStoreTests {
     @Test("app resolver targets the App Store access group and the legacy identity")
     func appResolverIdentity() throws {
         let resolver = JournalCrypto.appKeyResolver()
-        let dp = try #require(resolver.preferred as? MASDataKeychainStore)
-        let legacy = try #require(resolver.legacy as? MASDataKeychainStore)
+        let dp = try #require(resolver.preferred as? JournalKeychainStore)
+        let legacy = try #require(resolver.legacy as? JournalKeychainStore)
         #expect(dp.kind == .dataProtection(accessGroup: "WWC5HJN6AL.com.eplisium.omega-journal"))
         #expect(legacy.kind == .legacyLogin)
         #expect(dp.service == "com.omegajournal.encryption" && legacy.service == "com.omegajournal.encryption")

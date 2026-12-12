@@ -93,7 +93,7 @@ struct JournalCryptoSealTests {
         db.setSetting("sealed", value: setting)
         #expect(db.closeConnection())
 
-        #expect(try W2DataPortableBackup.rekeyDatabase(at: path, from: a, to: b) == 1)   // e2 can't be opened
+        #expect(try PortableBackup.rekeyDatabase(at: path, from: a, to: b) == 1)   // e2 can't be opened
 
         let check = DatabaseManager(databasePath: path, attachmentsPath: root.appendingPathComponent("att").path)
         let newBody = try #require(check.rawBodyEncForTesting(id: "e1"))

@@ -15,7 +15,7 @@ import OmegaJournalCore
 // schema; import inserts only the columns this build knows and never
 // overwrites local rows (INSERT OR IGNORE), which makes it idempotent.
 
-nonisolated enum W2DataArchiveValue: Codable, Equatable {
+nonisolated enum JournalArchiveValue: Codable, Equatable {
     case null
     case int(Int64)
     case real(Double)
@@ -54,9 +54,9 @@ nonisolated enum W2DataArchiveValue: Codable, Equatable {
     }
 }
 
-nonisolated struct W2DataArchive: Codable, Equatable {
+nonisolated struct JournalArchive: Codable, Equatable {
     /// Table name → rows (column → value), in `DatabaseManager.archiveTables` order.
-    var tables: [String: [[String: W2DataArchiveValue]]] = [:]
+    var tables: [String: [[String: JournalArchiveValue]]] = [:]
     /// Tag name → colour hex.
     var tagColors: [String: String] = [:]
     /// Portable (non-secret, non-device) settings.
@@ -66,7 +66,7 @@ nonisolated struct W2DataArchive: Codable, Equatable {
 }
 
 /// What restoring an archive section did.
-nonisolated struct W2DataArchiveRestoreReport: Equatable {
+nonisolated struct JournalArchiveRestoreReport: Equatable {
     var inserted = 0
     var alreadyPresent = 0
     var failed = 0
@@ -92,15 +92,15 @@ extension DatabaseManager {
     }
 
     /// Everything except entries, read for a full export.
-    func archiveSnapshot() -> W2DataArchive {
-        var archive = W2DataArchive()
+    func archiveSnapshot() -> JournalArchive {
+        var archive = JournalArchive()
         for table in Self.archiveTables where tableExists(table) {
             guard let stmt = prepareRead("SELECT * FROM \(table);", context: "archiveSnapshot") else { continue }
             defer { sqlite3_finalize(stmt) }
-            var rows: [[String: W2DataArchiveValue]] = []
+            var rows: [[String: JournalArchiveValue]] = []
             let columns = Int(sqlite3_column_count(stmt))
             forEachRow(stmt, context: "archiveSnapshot") {
-                var row: [String: W2DataArchiveValue] = [:]
+                var row: [String: JournalArchiveValue] = [:]
                 for i in 0..<columns {
                     let name = String(cString: sqlite3_column_name(stmt, Int32(i)))
                     row[name] = Self.archiveValue(stmt, Int32(i))
@@ -121,7 +121,7 @@ extension DatabaseManager {
         return archive
     }
 
-    static func archiveValue(_ stmt: OpaquePointer?, _ i: Int32) -> W2DataArchiveValue {
+    static func archiveValue(_ stmt: OpaquePointer?, _ i: Int32) -> JournalArchiveValue {
         switch sqlite3_column_type(stmt, i) {
         case SQLITE_INTEGER: return .int(sqlite3_column_int64(stmt, i))
         case SQLITE_FLOAT: return .real(sqlite3_column_double(stmt, i))
@@ -134,7 +134,7 @@ extension DatabaseManager {
         }
     }
 
-    func bindArchiveValue(_ stmt: OpaquePointer?, _ index: Int32, _ value: W2DataArchiveValue) {
+    func bindArchiveValue(_ stmt: OpaquePointer?, _ index: Int32, _ value: JournalArchiveValue) {
         switch value {
         case .null: sqlite3_bind_null(stmt, index)
         case .int(let i): sqlite3_bind_int64(stmt, index, i)
@@ -152,8 +152,8 @@ extension DatabaseManager {
     /// take (e.g. a check-in value for a metric it lacks) is counted as
     /// failed — it does not abort the import. Run inside the import's
     /// transaction, before the entries (their notebooks must exist first).
-    func restoreArchiveTables(_ archive: W2DataArchive) -> W2DataArchiveRestoreReport {
-        var report = W2DataArchiveRestoreReport()
+    func restoreArchiveTables(_ archive: JournalArchive) -> JournalArchiveRestoreReport {
+        var report = JournalArchiveRestoreReport()
         for table in Self.archiveTables {
             guard let rows = archive.tables[table], !rows.isEmpty else { continue }
             let local = Set(columnNames(table))
@@ -189,7 +189,7 @@ extension DatabaseManager {
 
     /// Applies archived tag colours to tags that have none yet. Run after the
     /// entries are saved (a tag has a row only once an entry uses it).
-    func restoreArchiveTagColors(_ archive: W2DataArchive) -> Int {
+    func restoreArchiveTagColors(_ archive: JournalArchive) -> Int {
         guard !archive.tagColors.isEmpty, columnExists("tags", "color") else { return 0 }
         let current = tagColors()
         var applied = 0

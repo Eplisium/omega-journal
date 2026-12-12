@@ -76,7 +76,7 @@ Mac, which is also why the export-compliance answer is "exempt" (see
 **Key.** There is one random 256-bit key, stored in the Keychain as a generic password. It
 is written to disk only in Keychain storage. The App Store build reads the data-protection
 keychain group first and falls back to the legacy login keychain item that direct builds
-use. `MASDataKeyResolver` handles the lookup. The app never mints a key while any open
+use. `JournalKeyResolver` handles the lookup. The app never mints a key while any open
 database holds encrypted data, because that would make the data unreadable.
 
 | Data | At rest |

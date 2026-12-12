@@ -8,7 +8,7 @@ import Foundation
 /// very large journal holds at most `byteBudget` bytes of it, and evicted rows
 /// are simply decrypted again on their next read. Same answers, bounded memory.
 /// Main actor only (like the connection it caches for).
-final class W2DataBodyCache {
+final class BodyCache {
     /// Generous for typical journals (thousands of entries fit), bounded for huge ones.
     static let defaultByteBudget = 64 * 1024 * 1024
     /// Per-entry bookkeeping estimate on top of the text and ciphertext bytes.
@@ -31,7 +31,7 @@ final class W2DataBodyCache {
         didSet { trimIfNeeded() }
     }
 
-    init(byteBudget: Int = W2DataBodyCache.defaultByteBudget) {
+    init(byteBudget: Int = BodyCache.defaultByteBudget) {
         self.byteBudget = byteBudget
     }
 

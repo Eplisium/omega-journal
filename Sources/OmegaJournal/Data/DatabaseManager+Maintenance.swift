@@ -103,7 +103,7 @@ extension DatabaseManager {
         let url = BackupKind.daily.fileURL(in: backupsDirectory, stamp: Self.fileStamp(now))
         let failure: String? = await Task.detached(priority: .utility) {
             do {
-                try W2DataSnapshot.writeSealedSnapshot(ofDatabaseAt: path, to: url, key: key)
+                try DatabaseSnapshot.writeSealedSnapshot(ofDatabaseAt: path, to: url, key: key)
                 return nil
             } catch {
                 return error.localizedDescription
@@ -181,7 +181,7 @@ extension DatabaseManager {
                 try? fm.removeItem(at: url)
                 continue
             }
-            guard url.pathExtension == "sqlite3", W2DataSnapshot.fileIsPlaintextDatabase(at: url),
+            guard url.pathExtension == "sqlite3", DatabaseSnapshot.fileIsPlaintextDatabase(at: url),
                   let plain = try? Data(contentsOf: url), let box = try? JournalCrypto.encrypt(plain) else { continue }
             if (try? box.write(to: url, options: .atomic)) != nil { sealed.append(name) }
         }

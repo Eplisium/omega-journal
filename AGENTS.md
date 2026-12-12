@@ -9,7 +9,7 @@ macOS 14+ SwiftUI journal app. Swift package, **zero third-party dependencies** 
   `NonisolatedNonsendingByDefault` and `InferIsolatedConformances`. `OmegaJournalCore`, `OmegaJournalShared` and
   `OmegaJournalWidgetUI` stay nonisolated pure logic.
 - Anything that runs off the main thread must say so: mark pure value types, models and Keychain code
-  `nonisolated` (see `JournalEntry`, `Mood`, `MASDataKeyStore`, `JournalCrypto.fetchExistingAppKey`), and use
+  `nonisolated` (see `JournalEntry`, `Mood`, `JournalKeyStore`, `JournalCrypto.fetchExistingAppKey`), and use
   `@concurrent` / `Task.detached` for background work. The SQLite handle is main-actor only.
 - Prefer the async system APIs (`notificationSettings()`, `requestAccess(for:)`, `center.add(_:)`) over completion
   handlers: a main-actor closure handed to a callback that fires on a background queue traps at runtime.

@@ -8,13 +8,13 @@ import Security
 // keychain. The sandboxed App Store build keeps it in the data-protection
 // keychain under the team's access group instead, but existing DMG users
 // already have a key in the login keychain that encrypts every entry, backup
-// and attachment. `MASDataKeyResolver` reads the data-protection keychain
+// and attachment. `JournalKeyResolver` reads the data-protection keychain
 // first, then the legacy one, copies (never moves) a legacy-only key forward,
 // and silently falls back to the legacy keychain when the build has no
 // `keychain-access-groups` entitlement (direct / dev builds).
 
 /// Result of a single keychain read.
-nonisolated enum MASDataKeyRead: Equatable {
+nonisolated enum JournalKeyRead: Equatable {
     case found(Data)
     case notFound
     /// Any other status, e.g. `errSecMissingEntitlement` (-34018) when the
@@ -23,15 +23,15 @@ nonisolated enum MASDataKeyRead: Equatable {
 }
 
 /// One place a content key can live. Tests use an in-memory fake; the app
-/// uses `MASDataKeychainStore`.
-nonisolated protocol MASDataKeyStore {
-    func readKey() -> MASDataKeyRead
+/// uses `JournalKeychainStore`.
+nonisolated protocol JournalKeyStore {
+    func readKey() -> JournalKeyRead
     /// Adds the key. Returns the `SecItemAdd`-style status.
     func addKey(_ data: Data) -> OSStatus
 }
 
 /// Real Keychain backends.
-nonisolated struct MASDataKeychainStore: MASDataKeyStore {
+nonisolated struct JournalKeychainStore: JournalKeyStore {
     enum Kind: Equatable {
         /// Modern data-protection keychain, scoped to an access group.
         case dataProtection(accessGroup: String)
@@ -57,7 +57,7 @@ nonisolated struct MASDataKeychainStore: MASDataKeyStore {
         return q
     }
 
-    func readKey() -> MASDataKeyRead {
+    func readKey() -> JournalKeyRead {
         var query = baseQuery
         query[kSecReturnData as String] = true
         var item: CFTypeRef?
@@ -84,7 +84,7 @@ nonisolated struct MASDataKeychainStore: MASDataKeyStore {
 }
 
 /// Decides where the content key is read from and where a new one goes.
-nonisolated struct MASDataKeyResolver {
+nonisolated struct JournalKeyResolver {
     /// Where the returned key came from (diagnostics and tests).
     enum Origin: Equatable {
         /// Found in the data-protection keychain.
@@ -104,8 +104,8 @@ nonisolated struct MASDataKeyResolver {
     }
 
     /// Data-protection keychain. `nil` = not applicable (legacy-only callers).
-    let preferred: MASDataKeyStore?
-    let legacy: MASDataKeyStore
+    let preferred: JournalKeyStore?
+    let legacy: JournalKeyStore
 
     static let keyByteCount = 32
 

@@ -7,7 +7,7 @@ import CryptoKit
 // Device backups: the sealed snapshots under `backups/` next to the live
 // database (automatic daily with tiered retention, manual, pre-migration),
 // their pruning and listing. Snapshots are written from a separate read-only
-// connection (`W2DataSnapshot`), so this needs the shared connection only for
+// connection (`DatabaseSnapshot`), so this needs the shared connection only for
 // failure reporting and the last-backup day stamp. Restoring swaps the live
 // file and reopens the connection, so it stays on `DatabaseManager`, which
 // also forwards these historical method names here (DatabaseManager+Backup).
@@ -55,7 +55,7 @@ struct BackupService: ConnectionBacked {
 
     /// Writes a sealed, compacted snapshot of the live database to `url`.
     /// The copy is built on a separate read-only connection in memory (see
-    /// `W2DataSnapshot`), so no plaintext copy of the database is ever written
+    /// `DatabaseSnapshot`), so no plaintext copy of the database is ever written
     /// under backups/ — the destination only receives sealed bytes.
     /// NOTE: attachments are NOT included in device backups — they live as
     /// individually sealed files in the attachments directory and are never
@@ -76,7 +76,7 @@ struct BackupService: ConnectionBacked {
             return .backupKeyUnavailable(automatic: automatic)
         }
         do {
-            try W2DataSnapshot.writeSealedSnapshot(ofDatabaseAt: databasePath, to: url, key: key)
+            try DatabaseSnapshot.writeSealedSnapshot(ofDatabaseAt: databasePath, to: url, key: key)
             return nil
         } catch {
             OmegaLog.database.error("Backup failed: \(error.localizedDescription, privacy: .private)")
@@ -171,7 +171,7 @@ struct BackupService: ConnectionBacked {
         func mtime(_ u: URL) -> Date {
             (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
         }
-        return files.filter { $0.pathExtension == "sqlite3" && !W2DataSnapshot.fileIsPlaintextDatabase(at: $0) }
+        return files.filter { $0.pathExtension == "sqlite3" && !DatabaseSnapshot.fileIsPlaintextDatabase(at: $0) }
             .sorted { (mtime($0), $0.lastPathComponent) > (mtime($1), $1.lastPathComponent) }
     }
 }
