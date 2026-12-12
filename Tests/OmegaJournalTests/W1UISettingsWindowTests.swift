@@ -47,20 +47,25 @@ struct W1UISettingsWindowTests {
         #expect(SettingsView(vm: vm).navigation === SettingsNavigation.shared)
     }
 
-    @Test("the Settings window edits the most recently shown journal window")
+    @Test("the Settings window edits the front journal window")
     func host() throws {
-        let host = SettingsHost()
-        #expect(host.activeModel == nil)
+        let host = W2ShellWindowRegistry(observeKeyWindows: false)
+        #expect(host.frontJournal == nil)
         let (a, _) = try BrowseSupport.makeVM()
         let (b, _) = try BrowseSupport.makeVM()
         host.register(a)
         host.register(b)
-        #expect(host.activeModel === b)
-        host.register(a)
-        #expect(host.activeModel === a)
+        #expect(host.frontJournal === b)
+        host.noteActivated(a)
+        #expect(host.frontJournal === a)
         host.unregister(a)
-        #expect(host.activeModel === b)
+        #expect(host.frontJournal === b)
+        // One-entry windows never become the Settings window's model.
+        let (c, _) = try BrowseSupport.makeVM()
+        host.register(c, kind: .entry)
+        #expect(host.frontJournal === b)
+        host.unregister(c)
         host.unregister(b)
-        #expect(host.activeModel == nil)
+        #expect(host.frontJournal == nil)
     }
 }

@@ -20,7 +20,7 @@ struct ContentView: View {
 
     /// The model is built lazily, once per window (see `LazyState`); tests
     /// pass one on a private database.
-    init(viewModel: @autoclosure @escaping () -> JournalViewModel = JournalViewModel()) {
+    init(viewModel: @autoclosure @escaping () -> JournalViewModel = .forApp()) {
         _vm = LazyState(wrappedValue: viewModel())
     }
 
@@ -76,16 +76,14 @@ struct ContentView: View {
             } else {
                 onboarding.evaluateOnLaunch(hasEntries: !vm.entries.isEmpty)
             }
-            // Quit asks every window (W2ShellWindowRegistry), not just the newest.
-            // The Settings window edits the most recently shown journal window.
-            SettingsHost.shared.register(vm)
+            // Quit asks every window (W2ShellWindowRegistry), not just the newest;
+            // the Settings window edits the front journal window (`frontJournal`).
             // After the first frame: tag reconcile, trash purge, indexes and
             // the daily backup (off-main). Idempotent per database.
             DispatchQueue.main.async { vm.db.runDeferredMaintenance() }
             // Retire the pre-1.0 daily reminder once (no UI could turn it off).
             W2ShellContentLaunch.runOnce(vm: vm)
         }
-        .onDisappear { SettingsHost.shared.unregister(vm) }
         .alert("Bring over your earlier journal?", isPresented: $showLegacyImportOffer) {
             Button("Choose Folder…") {
                 JournalViewModel.markLegacyImportOfferHandled()

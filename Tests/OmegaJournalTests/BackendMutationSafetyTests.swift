@@ -11,6 +11,9 @@ struct BackendMutationSafetyTests {
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
         let vm = JournalViewModel(database: db)
+        // Database errors reach the user through the window registry.
+        let windows = W2ShellWindowRegistry(observeKeyWindows: false)
+        windows.register(vm)
         let original = vm.createEntry(title: "Synthetic", body: "body")
         let before = try #require(db.fetchEntry(id: original.id))
         #expect(db.exec("CREATE TRIGGER reject_entry_update BEFORE UPDATE ON entries BEGIN SELECT RAISE(ABORT, 'test failure'); END;"))
@@ -31,6 +34,9 @@ struct BackendMutationSafetyTests {
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
         let vm = JournalViewModel(database: db)
+        // Database errors reach the user through the window registry.
+        let windows = W2ShellWindowRegistry(observeKeyWindows: false)
+        windows.register(vm)
         let entry = vm.createEntry(title: "Synthetic lifecycle", body: "body")
         if action == "restore" || action == "delete" { vm.deleteEntry(entry) }
         let current = try #require(vm.entry(id: entry.id))
@@ -136,6 +142,9 @@ struct BackendMutationSafetyTests {
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
         let vm = JournalViewModel(database: db)
+        // Database errors reach the user through the window registry.
+        let windows = W2ShellWindowRegistry(observeKeyWindows: false)
+        windows.register(vm)
         let draft = vm.createEntry()
         #expect(db.exec("CREATE TRIGGER reject_draft_delete BEFORE DELETE ON entries BEGIN SELECT RAISE(ABORT, 'test failure'); END;"))
         #expect(!vm.discardUntouchedDraft())
@@ -182,6 +191,9 @@ struct BackendMutationSafetyTests {
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
         let vm = JournalViewModel(database: db)
+        // Database errors reach the user through the window registry.
+        let windows = W2ShellWindowRegistry(observeKeyWindows: false)
+        windows.register(vm)
         let entry = vm.createEntry(title: "Synthetic", body: "body")
         vm.stopEditing()
         #expect(db.exec("CREATE TRIGGER reject_mood BEFORE UPDATE ON entries BEGIN SELECT RAISE(ABORT, 'test failure'); END;"))

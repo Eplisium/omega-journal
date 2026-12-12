@@ -185,8 +185,9 @@ struct TagQuery: EntityStringQuery {
 
 // MARK: - Bridge to the open journal
 
-/// What the entity queries read. Registered by `AppCommandHandling` when the
-/// journal window appears (so the database is open and the key adopted).
+/// What the entity queries read: the front window's model, found through
+/// `W2ShellWindowRegistry` (windows register once the launch gate adopted
+/// the key, so the database is open).
 @MainActor
 protocol IntentJournalSource: AnyObject {
     /// Every stored entry as a privacy-trimmed record (hidden: no body, no tags).
@@ -198,30 +199,20 @@ protocol IntentJournalSource: AnyObject {
 
 @MainActor
 enum IntentJournalBridge {
-    /// Every open journal window registers (multi-window safe: closing one
-    /// window no longer cuts Siri off while another is still open). The most
-    /// recently attached live source answers.
-    private final class WeakSource {
-        weak var value: (any IntentJournalSource)?
-        init(_ value: any IntentJournalSource) { self.value = value }
-    }
-    private static var sources: [WeakSource] = []
-
-    private static var source: (any IntentJournalSource)? {
-        sources.removeAll { $0.value == nil }
-        return sources.last?.value
+    /// The model that answers: the command-target journal window (the same
+    /// window menu commands and Quick Capture use), else a one-entry window
+    /// if that is all that is open. Every open window is registered, so
+    /// closing one never cuts Siri off while another is still open.
+    static func source(in registry: W2ShellWindowRegistry) -> JournalViewModel? {
+        registry.commandTarget(kind: .journal) ?? registry.commandTarget(kind: .entry)
     }
 
-    static func attach(_ s: any IntentJournalSource) {
-        sources.removeAll { $0.value == nil || $0.value === s }
-        sources.append(WeakSource(s))
-    }
-    /// Detaches one window's source.
-    static func detach(_ s: any IntentJournalSource) { sources.removeAll { $0.value == nil || $0.value === s } }
-    /// Detaches everything (tests).
-    static func detach() { sources.removeAll() }
+    /// Test seam: where the bridge finds its source (the app's registry by default).
+    static var resolveSource: @MainActor () -> (any IntentJournalSource)? = defaultResolveSource
+    static let defaultResolveSource: @MainActor () -> (any IntentJournalSource)? = { source(in: .shared) }
+
+    private static var source: (any IntentJournalSource)? { resolveSource() }
     static var isAttached: Bool { source != nil }
-    static var attachedCount: Int { sources.removeAll { $0.value == nil }; return sources.count }
 
     struct Snapshot {
         let records: [IntentEntryRecord]

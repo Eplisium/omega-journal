@@ -153,7 +153,11 @@ final class JournalViewModel {
     private(set) var tagRewriteGeneration = 0
 
     /// Spotlight title index this model feeds (test seam; the app's one indexer).
-    @ObservationIgnored var spotlight: SpotlightIndexer = .shared
+    @ObservationIgnored var spotlight: SpotlightIndexer
+    /// The hidden-entry session this model masks by (the app's one session).
+    @ObservationIgnored let auth: BiometricAuth
+    /// Writing goals and streak settings, re-derived after library changes.
+    @ObservationIgnored let goals: GoalManager
     /// Edit ▸ Undo for library actions (`W2EditLibraryUndo`): the window's
     /// manager once the shell attaches it, otherwise this one.
     @ObservationIgnored let ownUndoManager: UndoManager = JournalViewModel.makeOwnUndoManager()
@@ -184,18 +188,26 @@ final class JournalViewModel {
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
     }
 
-    /// `database` is a test seam: suites that must not share rows with the
-    /// singleton (parallel suites assert an empty library) pass a private one.
-    init(database: DatabaseManager = .shared) {
+    /// Everything the model talks to is passed in. The app picks its instances
+    /// in one place, `JournalViewModel.forApp()` (the composition root); the
+    /// defaults keep tests short. `database` is the usual test seam (suites
+    /// that must not share rows with the singleton pass a private journal);
+    /// `goals` defaults to the app's manager on the shared journal and to a
+    /// private manager over any other journal, so a private-journal model
+    /// never reads or writes the shared journal's goal settings.
+    ///
+    /// The model never touches `db.onError`: database failures are routed by
+    /// `W2ShellWindowRegistry` (the window in front shows them), and until a
+    /// window registers they wait in `DatabaseManager.pendingErrors` — so
+    /// launch-time failures (migration, reconciliation) still reach the user.
+    init(database: DatabaseManager = .shared, auth: BiometricAuth = .shared, goals: GoalManager? = nil,
+         spotlight: SpotlightIndexer = .shared) {
         db = database
+        self.auth = auth
+        self.goals = goals ?? (database === DatabaseManager.shared ? .shared : GoalManager(db: database, auth: auth))
+        self.spotlight = spotlight
         saveQueue = SaveQueue(db: database)
         editor = EditorSession(db: database, saveQueue: saveQueue)
-        // Surface database write failures that used to be swallowed. The
-        // reporter is installed before reload() so launch-time failures
-        // (migration, reconciliation) still reach the user.
-        db.onError = { [weak self] message in
-            self?.showToast(message, isError: true)
-        }
         // Every successful snapshot write reaches the other windows.
         saveQueue.onPersisted = { [weak self] id in
             self?.notifyPeers(changed: [id])

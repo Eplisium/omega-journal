@@ -155,27 +155,39 @@ struct AppShellLockAndQuitTests {
 
     @Test("bridge: no window → not open; locked window → Unlock Omega Journal; multi-window safe")
     func bridgeRefusesWhileLocked() throws {
-        IntentJournalBridge.detach()
-        defer { IntentJournalBridge.detach() }
+        IntentJournalBridge.resolveSource = { nil }
+        defer { IntentJournalBridge.resolveSource = IntentJournalBridge.defaultResolveSource }
         #expect(throws: JournalIntentError.journalNotOpen) { try IntentJournalBridge.snapshot() }
 
         let locked = W2ShellFakeIntentSource(locked: true)
-        IntentJournalBridge.attach(locked)
+        IntentJournalBridge.resolveSource = { locked }
         #expect(throws: JournalIntentError.appLocked) { try IntentJournalBridge.snapshot() }
         #expect(throws: JournalIntentError.appLocked) { try IntentJournalBridge.notebooks() }
         #expect(throws: JournalIntentError.appLocked) { try IntentJournalBridge.tags() }
         locked.locked = false
         #expect(try IntentJournalBridge.snapshot().records.count == 1)
 
-        // Two windows: closing the newer one must not cut Siri off.
-        let second = W2ShellFakeIntentSource(locked: false)
-        IntentJournalBridge.attach(second)
-        IntentJournalBridge.attach(second)
-        #expect(IntentJournalBridge.attachedCount == 2)
-        IntentJournalBridge.detach(second)
+        // Two windows (the registry answers): closing the newer one must not cut Siri off.
+        let (db, root) = tempDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        registry.keyWindow = { nil }
+        registry.mainWindow = { nil }
+        IntentJournalBridge.resolveSource = { IntentJournalBridge.source(in: registry) }
+        #expect(!IntentJournalBridge.isAttached)
+        let first = JournalViewModel(database: db)
+        let second = JournalViewModel(database: db)
+        let entryWindow = JournalViewModel(database: db)
+        registry.register(entryWindow, kind: .entry)
+        #expect(IntentJournalBridge.source(in: registry) === entryWindow, "only a one-entry window open: it answers")
+        registry.register(first)
+        registry.register(second)
+        #expect(IntentJournalBridge.source(in: registry) === second, "the front journal window answers")
+        registry.unregister(second)
+        #expect(IntentJournalBridge.source(in: registry) === first)
         #expect(IntentJournalBridge.isAttached)
-        #expect(try IntentJournalBridge.snapshot().records.first?.title == "Morning")
-        IntentJournalBridge.detach(locked)
+        registry.unregister(first)
+        registry.unregister(entryWindow)
         #expect(!IntentJournalBridge.isAttached)
     }
 
@@ -222,7 +234,7 @@ struct AppShellLockAndQuitTests {
         let a = JournalViewModel(database: db)
         let b = JournalViewModel(database: db)
         registry.register(a)
-        registry.register(b)   // b's init took db.onError; registering puts the router back
+        registry.register(b)
         registry.noteActivated(a)
         db.onError?("Couldn't save")
         #expect(a.toast?.message == "Couldn't save")
@@ -282,7 +294,7 @@ struct AppShellLockAndQuitTests {
         let touched = W2ShellQuitWork.run(gatePassed: true, registry: registry,
                                           drainQuickCaptures: {
                                               W2ShellQuickCaptureKeeper.drainWithoutWindow(
-                                                  makeModel: { JournalViewModel(database: db) }, registry: registry)
+                                                  makeModel: { JournalViewModel(database: db) })
                                           },
                                           finishDatabase: { finished += 1 })
         #expect(touched && finished == 1)
@@ -312,7 +324,7 @@ struct AppShellLockAndQuitTests {
         #expect(QuickCaptureInbox.pendingCount == 1)
         registry.unregister(vm)
         // No window, gate passed: a temporary model saves it.
-        W2ShellQuickCaptureKeeper.drainWithoutWindow(makeModel: { JournalViewModel(database: db) }, registry: registry)
+        W2ShellQuickCaptureKeeper.drainWithoutWindow(makeModel: { JournalViewModel(database: db) })
         #expect(QuickCaptureInbox.pendingCount == 0)
         #expect(db.fetchAllEntriesForExport().contains { $0.body.contains("menu bar thought") })
         #expect(db.onError == nil, "the temporary model doesn't keep the error hook")

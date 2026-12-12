@@ -56,7 +56,7 @@ struct W2ShellEntryWindowContent: View {
     private let theme = ThemeManager.shared
     @Environment(\.undoManager) private var undoManager
 
-    init(entryId: String, viewModel: @autoclosure @escaping () -> JournalViewModel = JournalViewModel()) {
+    init(entryId: String, viewModel: @autoclosure @escaping () -> JournalViewModel = .forApp()) {
         self.entryId = entryId
         _vm = LazyState(wrappedValue: viewModel())
     }

@@ -85,12 +85,9 @@ struct AppCommandHandling: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Commands that arrived while the launch gate was still waiting.
-            // The journal is open from here on, so Siri/Shortcuts entity
-            // queries may read it (through the privacy filter).
-            .onAppear {
-                IntentJournalBridge.attach(vm)
-                run()
-            }
+            // (Siri/Shortcuts entity queries find this window through the
+            // registry, `IntentJournalBridge.source(in:)`.)
+            .onAppear { run() }
     }
 
     private func run() {

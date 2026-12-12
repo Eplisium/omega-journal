@@ -180,13 +180,15 @@ struct W1IntIntentCommandTests {
     @Test(.lockState) func bridgeAnswersOnlyWhileAttached() async throws {
         let (vm, root) = try makeVM()
         defer { try? FileManager.default.removeItem(at: root) }
-        IntentJournalBridge.detach()
+        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        IntentJournalBridge.resolveSource = { IntentJournalBridge.source(in: registry) }
+        defer { IntentJournalBridge.resolveSource = IntentJournalBridge.defaultResolveSource }
         #expect(throws: JournalIntentError.self) { try IntentJournalBridge.snapshot() }
         vm.createEntry(title: "Visible", body: "words")
         vm.createEntry(title: "Secret title", body: "secret words", tags: ["x"], isHidden: true)
         vm.stopEditing()
-        IntentJournalBridge.attach(vm)
-        defer { IntentJournalBridge.detach() }
+        registry.register(vm)
+        defer { registry.unregister(vm) }
         let snap = try IntentJournalBridge.snapshot()
         let hidden = try #require(snap.records.first { $0.title == "Secret title" })
         #expect(hidden.searchText.isEmpty && hidden.tags.isEmpty)

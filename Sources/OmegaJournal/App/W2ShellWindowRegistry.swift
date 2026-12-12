@@ -6,14 +6,17 @@ import OmegaJournalCore
 //
 // Several things used to be single slots that the last window to appear took
 // over: the quit guard (`QuitGuard.check`), the database error hook
-// (`db.onError`) and the Siri/Shortcuts bridge (`IntentJournalBridge`). With
-// two windows, closing the newer one left the quit guard pointing at nothing
-// (quit stopped asking about unsaved text) and database errors were swallowed.
-// Every journal window (and every one-entry window) registers here instead;
-// quit asks all of them, errors go to the window in front, and app-wide
-// requests go to one window only (`commandTarget`).
+// (`db.onError`), the Siri/Shortcuts bridge (`IntentJournalBridge`) and the
+// Settings window's model (`SettingsHost`). With two windows, closing the
+// newer one left the quit guard pointing at nothing (quit stopped asking about
+// unsaved text) and database errors were swallowed. Every journal window (and
+// every one-entry window) registers here instead, and this is the app's one
+// definition of "the window in front": quit asks all of them, errors go to the
+// window in front, app-wide requests and Siri go to `commandTarget`, and the
+// Settings window edits `frontJournal`.
 
 @MainActor
+@Observable
 final class W2ShellWindowRegistry {
     static let shared = W2ShellWindowRegistry()
 
@@ -30,18 +33,21 @@ final class W2ShellWindowRegistry {
         }
     }
 
-    private var slots: [Slot] = []
+    @ObservationIgnored private var slots: [Slot] = []
     /// Windows reported before their model registered (the probe view can
     /// move into its window before `onAppear`).
-    private var pendingWindows: [ObjectIdentifier: WeakWindow] = [:]
+    @ObservationIgnored private var pendingWindows: [ObjectIdentifier: WeakWindow] = [:]
     private final class WeakWindow { weak var window: NSWindow?; init(_ w: NSWindow?) { window = w } }
-    private var clock = 0
-    private var keyObserver: NSObjectProtocol?
+    @ObservationIgnored private var clock = 0
+    /// The only observed state: bumped whenever the set or order of windows
+    /// changes, so views reading `frontJournal` follow it.
+    private var revision = 0
+    @ObservationIgnored private var keyObserver: NSObjectProtocol?
     /// Test seams: which window AppKit considers key / main.
-    var keyWindow: () -> NSWindow? = { NSApp?.keyWindow }
-    var mainWindow: () -> NSWindow? = { NSApp?.mainWindow }
+    @ObservationIgnored var keyWindow: () -> NSWindow? = { NSApp?.keyWindow }
+    @ObservationIgnored var mainWindow: () -> NSWindow? = { NSApp?.mainWindow }
     /// Test seam: how a window is brought forward (`bringForward`).
-    var orderFront: (NSWindow) -> Void = { $0.makeKeyAndOrderFront(nil) }
+    @ObservationIgnored var orderFront: (NSWindow) -> Void = { $0.makeKeyAndOrderFront(nil) }
 
     init(observeKeyWindows: Bool = true) {
         guard observeKeyWindows else { return }
@@ -64,6 +70,7 @@ final class W2ShellWindowRegistry {
         } else {
             slots.append(Slot(vm: vm, kind: kind, commands: commands, stamp: clock))
         }
+        revision &+= 1
         vm.windowRegistry = self
         if let pending = pendingWindows.removeValue(forKey: ObjectIdentifier(vm)), let window = pending.window {
             attach(window: window, to: vm)
@@ -74,6 +81,7 @@ final class W2ShellWindowRegistry {
     func unregister(_ vm: JournalViewModel) {
         let db = vm.db
         slots.removeAll { $0.vm == nil || $0.vm === vm }
+        revision &+= 1
         pendingWindows[ObjectIdentifier(vm)] = nil
         if vm.windowRegistry === self { vm.windowRegistry = nil }
         // Nobody left to show this database's errors: let it buffer them for
@@ -103,6 +111,7 @@ final class W2ShellWindowRegistry {
     private func markActive(_ slot: Slot) {
         clock += 1
         slot.stamp = clock
+        revision &+= 1
     }
 
     private func prune() { slots.removeAll { $0.vm == nil } }
@@ -116,6 +125,14 @@ final class W2ShellWindowRegistry {
     }
 
     var hasLiveWindows: Bool { !liveModels().isEmpty }
+
+    /// The journal window used most recently (the last one to become key, or
+    /// to register). Observed: the Settings window edits this model and
+    /// follows it as windows open, close and take focus.
+    var frontJournal: JournalViewModel? {
+        _ = revision
+        return liveModels(kind: .journal).last
+    }
 
     func isRegistered(_ vm: JournalViewModel) -> Bool { slots.contains { $0.vm === vm } }
 
@@ -168,9 +185,10 @@ final class W2ShellWindowRegistry {
         for vm in liveModels() { vm.flushPendingSave() }
     }
 
-    /// Points `db.onError` at whichever registered window is in front.
-    /// `JournalViewModel.init` installs its own closure; registering again
-    /// (every window does on appear) puts the router back.
+    /// Points `db.onError` at whichever registered window is in front. The
+    /// only place the app sets the hook: models never touch it, and while no
+    /// window shows a database its errors wait in `pendingErrors` (installing
+    /// the router hands them over).
     func installErrorRouter(on db: DatabaseManager) {
         db.onError = { [weak self, weak db] message in
             guard let self, let db else { return }
@@ -214,7 +232,6 @@ struct W2ShellWindowRegistration: ViewModifier {
             .background(W2ShellWindowAccessor { window in registry.attach(window: window, to: vm) })
             .onAppear {
                 registry.register(vm, kind: kind, commands: commands)
-                IntentJournalBridge.attach(vm)
                 // Dock / hotkey New Entry asked for while no window was open.
                 if kind == .journal, W2ShellAppWideRequest.takePendingNewEntry() {
                     DispatchQueue.main.async { commands?.perform(.newEntry) }
@@ -223,7 +240,6 @@ struct W2ShellWindowRegistration: ViewModifier {
             .onDisappear {
                 vm.flushPendingSave()
                 registry.unregister(vm)
-                IntentJournalBridge.detach(vm)
             }
     }
 }
@@ -323,17 +339,12 @@ enum W2ShellQuickCaptureKeeper {
     }
 
     /// Saves queued captures through a temporary model on the shared journal.
-    static func drainWithoutWindow(makeModel: () -> JournalViewModel = { JournalViewModel() },
-                                   registry: W2ShellWindowRegistry = .shared) {
+    /// The temporary model never registers, so a failure here waits in
+    /// `pendingErrors` for the next window (or reaches a live one's router).
+    static func drainWithoutWindow(makeModel: () -> JournalViewModel = { .forApp() }) {
         guard QuickCaptureInbox.pendingCount > 0 else { return }
         let vm = makeModel()
         vm.drainQuickCaptureInbox()
         vm.flushPendingSave()
-        // The temporary model's init took over `db.onError`; hand it back.
-        if registry.liveModels().contains(where: { $0.db === vm.db }) {
-            registry.installErrorRouter(on: vm.db)
-        } else {
-            vm.db.onError = nil
-        }
     }
 }

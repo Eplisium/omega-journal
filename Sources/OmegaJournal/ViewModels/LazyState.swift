@@ -5,9 +5,9 @@ import SwiftUI
 ///
 /// `@State private var model = Model()` evaluates `Model()` every time the
 /// view struct is initialized and throws the extra instances away. That is
-/// fine for cheap models, but `JournalViewModel.init` reads the database and
-/// installs `db.onError` (a discarded instance would steal that hook), and
-/// tests build `ContentView` structurally without wanting a view model. This
+/// fine for cheap models, but `JournalViewModel.init` reads the whole journal
+/// (a discarded instance wastes a full load), and tests build `ContentView`
+/// structurally without wanting a view model. This
 /// wrapper keeps only a cheap holder in `@State` and builds the model on first
 /// use, before `body` runs.
 @MainActor

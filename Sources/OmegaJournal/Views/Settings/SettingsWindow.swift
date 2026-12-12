@@ -10,8 +10,8 @@ import OmegaJournalCore
 // SwiftUI provides) or `openSettings()`.
 //
 // The panes edit the journal through a `JournalViewModel`. Each journal
-// window owns one; `SettingsHost` remembers which windows are open so the
-// Settings window uses the most recently shown one. Until a journal window
+// window owns one; the Settings window uses the front journal window's
+// (`W2ShellWindowRegistry.frontJournal`). Until a journal window
 // exists — i.e. before the launch gate has adopted the encryption key — the
 // Settings window shows a placeholder and never touches the database.
 
@@ -29,35 +29,15 @@ final class SettingsNavigation {
     }
 }
 
-/// The journal windows' view models, most recently shown last.
-@MainActor
-@Observable
-final class SettingsHost {
-    static let shared = SettingsHost()
-
-    private var models: [JournalViewModel] = []
-
-    /// The model the Settings window edits: the most recently shown window's.
-    var activeModel: JournalViewModel? { models.last }
-
-    func register(_ vm: JournalViewModel) {
-        models.removeAll { $0 === vm }
-        models.append(vm)
-    }
-
-    func unregister(_ vm: JournalViewModel) {
-        models.removeAll { $0 === vm }
-    }
-}
-
 /// Root of the `Settings` scene.
 struct SettingsWindowRoot: View {
-    private let host = SettingsHost.shared
+    /// The app's window registry: the Settings window edits its front journal window.
+    var registry: W2ShellWindowRegistry = .shared
     private let theme = ThemeManager.shared
 
     var body: some View {
         Group {
-            if let vm = host.activeModel {
+            if let vm = registry.frontJournal {
                 // A journal window exists, so the launch gate has passed and
                 // the app lock may be consulted (it reads the database).
                 SettingsView(vm: vm)
