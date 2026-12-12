@@ -226,12 +226,8 @@ struct ReadView: View {
     }
 
     private func renderStyle(titles: Set<String>) -> MarkdownRenderStyle {
-        MarkdownRenderStyle(
-            linkColor: theme.accentColor, codeColor: theme.accentColor,
-            mutedColor: theme.secondaryTextColor, interactiveTasks: !isTrash,
-            resolvedLinkTitles: titles,
-            fontDesign: ReadingPreferences.readerDesign(family: textFamilyRaw, legacy: readingFontDesign),
-            textScale: W2EditTextColumn.textScale(editorFontSize: editorFontSize))
+        .reader(interactiveTasks: !isTrash, resolvedLinkTitles: titles, editorFontSize: editorFontSize,
+                textFamily: textFamilyRaw, legacyFontDesign: readingFontDesign)
     }
 
     /// Toggles a task checkbox via the VM's immediate-mutation path (flushes pending autosave first).

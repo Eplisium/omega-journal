@@ -153,10 +153,6 @@ struct EditorView: View {
         bodyRevision &+= 1
     }
 
-    private var renderStyle: MarkdownRenderStyle {
-        MarkdownRenderStyle(linkColor: theme.accentColor, codeColor: theme.accentColor, mutedColor: theme.secondaryTextColor)
-    }
-
     /// Esc closes transient UI first; a stray Esc never leaves the editor.
     private func handleEscape() -> Bool {
         if controller.isFindBarVisible { controller.hideFindBar(); return true }
@@ -606,31 +602,11 @@ struct EditorView: View {
     }
 
     private var previewPane: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if !title.isEmpty {
-                    Text(title)
-                        .font(OmegaTheme.font(.title, .bold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
-                }
-                if previewText.isEmpty {
-                    Text("Nothing to preview yet.")
-                        .font(OmegaTheme.font(.body))
-                        .foregroundColor(theme.secondaryTextColor)
-                } else {
-                    MarkdownBodyView(markdown: previewText, style: renderStyle, textColor: theme.bodyTextColor,
-                                     attachments: entry.attachments, db: vm.db,
-                                     onResizeImage: { line, width in
-                                         if let updated = ImageRefs.resizing(body: body_, lineIndex: line, width: width) { setBody(updated) }
-                                     })
-                }
-            }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .scrollContentBackground(.hidden)
-        .background(theme.cardColor.opacity(0.18))
+        EditorPreviewPane(vm: vm, title: title, markdown: previewText, attachments: entry.attachments,
+                          onResizeImage: { line, width in
+                              if let updated = ImageRefs.resizing(body: body_, lineIndex: line, width: width) { setBody(updated) }
+                          })
+        .equatable()
     }
 
     // MARK: Status bar

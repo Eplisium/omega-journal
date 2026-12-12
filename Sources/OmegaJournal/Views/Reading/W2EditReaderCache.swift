@@ -70,6 +70,7 @@ enum W2EditReaderCache {
 
     static func reset() {
         segments = [:]; segmentOrder = []; outline = nil; titleSets = [:]
+        MarkdownBodyPieces.reset()
     }
 
     // MARK: Linkable titles

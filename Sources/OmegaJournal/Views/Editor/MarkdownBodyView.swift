@@ -17,37 +17,9 @@ struct MarkdownBodyView: View {
     /// turns on the render cache: the same text + styling is parsed once.
     var titlesGeneration: Int? = nil
 
-    private enum Piece: Identifiable {
-        case markdown(line: Int, text: String)
-        case image(line: Int, MarkdownImageRef)
-        var id: Int { switch self { case .markdown(let l, _): l * 2; case .image(let l, _): l * 2 + 1 } }
-    }
-
-    /// Splits at standalone image lines (outside code fences). Text slices keep absolute line numbers.
-    private func pieces() -> [Piece] {
-        guard markdown.contains(ImageRefs.scheme + "://") else { return [.markdown(line: 0, text: markdown)] }
-        let lines = markdown.components(separatedBy: "\n")
-        var imageLines: [Int: MarkdownImageRef] = [:]
-        for item in MarkdownLogic.parseBlocks(markdown) {
-            if case let .paragraph(text) = item.block, let ref = ImageRefs.standaloneRef(inLine: text) {
-                imageLines[item.line] = ref
-            }
-        }
-        guard !imageLines.isEmpty else { return [.markdown(line: 0, text: markdown)] }
-        var out: [Piece] = []
-        var start = 0
-        for line in imageLines.keys.sorted() {
-            if line > start { out.append(.markdown(line: start, text: lines[start..<line].joined(separator: "\n"))) }
-            out.append(.image(line: line, imageLines[line]!))
-            start = line + 1
-        }
-        if start < lines.count { out.append(.markdown(line: start, text: lines[start...].joined(separator: "\n"))) }
-        return out
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(pieces()) { piece in
+            ForEach(MarkdownBodyPieces.pieces(of: markdown)) { piece in
                 switch piece {
                 case let .markdown(line, text):
                     segmentsView(renderedSegments(text, lineOffset: line))
@@ -121,5 +93,60 @@ struct MarkdownBodyView: View {
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment(align), vertical: .center))
             .background(header ? style.mutedColor.opacity(0.12) : Color.clear)
             .gridColumnAlignment(alignment(align))
+    }
+}
+
+/// A body split at standalone image lines: text slices (absolute line
+/// numbers kept) and inline images.
+enum MarkdownBodyPiece: Identifiable, Equatable {
+    case markdown(line: Int, text: String)
+    case image(line: Int, MarkdownImageRef)
+    var id: Int { switch self { case .markdown(let l, _): l * 2; case .image(let l, _): l * 2 + 1 } }
+}
+
+/// Memo of the last few splits: the split re-parsed the whole body on every
+/// render of the reader and the preview.
+@MainActor
+enum MarkdownBodyPieces {
+    private static var recent: [(markdown: String, pieces: [MarkdownBodyPiece])] = []
+    static let capacity = 4
+    /// Splits computed (tests).
+    private(set) static var buildCount = 0
+
+    static func pieces(of markdown: String) -> [MarkdownBodyPiece] {
+        if let i = recent.firstIndex(where: { $0.markdown == markdown }) {
+            let hit = recent[i]
+            if i != recent.count - 1 { recent.remove(at: i); recent.append(hit) }
+            return hit.pieces
+        }
+        buildCount += 1
+        let made = split(markdown)
+        recent.append((markdown, made))
+        if recent.count > capacity { recent.removeFirst() }
+        return made
+    }
+
+    static func reset() { recent = [] }
+
+    /// Splits at standalone image lines (outside code fences). Text slices keep absolute line numbers.
+    nonisolated static func split(_ markdown: String) -> [MarkdownBodyPiece] {
+        guard markdown.contains(ImageRefs.scheme + "://") else { return [.markdown(line: 0, text: markdown)] }
+        let lines = markdown.components(separatedBy: "\n")
+        var imageLines: [Int: MarkdownImageRef] = [:]
+        for item in MarkdownLogic.parseBlocks(markdown) {
+            if case let .paragraph(text) = item.block, let ref = ImageRefs.standaloneRef(inLine: text) {
+                imageLines[item.line] = ref
+            }
+        }
+        guard !imageLines.isEmpty else { return [.markdown(line: 0, text: markdown)] }
+        var out: [MarkdownBodyPiece] = []
+        var start = 0
+        for line in imageLines.keys.sorted() {
+            if line > start { out.append(.markdown(line: start, text: lines[start..<line].joined(separator: "\n"))) }
+            if let ref = imageLines[line] { out.append(.image(line: line, ref)) }
+            start = line + 1
+        }
+        if start < lines.count { out.append(.markdown(line: start, text: lines[start...].joined(separator: "\n"))) }
+        return out
     }
 }
