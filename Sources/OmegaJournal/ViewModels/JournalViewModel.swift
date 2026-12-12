@@ -12,7 +12,7 @@ final class JournalViewModel {
     var entries: [JournalEntry] = [] {
         didSet {
             entriesRevision &+= 1
-            recomputeMoodCounts()
+            refreshLibraryCounts()
         }
     }
     /// Bumped on every change to `entries`; a background search compares it
@@ -20,9 +20,11 @@ final class JournalViewModel {
     @ObservationIgnored var entriesRevision = 0
     /// Bumped by every search run; only the newest may publish.
     @ObservationIgnored var searchGeneration = 0
-    /// Precomputed per-mood counts of active entries (sidebar badges) so views
-    /// don't re-filter the whole library for every mood on every render.
-    var moodCounts: [Mood: Int] = [:]
+    /// Sidebar badge counts of active entries, computed once per change of
+    /// `entries` (and at midnight) instead of filtering the whole library on
+    /// every sidebar render; assigned only when a count changed, so an edit
+    /// that moves no badge doesn't wake the sidebar.
+    var libraryCounts = LibraryCounts()
     var trashedEntries: [JournalEntry] = []
     var archivedEntries: [JournalEntry] = []
     var hiddenEntries: [JournalEntry] = []

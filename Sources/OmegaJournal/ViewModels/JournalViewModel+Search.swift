@@ -114,15 +114,25 @@ extension JournalViewModel {
         refreshQuery()
     }
 
+    // MARK: - Links
+
+    /// The one pool every link surface reads (backlinks, `[[` resolution and
+    /// autocomplete, unlinked mentions, the link graph): active and archived
+    /// entries, never trash, hidden ones only while the session is unlocked.
+    /// `entries` and `archivedEntries` already hold the hidden rows
+    /// (`hiddenEntries` is a subset of them), so adding it only duplicated.
+    var linkableEntries: [JournalEntry] {
+        let unlocked = isSessionUnlocked
+        return Self.uniqueById(entries + archivedEntries).filter { unlocked || !$0.isHidden }
+    }
+
     // MARK: - Backlinks
 
     /// Entries whose body links to `entry` via `[[Title]]`. Hidden entries only
     /// count while the biometric session is unlocked; trashed entries never do.
     func backlinks(for entry: JournalEntry) -> [JournalEntry] {
         let unlocked = isSessionUnlocked
-        // `entries`/`archivedEntries` already include hidden rows (masked in
-        // the UI); adding `hiddenEntries` listed each hidden linker twice.
-        let pool = Self.uniqueById(entries + archivedEntries)
+        let pool = linkableEntries
         let linkable = pool.map { LinkableEntry(id: $0.id, title: $0.title, body: $0.body, isHidden: $0.isHidden) }
         let ids = Set(WikiLinks.backlinks(toTitle: entry.title, in: linkable, excludingId: entry.id, includeHidden: unlocked).map(\.id))
         return pool.filter { ids.contains($0.id) }
@@ -133,9 +143,7 @@ extension JournalViewModel {
     /// Lower-cased titles `[[links]]` can resolve to. Trashed entries never
     /// resolve; hidden entries only while the biometric session is unlocked.
     func linkableTitles() -> Set<String> {
-        let unlocked = isSessionUnlocked
-        let pool = (entries + archivedEntries + hiddenEntries).filter { unlocked || !$0.isHidden }
-        return Set(pool.map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })
+        Set(linkableEntries.map { $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })
     }
 
     /// Opens the entry a `[[title]]` link points at (case-insensitive; the most
@@ -143,10 +151,8 @@ extension JournalViewModel {
     /// when nothing resolves.
     @discardableResult
     func openLinkedEntry(titled title: String) -> Bool {
-        let unlocked = isSessionUnlocked
         let wanted = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let pool = (entries + archivedEntries + hiddenEntries).filter { unlocked || !$0.isHidden }
-        guard let target = pool.filter({ $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == wanted })
+        guard let target = linkableEntries.filter({ $0.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == wanted })
                 .max(by: { $0.createdAt < $1.createdAt }) else {
             showToast("No entry titled “\(title)”", isError: true)
             return false
@@ -195,9 +201,4 @@ extension JournalViewModel {
         return saveReviewAsEntry(period)
     }
 
-    func recomputeMoodCounts() {
-        var counts: [Mood: Int] = [:]
-        for e in entries { counts[e.mood, default: 0] += 1 }
-        moodCounts = counts
-    }
 }

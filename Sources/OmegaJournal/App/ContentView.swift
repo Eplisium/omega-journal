@@ -43,6 +43,8 @@ struct ContentView: View {
         // One toast surface for the whole window — every workspace, zen mode
         // and above the palette (the detail pane used to be the only host).
         .modifier(WindowToastHost(vm: vm))
+        // "This Week" is a day window: its sidebar badge moves at midnight.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in vm.refreshLibraryCounts() }
         .onAppear { vm.attachUndoManager(undoManager) }
         .onChange(of: undoManager) { _, manager in vm.attachUndoManager(manager) }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: vm.isZenMode)

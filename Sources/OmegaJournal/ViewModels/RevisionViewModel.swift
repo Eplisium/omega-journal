@@ -3,9 +3,9 @@ import OmegaJournalCore
 
 extension JournalViewModel {
     /// Version history is gated exactly like the body: a hidden entry's revisions are
-    /// invisible while the biometric session is locked.
+    /// invisible while the session is locked (`isSessionUnlocked`).
     func canViewRevisions(of entry: JournalEntry) -> Bool {
-        !entry.isHidden || BiometricAuth.shared.isAuthenticated
+        !entry.isHidden || isSessionUnlocked
     }
 
     func revisions(for entry: JournalEntry) -> [EntryRevision] {
