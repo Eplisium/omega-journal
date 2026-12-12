@@ -162,6 +162,10 @@ final class JournalViewModel {
     /// Test seam: replaces the database write used for autosave snapshots and
     /// retries. Throwing simulates a failed write without corrupting a DB.
     @ObservationIgnored var saveWriterOverride: ((JournalEntry) throws -> Void)?
+    /// How long `autoSave` waits for typing to pause before writing. Test
+    /// seam: suites that wait for the write can shorten it; the app always
+    /// uses the default.
+    @ObservationIgnored var autosaveDelay: Duration = .milliseconds(700)
     /// Spotlight title index this model feeds (test seam; the app's one indexer).
     @ObservationIgnored var spotlight: SpotlightIndexer = .shared
     @ObservationIgnored var undoStack: [UndoAction] = []
@@ -909,8 +913,9 @@ final class JournalViewModel {
         if !saveState.isFailed, saveState != .pending { saveState = .pending }
         saveDebounce?.cancel()
         pendingSave = updated
+        let delay = autosaveDelay
         saveDebounce = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: delay)
             // Already on the main actor (the task inherits it).
             guard !Task.isCancelled, let self, self.pendingSave != nil else { return }
             self.landDebouncedSave()
