@@ -204,7 +204,7 @@ The reader provides selectable Markdown, table grids, interactive task checkboxe
 
 Revision history offers timestamped snapshots, word counts, line differences, and confirmed restoration. Restoring saves the current version first and restores **title/body only**, not tags, mood, or attachments. Revision bodies are encrypted. Automatic versions are coalesced/thinned over time, with a 200-revision cap.
 
-The contents panel scrolls approximately rather than to exact heading anchors. Title-only revision restoration and the reader-width setting have known limitations listed below.
+The contents panel scrolls approximately rather than to exact heading anchors (see [Current limitations](#current-limitations)).
 
 ## Organization and discovery
 
@@ -308,7 +308,7 @@ Mac integration includes:
 - Dock-menu new entry, native print/file dialogs, and command palette.
 - Optional Spotlight indexing, **off by default**, of non-hidden entry titles only—not bodies or tags.
 
-Quick capture depends on the running main app; closing the last main window currently quits the app rather than leaving a standalone background capture service.
+Quick capture runs inside the main app. With **Menu bar quick capture** on, closing the last window keeps the app running in the menu bar; with it off, closing the last window quits the app.
 
 ## Privacy and security
 
@@ -361,7 +361,7 @@ Settings → Data & Backups includes manual backup, an extra backup folder, inte
 - Snapshots are built in memory and encrypted before their only write, so no plaintext copy of the database is written to the backups folder.
 - The JSON / passphrase-encrypted `.ojenc` export is a **complete archive** (entries, attachments, version history, notebooks, templates, check-ins, habits, tag colours and settings) that imports additively. Losing an `.ojenc` passphrase means losing access; there is no passphrase recovery.
 
-Keep an independent, tested recovery strategy for both journal data and attachments. Do not treat seven local snapshots on the same disk as protection against losing that disk.
+Keep an independent, tested recovery strategy for both journal data and attachments. Do not treat local snapshots on the same disk as protection against losing that disk.
 
 ## Import and export
 
@@ -433,7 +433,7 @@ These are source-level integration/behavior findings, not promises of fixes or a
 - **Saved filters:** legacy Save Search retains only the first selected tag/mood, not every advanced filter. Smart-folder counts can differ from a list additionally narrowed by current filters. At most 40 smart folders are stored.
 - **Search:** no `OR`/parentheses grammar. Smart-folder and analytics date boundaries differ for rolling periods.
 - **Links:** duplicate-title resolution differs between navigation and graph; unlocked hidden backlink sources can appear twice.
-- **Insights:** theme computation can remain stale after edits/scope changes with the same entry count; correlation minimum-sample messaging is inconsistent. Small-sample associations should not be treated as meaningful causal findings.
+- **Insights:** correlation minimum-sample messaging is inconsistent. Small-sample associations should not be treated as meaningful causal findings.
 
 ## Storage and architecture
 
