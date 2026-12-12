@@ -174,7 +174,7 @@ public struct WindowTitleFormat: Equatable, Sendable {
             shown = hiddenEntryTitle
         } else {
             let trimmed = entryTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-            shown = trimmed.isEmpty ? "Untitled" : trimmed
+            shown = EntryTitle.display(trimmed)
         }
         let subtitle = isEditing ? "Editing · \(sectionTitle)" : sectionTitle
         return WindowTitleFormat(title: shown, subtitle: subtitle)

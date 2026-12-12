@@ -127,7 +127,7 @@ public enum PlaceIndex {
         entries.compactMap { e in
             guard !e.isTrashed, !(e.isHidden && hiddenLocked) else { return nil }
             guard let stamp = PlaceStampCodec.split(e.body).stamp, let c = stamp.coordinate else { return nil }
-            return PlacePoint(entryId: e.id, title: e.title.isEmpty ? "Untitled" : e.title, date: e.createdAt,
+            return PlacePoint(entryId: e.id, title: EntryTitle.display(e.title), date: e.createdAt,
                               placeName: stamp.location, coordinate: c)
         }
         .sorted { $0.date > $1.date }

@@ -13,7 +13,7 @@ enum ExportManager {
         var md = "# Omega Journal Export\n\n"
         md += "_Generated \(Date().formatted(date: .long, time: .shortened)) — \(entries.count) entries_\n\n"
         for e in entries {
-            md += "## \(e.title.isEmpty ? "Untitled" : e.title)\n\n"
+            md += "## \(e.displayTitle)\n\n"
             md += "- **Date:** \(e.createdAt.formatted(date: .long, time: .shortened))\n"
             md += "- **Mood:** \(e.mood.label) \(e.mood.emoji)\n"
             if !e.tags.isEmpty {
@@ -435,7 +435,7 @@ enum ExportManager {
             }
 
             // Entry heading
-            result.append(NSAttributedString(string: entry.title.isEmpty ? "Untitled" : entry.title, attributes: [.font: headingFont, .foregroundColor: titleColor]))
+            result.append(NSAttributedString(string: entry.displayTitle, attributes: [.font: headingFont, .foregroundColor: titleColor]))
             result.append(NSAttributedString(string: "\n"))
 
             // Metadata

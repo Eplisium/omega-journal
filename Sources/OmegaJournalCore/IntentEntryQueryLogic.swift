@@ -55,7 +55,7 @@ public struct IntentEntrySummary: Equatable, Sendable, Identifiable {
         self.isHidden = isHidden; self.isArchived = isArchived; self.journalId = journalId
     }
 
-    public var displayTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Untitled" : title }
+    public var displayTitle: String { EntryTitle.display(title) }
 }
 
 public struct IntentEntryFilter: Equatable, Sendable {

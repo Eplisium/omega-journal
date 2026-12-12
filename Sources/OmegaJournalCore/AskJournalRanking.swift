@@ -135,7 +135,7 @@ public enum AskJournalRetrieval {
         }
         return scored.prefix(max(0, limit)).enumerated().map { index, item in
             AskJournalSource(number: index + 1, entryId: item.record.id,
-                             title: item.record.title.isEmpty ? "Untitled" : item.record.title,
+                             title: EntryTitle.display(item.record.title),
                              createdAt: item.record.createdAt,
                              excerpt: excerpt(plainBody(item.record.body), terms: terms),
                              score: item.score)

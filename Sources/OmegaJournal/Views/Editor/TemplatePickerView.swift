@@ -315,9 +315,9 @@ struct TemplatePickerView: View {
     /// The new entry as the reader will show it: title + rendered Markdown.
     private func renderedPage(_ info: TemplatePickerSummary) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(info.entryTitle.isEmpty ? "Untitled" : info.entryTitle)
+            Text(EntryTitle.display(info.entryTitle))
                 .font(OmegaTheme.font(.heading, .bold, design: .serif))
-                .foregroundStyle(info.entryTitle.isEmpty ? theme.secondaryTextColor : theme.titleTextColor)
+                .foregroundStyle(EntryTitle.isBlank(info.entryTitle) ? theme.secondaryTextColor : theme.titleTextColor)
             if info.isBlank {
                 Text("An empty page, ready for whatever is on your mind.")
                     .font(OmegaTheme.font(.body))

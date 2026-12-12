@@ -39,7 +39,7 @@ public struct EPUBEntry: Equatable, Sendable {
         self.id = id; self.title = title; self.date = date; self.moodLabel = moodLabel
         self.tags = tags; self.markdown = markdown; self.images = images
     }
-    public var displayTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Untitled" : title }
+    public var displayTitle: String { EntryTitle.display(title) }
 }
 
 public struct EPUBBook: Equatable, Sendable {

@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
+import OmegaJournalCore
 
 // MARK: - Import / Export Panels
 //
@@ -171,7 +172,7 @@ enum ImportExportPanels {
         // swiftlint:disable:next unhandled_throwing_task - the only `try` is in save()'s write closure; save() catches and shows it
         Task {
             if entry.isHidden, !(await vm.auth.authenticate()) { return }
-            let safeName = entry.displayTitle.replacingOccurrences(of: "/", with: "-").prefix(60)
+            let safeName = EntryTitle.fileName(entry.title).replacingOccurrences(of: "/", with: "-").prefix(60)
             save(vm: vm, suggested: "\(safeName).pdf", type: .pdf) { url in
                 try ExportManager.exportEntryPDF(entry, to: url, accent: NSColor(ThemeManager.shared.accentColor))
             }
@@ -232,7 +233,7 @@ enum ImportExportPanels {
             guard await vm.revealIfNeeded(entry) else { return }
             // Re-read after unlocking so the export uses the revealed entry.
             let entry = vm.entry(id: entry.id) ?? entry
-            let safeName = entry.displayTitle
+            let safeName = EntryTitle.fileName(entry.title)
                 .replacingOccurrences(of: "/", with: "-")
                 .prefix(60)
             save(vm: vm, suggested: "\(safeName).md", type: .plainText) { url in

@@ -49,7 +49,7 @@ public struct LinkGraph: Equatable, Sendable {
         let nodes = pool.compactMap { e -> Node? in
             let d = neighbours[e.id]?.count ?? 0
             guard includeIsolated || d > 0 else { return nil }
-            return Node(id: e.id, title: e.title.isEmpty ? "Untitled" : e.title, degree: d)
+            return Node(id: e.id, title: EntryTitle.display(e.title), degree: d)
         }
         return LinkGraph(nodes: nodes, edges: edges)
     }

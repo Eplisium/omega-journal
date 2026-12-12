@@ -71,7 +71,7 @@ public enum A11yDescriptions {
     /// details (tags, words, attachments) are appended only when unlocked.
     public static func entryRowLabel(_ s: A11yEntrySummary) -> String {
         let title = s.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        var parts: [String] = [title.isEmpty ? "Untitled" : title]
+        var parts: [String] = [EntryTitle.display(title)]
         if s.isPinned { parts.append("pinned") }
         if s.isFavorite { parts.append("favorite") }
         if s.isHidden { parts.append(s.canShowContent ? "hidden, unlocked" : "hidden, locked") }

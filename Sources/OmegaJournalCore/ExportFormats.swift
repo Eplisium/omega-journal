@@ -20,7 +20,7 @@ public struct ExportableEntry: Equatable, Sendable {
         self.tags = tags; self.createdAt = createdAt; self.updatedAt = updatedAt
         self.isFavorite = isFavorite; self.attachmentFiles = attachmentFiles
     }
-    public var displayTitle: String { title.isEmpty ? "Untitled" : title }
+    public var displayTitle: String { EntryTitle.display(title) }
 }
 
 public enum ExportFormats {
@@ -113,7 +113,7 @@ public enum ExportFormats {
     public static func fileStem(_ e: ExportableEntry, calendar: Calendar = .current) -> String {
         let day = DayKey.string(from: e.createdAt, calendar: calendar)
         let illegal = CharacterSet(charactersIn: "/\\:*?\"<>|\n\r\t")
-        let cleaned = e.displayTitle.components(separatedBy: illegal).joined(separator: "-")
+        let cleaned = EntryTitle.fileName(e.title).components(separatedBy: illegal).joined(separator: "-")
             .trimmingCharacters(in: .whitespaces)
         return "\(day) \(String(cleaned.prefix(60)))"
     }

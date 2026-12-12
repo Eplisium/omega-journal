@@ -66,10 +66,10 @@ public enum YearReviewBuilder {
             topTags: tagCounts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
                 .prefix(8).map { ($0.key, $0.value) },
             bestMonth: best,
-            longestEntryTitle: longestEntry.map { $0.title.isEmpty ? "Untitled" : $0.title },
+            longestEntryTitle: longestEntry.map { EntryTitle.display($0.title) },
             longestEntryWords: longestEntry?.wordCount ?? 0,
             favoriteTitles: inYear.filter(\.isFavorite).sorted { $0.createdAt < $1.createdAt }
-                .prefix(5).map { $0.title.isEmpty ? "Untitled" : $0.title }
+                .prefix(5).map { EntryTitle.display($0.title) }
         )
     }
 

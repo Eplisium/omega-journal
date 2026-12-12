@@ -70,7 +70,7 @@ nonisolated struct JournalEntry: Identifiable, Hashable {
         return minutes == 1 ? "1 min read" : "\(minutes) min read"
     }
 
-    var displayTitle: String { title.isEmpty ? "Untitled" : title }
+    var displayTitle: String { EntryTitle.display(title) }
 
     /// One-line list/card preview with Markdown syntax removed (headings,
     /// bullets, tasks, quotes, emphasis) so rows read as prose. Only the first

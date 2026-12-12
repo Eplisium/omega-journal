@@ -211,7 +211,7 @@ public enum ReviewGenerator {
         if !highlights.isEmpty {
             lines.append("## Highlights")
             for e in highlights {
-                let name = e.title.isEmpty ? "Untitled" : e.title
+                let name = EntryTitle.display(e.title)
                 lines.append("- \(e.isFavorite ? "★" : "📌") [[\(name)]]")
             }
             lines.append("")

@@ -110,7 +110,7 @@ struct OnThisDayView: View {
                 Text(entry.mood.face)
                     .font(OmegaTheme.font(.caption))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title.isEmpty ? "Untitled" : entry.title)
+                    Text(entry.displayTitle)
                         .font(OmegaTheme.font(.heading, .semibold))
                         .foregroundStyle(Color.primary)
                     HStack(spacing: 6) {
