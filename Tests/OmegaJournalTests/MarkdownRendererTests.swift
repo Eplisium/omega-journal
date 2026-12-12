@@ -7,12 +7,12 @@ import SwiftUI
 @MainActor
 struct MarkdownRendererTests {
     private func text(_ md: String, style: MarkdownRenderStyle = .default) -> String {
-        String(MarkdownRenderer.render(md, style: style).characters)
+        RenderedMarkdown.text(md, style: style)
     }
 
     @Test("task list renders checkbox glyphs with strikethrough when done")
     func tasks() {
-        let out = MarkdownRenderer.render("- [ ] open\n- [x] done")
+        let out = RenderedMarkdown.attributed("- [ ] open\n- [x] done")
         let s = String(out.characters)
         #expect(s.contains("\u{2610}") && s.contains("\u{2611}"))
         let struck = out.runs.filter { $0.strikethroughStyle != nil }.map { String(out.characters[$0.range]) }
@@ -21,7 +21,7 @@ struct MarkdownRendererTests {
 
     @Test("interactive tasks carry a toggle link with the source line")
     func interactive() {
-        let out = MarkdownRenderer.render("intro\n- [ ] a", style: MarkdownRenderStyle(interactiveTasks: true))
+        let out = RenderedMarkdown.attributed("intro\n- [ ] a", style: MarkdownRenderStyle(interactiveTasks: true))
         let links = out.runs.compactMap(\.link)
         #expect(links.count == 1)
         #expect(MarkdownLogic_taskLine(links[0]) == 1)
@@ -34,21 +34,21 @@ struct MarkdownRendererTests {
 
     @Test("strikethrough, underscore italics and bold")
     func inline() {
-        let out = MarkdownRenderer.render("~~gone~~ _it_ **b**")
+        let out = RenderedMarkdown.attributed("~~gone~~ _it_ **b**")
         #expect(String(out.characters) == "gone it b")
         #expect(out.runs.contains { $0.strikethroughStyle != nil })
     }
 
     @Test("invalid link destinations are not linked; valid ones are")
     func links() {
-        #expect(MarkdownRenderer.render("[x](url)").runs.allSatisfy { $0.link == nil })
-        #expect(MarkdownRenderer.render("[x](javascript:alert(1))").runs.allSatisfy { $0.link == nil })
-        #expect(MarkdownRenderer.render("[x](https://example.com)").runs.contains { $0.link != nil })
+        #expect(RenderedMarkdown.attributed("[x](url)").runs.allSatisfy { $0.link == nil })
+        #expect(RenderedMarkdown.attributed("[x](javascript:alert(1))").runs.allSatisfy { $0.link == nil })
+        #expect(RenderedMarkdown.attributed("[x](https://example.com)").runs.contains { $0.link != nil })
     }
 
     @Test("bare URLs autolink")
     func autolink() {
-        let out = MarkdownRenderer.render("see https://example.com/a now")
+        let out = RenderedMarkdown.attributed("see https://example.com/a now")
         let linked = out.runs.filter { $0.link != nil }.map { String(out.characters[$0.range]) }
         #expect(linked == ["https://example.com/a"])
     }
@@ -60,11 +60,13 @@ struct MarkdownRendererTests {
         #expect(s.components(separatedBy: "\n").count == 3)
     }
 
-    @Test("table renders aligned rows")
+    @Test("a table is a grid segment, never text")
     func table() {
-        let lines = text("| a | bb |\n|---|---|\n| 1 | 2 |").components(separatedBy: "\n")
-        #expect(lines.count == 3)
-        #expect(Set(lines.map(\.count)).count == 1)
+        #expect(text("| a | bb |\n|---|---|\n| 1 | 2 |").isEmpty)
+        let segs = MarkdownRenderer.renderSegments("| a | bb |\n|---|---|\n| 1 | 2 |")
+        guard segs.count == 1, case let .table(_, header, _, rows) = segs[0] else { Issue.record("no table"); return }
+        #expect(header.map { String($0.characters) } == ["a", "bb"])
+        #expect(rows.map { $0.map { String($0.characters) } } == [["1", "2"]])
     }
 
     @Test("horizontal rule is bounded and long documents render quickly")
@@ -72,7 +74,7 @@ struct MarkdownRendererTests {
         #expect(text("---").count <= 40)
         let big = String(repeating: "Lorem **ipsum** dolor `sit` amet, https://example.com consectetur.\n", count: 3000)
         let start = Date()
-        _ = MarkdownRenderer.render(big)
+        _ = RenderedMarkdown.attributed(big)
         #expect(Date().timeIntervalSince(start) < 10)
     }
 

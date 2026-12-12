@@ -487,24 +487,6 @@ public enum MarkdownLogic {
         }
     }
 
-    // MARK: Tag suggestions
-
-    public static func tagSuggestions(prefix: String, from tags: [String], excluding: [String], limit: Int = 5) -> [String] {
-        let p = prefix.trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "#", with: "").lowercased()
-        guard !p.isEmpty else { return [] }
-        let taken = Set(excluding.map { $0.lowercased() })
-        var seen = Set<String>()
-        var result: [String] = []
-        for t in tags {
-            let l = t.lowercased()
-            guard l.hasPrefix(p), !taken.contains(l), seen.insert(l).inserted else { continue }
-            result.append(t)
-            if result.count == limit { break }
-        }
-        return result
-    }
-
     // MARK: Contrast
 
     /// True when dark text reads better on the given sRGB background (0…1 components).

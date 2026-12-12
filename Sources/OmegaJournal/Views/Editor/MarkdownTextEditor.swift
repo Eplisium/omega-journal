@@ -182,11 +182,6 @@ final class MarkdownEditorController {
         tv.performTextFinderAction(item)
     }
 
-    var selectedText: String {
-        guard let tv = textView else { return "" }
-        return (tv.string as NSString).substring(with: tv.selectedRange())
-    }
-
     /// Applies a pure completion edit (slash command / wiki link) through the undo-aware path.
     func apply(_ edit: CompletionEdit) {
         guard let tv = textView else { return }
@@ -687,10 +682,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
             }
             switch selector {
             case #selector(NSResponder.insertNewline(_:)):
-                if NSEvent.modifierFlags.contains(.command) {
-                    parent.onCommandReturn?()
-                    return true
-                }
+                // ⌘↩ never gets here: `OmegaTextView.performKeyEquivalent` takes it first.
                 return continueList(in: textView)
             case #selector(NSResponder.insertTab(_:)):
                 return shiftLines(in: textView, outdenting: false)
