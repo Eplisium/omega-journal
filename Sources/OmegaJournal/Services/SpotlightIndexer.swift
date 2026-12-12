@@ -19,7 +19,7 @@ private final class SpotlightDefaultsPurgeStore: SpotlightPurgeStore {
         set {
             UserDefaults.standard.set(newValue, forKey: key)
             if !UserDefaults.standard.synchronize() {
-                Logger(subsystem: "com.eplisium.omega-journal", category: "Spotlight")
+                Logger(subsystem: OmegaLog.subsystem, category: "Spotlight")
                     .error("Unable to flush Spotlight privacy-purge state")
             }
         }
@@ -36,7 +36,7 @@ final class SpotlightIndexer {
     private var tail: Task<Void, Never>?
     private var generation: UInt64 = 0
     private let purgeStore: any SpotlightPurgeStore
-    private let logger = Logger(subsystem: "com.eplisium.omega-journal", category: "Spotlight")
+    private let logger = Logger(subsystem: OmegaLog.subsystem, category: "Spotlight")
     private(set) var indexed: [String: String]?
     private(set) var purgeFailed = false
     // Keep the existing nonthrowing seam for older tests; the throwing seam

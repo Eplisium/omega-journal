@@ -51,6 +51,8 @@ extension JournalViewModel {
         // Bulk change: the next Spotlight pass rebuilds instead of diffing.
         if outcome.report.added > 0 { spotlight.invalidate() }
         reload()
+        // Other windows on this journal see the imported rows too.
+        if outcome.report.added > 0 || outcome.report.otherItemsAdded > 0 { reloadPeers() }
         return outcome
     }
 

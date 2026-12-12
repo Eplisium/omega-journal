@@ -3,6 +3,7 @@ import AppKit
 import CryptoKit
 import os
 import Security
+import OmegaJournalCore
 
 /// At-rest encryption for journal content (audit item S1 — the app's core
 /// promise is privacy, and the SQLite file + auto-backups previously stored
@@ -83,7 +84,7 @@ enum JournalCrypto {
         // get an ephemeral in-memory key: they must never read the user's real
         // journal key, and a freshly built binary would otherwise block launch
         // on a Keychain access prompt.
-        if let testPath = ProcessInfo.processInfo.environment["OMEGA_JOURNAL_TEST_DATABASE_PATH"], !testPath.isEmpty {
+        if JournalLocation.isTestOrQAMode(environment: ProcessInfo.processInfo.environment) {
             let key = SymmetricKey(size: .bits256)
             cachedKey = key
             return key
@@ -194,7 +195,7 @@ enum JournalCrypto {
 
     nonisolated static func fetchExistingAppKey() -> SymmetricKey? {
         TestRunnerIsolation.ensure()
-        if let testPath = ProcessInfo.processInfo.environment["OMEGA_JOURNAL_TEST_DATABASE_PATH"], !testPath.isEmpty {
+        if JournalLocation.isTestOrQAMode(environment: ProcessInfo.processInfo.environment) {
             return nil // isolated runs use an ephemeral key; never read the real one
         }
         return fetchExistingKey(using: appKeyResolver())

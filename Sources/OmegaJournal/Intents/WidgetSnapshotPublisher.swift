@@ -2,7 +2,6 @@ import SwiftUI
 import WidgetKit
 import OmegaJournalCore
 import OmegaJournalShared
-import SQLite3
 
 // MARK: - Widget snapshot publishing
 
@@ -166,18 +165,14 @@ final class WidgetSnapshotPublisher {
 }
 
 /// `widgetStorageStamp()` (a full-table aggregate) memoized on the
-/// connection's write generation: SQLite's per-connection change counter
-/// (`sqlite3_total_changes64`, bumped by every row this app inserts, updates
-/// or deletes) plus `PRAGMA data_version` (bumped by commits from any other
-/// connection). Neither reads a table, so ContentView re-evaluating the
-/// fingerprint costs no SQL scan until something was actually written.
+/// connection's write generation (`db.writeGeneration()`: the open file,
+/// SQLite's per-connection change counter and `PRAGMA data_version`, bumped
+/// by commits from any other connection). None of them reads a table, so
+/// ContentView re-evaluating the fingerprint costs no SQL scan until
+/// something was actually written.
 @MainActor
 enum W2EditStorageStampMemo {
-    struct Generation: Equatable {
-        let handle: OpaquePointer?
-        let changes: Int64
-        let dataVersion: Int64
-    }
+    typealias Generation = DatabaseConnection.WriteGeneration
 
     /// Weak owner: a later manager allocated at a dead one's address is a miss.
     private final class Entry {
@@ -194,12 +189,7 @@ enum W2EditStorageStampMemo {
     private(set) static var computeCount = 0
 
     static func generation(of db: DatabaseManager) -> Generation? {
-        guard let handle = db.db else { return nil }
-        let version = db.withCachedStatement("PRAGMA data_version;") { stmt -> Int64? in
-            sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int64(stmt, 0) : nil
-        } ?? nil
-        guard let version else { return nil }
-        return Generation(handle: handle, changes: sqlite3_total_changes64(handle), dataVersion: version)
+        db.writeGeneration()
     }
 
     static func stamp(for db: DatabaseManager) -> DatabaseManager.WidgetStorageStamp {

@@ -35,25 +35,25 @@ nonisolated enum Mood: Int, CaseIterable, Identifiable, Codable {
 
 // MARK: - Chart Data
 
-nonisolated struct MoodPoint: Identifiable {
+nonisolated struct MoodPoint: Identifiable, Equatable, Sendable {
     let date: Date
     let avg: Double
     var id: Date { date }
 }
 
-nonisolated struct MoodCount: Identifiable {
+nonisolated struct MoodCount: Identifiable, Equatable, Sendable {
     let mood: Mood
     let count: Int
     var id: Int { mood.rawValue }
 }
 
-nonisolated struct WordPoint: Identifiable {
+nonisolated struct WordPoint: Identifiable, Equatable, Sendable {
     let date: Date
     let words: Int
     var id: Date { date }
 }
 
-nonisolated struct WeekdayCount: Identifiable {
+nonisolated struct WeekdayCount: Identifiable, Equatable, Sendable {
     let weekday: Int
     let symbol: String
     let count: Int

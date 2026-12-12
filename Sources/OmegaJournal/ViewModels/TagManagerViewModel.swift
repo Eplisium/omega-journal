@@ -74,27 +74,27 @@ extension JournalViewModel {
     func dropEntries(ids: [String], onTag tag: String) {
         let valid = ids.filter { id in entry(id: id).map { !$0.isTrashed } ?? false }
         guard !valid.isEmpty, let clean = TagPath.normalize(tag) else { return }
-        flushBeforeImmediateMutation()
-        guard let changed = db.bulkAddTag(ids: valid, tag: clean) else {
-            showToast("Couldn't tag the entries — nothing was changed", isError: true)
-            reload()
-            return
-        }
-        relocateEntries(valid)
-        showToast(changed == 0 ? "Already tagged #\(clean)" : "Tagged \(changed) \(changed == 1 ? "entry" : "entries") with #\(clean)")
+        // Shared pipeline: flush, one checked transaction, relocate, peers, toast.
+        var changed = 0
+        applyLibraryChange(valid,
+                           failureToast: "Couldn't tag the entries — nothing was changed", reloadOnFailure: true,
+                           write: {
+                               guard let count = db.bulkAddTag(ids: valid, tag: clean) else { return false }
+                               changed = count
+                               return true
+                           },
+                           toast: LibraryToast(message: changed == 0 ? "Already tagged #\(clean)"
+                                                   : "Tagged \(changed) \(Self.entriesNoun(changed)) with #\(clean)"))
     }
 
     func dropEntriesOnArchive(ids: [String]) {
         let valid = ids.filter { id in entries.contains { $0.id == id } }
         guard !valid.isEmpty else { return }
-        flushBeforeImmediateMutation()
-        guard db.inTransaction({ for id in valid { db.setArchived(id: id, archived: true) } }) else {
-            showToast("Couldn't archive the entries — nothing was changed", isError: true)
-            return
-        }
-        registerLibraryUndo("Archive") { $0.undoSetArchived(ids: valid, archived: false) }
-        relocateEntries(valid)
-        showToast("Archived \(valid.count) \(valid.count == 1 ? "entry" : "entries")", actionLabel: "Undo")
+        applyLibraryChange(valid, failureToast: "Couldn't archive the entries — nothing was changed",
+                           write: { db.inTransaction { for id in valid { db.setArchived(id: id, archived: true) } } },
+                           undo: LibraryUndo(name: "Archive") { $0.undoSetArchived(ids: valid, archived: false) },
+                           toast: LibraryToast(message: "Archived \(valid.count) \(Self.entriesNoun(valid.count))",
+                                               actionLabel: "Undo"))
     }
 
     /// Ids to drag from a row: the whole bulk selection when the row is part of it, else just the row.
@@ -135,6 +135,7 @@ extension JournalViewModel {
         }
         journals = db.fetchJournals()
         refreshOrganization()
+        reloadPeersAfterNotebookChange()
         return j
     }
 
@@ -143,6 +144,7 @@ extension JournalViewModel {
             showToast("Couldn't update the notebook", isError: true); return
         }
         journals = db.fetchJournals()
+        reloadPeersAfterNotebookChange()
     }
 
     func deleteJournal(_ journal: Journal) {
@@ -161,6 +163,7 @@ extension JournalViewModel {
             db.setSetting(Self.activeJournalSettingKey, value: "")
         }
         reload()
+        reloadPeersAfterNotebookChange()
         showToast("Deleted notebook “\(journal.name)” — its entries moved to \(JournalDefaults.defaultJournalName)")
     }
 
@@ -170,7 +173,22 @@ extension JournalViewModel {
             showToast("Couldn't move entries", isError: true); return
         }
         reload()
+        reloadPeers()
         if n > 0 { showToast("Moved \(n) \(n == 1 ? "entry" : "entries") to \(journal(id: journalId)?.name ?? "notebook")") }
+    }
+
+    /// Notebook-wide change: the other windows on this journal take the new
+    /// notebook list (a peer `.reload` re-reads rows, not notebooks), leave a
+    /// notebook that no longer exists, then reload their rows.
+    private func reloadPeersAfterNotebookChange() {
+        let fresh = journals
+        for peer in peerModels where peer.journals != fresh {
+            peer.journals = fresh
+            if let active = peer.activeJournalId, !fresh.contains(where: { $0.id == active }) {
+                peer.activeJournalId = nil
+            }
+        }
+        reloadPeers()
     }
 
     func moveSelectedToJournal(_ journalId: String) {

@@ -234,7 +234,7 @@ extension EntryListView {
                 // A reading copy of just the selection (Trash never goes into a book).
                 if bulkStorage != .trash {
                     bulkButton("book", "Export as Book (EPUB)") {
-                        ExportManager.exportEPUB(vm: vm, scope: .selection(vm.bulkSelection))
+                        vm.exportBook(scope: .selection(vm.bulkSelection))
                     }
                 }
             }

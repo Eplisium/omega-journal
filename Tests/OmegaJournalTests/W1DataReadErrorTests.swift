@@ -233,8 +233,7 @@ struct W1DataReadErrorTests {
         // Unanswerable: no connection.
         let (root4, db4) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root4) }
-        sqlite3_close(db4.db)
-        db4.db = nil
+        #expect(db4.closeConnection())
         #expect(db4.hasEncryptedRows() == true)
     }
 }
