@@ -12,7 +12,7 @@ import OmegaJournalCore
 /// - the interim editor format ("sealed1:" + base64 AES-GCM of the JSON).
 /// If the key is unavailable nothing is written in plaintext: the list is
 /// stored empty instead.
-enum W2EditRecentSearchStore {
+enum RecentSearchStore {
     /// The superseded editor-only format: read for migration, never written.
     static let legacySealedPrefix = "sealed1:"
 
@@ -30,7 +30,7 @@ extension JournalViewModel {
     func loadRecentSearches() {
         let key = RecentSearches.settingKey
         let loaded: [String]
-        if let legacy = W2EditRecentSearchStore.openLegacySealed(db.getSetting(key)) {
+        if let legacy = RecentSearchStore.openLegacySealed(db.getSetting(key)) {
             loaded = legacy
             persistRecentSearches(legacy)
         } else {

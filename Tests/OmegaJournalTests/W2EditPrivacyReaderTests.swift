@@ -125,7 +125,7 @@ struct W2EditPrivacyReaderTests {
 
         // Interim editor format ("sealed1:" + AES-GCM JSON): loads, then migrates to "enc1:".
         let interim = try JournalCrypto.encryptString(RecentSearches.encode(["interim term"]))
-        vm.db.setSetting(key, value: W2EditRecentSearchStore.legacySealedPrefix + interim.base64EncodedString())
+        vm.db.setSetting(key, value: RecentSearchStore.legacySealedPrefix + interim.base64EncodedString())
         vm.loadRecentSearches()
         #expect(vm.recentSearches == ["interim term"])
         #expect(vm.db.getSetting(key).hasPrefix(DatabaseManager.encryptedSettingPrefix))
