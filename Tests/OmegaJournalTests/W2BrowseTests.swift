@@ -121,11 +121,15 @@ struct W2BrowseThumbnailCacheTests {
         _ = await cache.thumbnail(key: "kept", maxPixel: 40) { data }
         #expect(cache.cached(id: "kept", maxPixel: 40) != nil)
 
+        // The load blocks until the purge happened, so it is in flight for sure.
+        let started = TestFlag()
+        let release = DispatchSemaphore(value: 0)
         let pending = Task { @MainActor in
-            await cache.thumbnail(key: "slow", maxPixel: 40) { Thread.sleep(forTimeInterval: 0.15); return data }
+            await cache.thumbnail(key: "slow", maxPixel: 40) { started.set(); release.wait(); return data }
         }
-        try? await Task.sleep(nanoseconds: 30_000_000)
+        #expect(await TestWait.until { started.value })
         cache.purge()
+        release.signal()
         #expect(await pending.value == nil)
         #expect(cache.cached(id: "slow", maxPixel: 40) == nil)
         #expect(cache.cached(id: "kept", maxPixel: 40) == nil)
@@ -168,25 +172,18 @@ struct W2BrowsePerfTests {
         defer { window.close() }
         window.contentView = NSHostingView(rootView: HeatmapView(info: [:], focus: focus).frame(width: 900, height: 300))
         window.contentView?.layoutSubtreeIfNeeded()
-        try await Self.settle(window)
+        await TestHost.drain(window, rounds: 1, every: .milliseconds(15))
         let before = focus.gridBodyEvaluations
         #expect(before >= 1)
 
         let today = Calendar.current.startOfDay(for: Date())
         for offset in 0..<20 {
             focus.hover(Calendar.current.date(byAdding: .day, value: -offset, to: today)!, inside: true)
-            try await Self.settle(window)
+            await TestHost.drain(window, rounds: 1, every: .milliseconds(15))
         }
         focus.hovered = nil
-        try await Self.settle(window)
+        await TestHost.drain(window, rounds: 1, every: .milliseconds(15))
         #expect(focus.gridBodyEvaluations == before)
-    }
-
-    @MainActor
-    static func settle(_ window: NSWindow) async throws {
-        try await Task.sleep(nanoseconds: 15_000_000)
-        window.contentView?.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
     }
 
     @Test("the memo rebuilds only when its key changes")

@@ -338,25 +338,39 @@ struct DataSafetyTests {
 
     // .lockState: `.lockHiddenEntries` is a process-wide notification, and App Lock /
     // idle-relock tests in other suites post it while the suite runs in parallel.
-    // Margins are ~0.2s or more so a loaded machine can't flip the result either.
+    // The relock runs on a hand-driven clock and sleep (no real waiting), so the
+    // test holds the lock-state mutex for milliseconds instead of 3.2 s.
     @Test("noteActivity pushes the idle relock deadline out", .lockState)
     func idleRelockRearms() async throws {
         let auth = BiometricAuth(forTesting: ())
+        let gate = TestSleepGate()
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        nonisolated(unsafe) var clock = t0
+        auth.idleRelock.now = { clock }
+        auth.idleRelock.sleep = { await gate.sleep($0) }
         auth.idleSecondsOverride = 1.0
         auth.activityThrottle = 0
         auth.setAuthenticatedForTesting(true)
-        defer { auth.idleSecondsOverride = nil; auth.activityThrottle = 1; auth.lock() }
-        nonisolated(unsafe) var fired = false   // set on the main queue, read on the main actor
-        let token = NotificationCenter.default.addObserver(forName: .lockHiddenEntries, object: nil, queue: .main) { _ in fired = true }
+        defer { auth.idleSecondsOverride = nil; auth.activityThrottle = 1; auth.lock(); gate.releaseAll() }
+        let fired = TestFlag()
+        let token = NotificationCenter.default.addObserver(forName: .lockHiddenEntries, object: nil, queue: .main) { _ in fired.set() }
         defer { NotificationCenter.default.removeObserver(token) }
 
         auth.scheduleIdleRelock()
-        try await Task.sleep(nanoseconds: 400_000_000)
-        auth.noteActivity()                      // deadline moves to ~1.4s
-        try await Task.sleep(nanoseconds: 800_000_000) // t≈1.2 — original would have fired at 1.0
-        #expect(!fired)
-        try await Task.sleep(nanoseconds: 2_000_000_000)
-        #expect(fired)
+        #expect(await TestWait.until { gate.pending == [.seconds(1)] })
+        clock = t0.addingTimeInterval(0.4)
+        auth.noteActivity()                      // deadline moves to t0 + 1.4
+        #expect(await TestWait.until { gate.pending == [.seconds(1)] }, "re-armed for a full interval")
+        clock = t0.addingTimeInterval(1.2)       // the original deadline (t0 + 1.0) has passed
+        gate.releaseAll()
+        // Woken early relative to the new deadline: waits out the remaining 0.2 s.
+        #expect(await TestWait.until { gate.pending.count == 1 })
+        let left = try #require(gate.pending.first)
+        #expect(abs((left - .milliseconds(200)) / .milliseconds(1)) < 1)
+        #expect(!fired.value)
+        clock = t0.addingTimeInterval(1.4)
+        gate.releaseAll()
+        #expect(await TestWait.until { fired.value })
     }
 
     // MARK: W2 data — snapshot routes (touch the JournalCrypto temp dir, so they live here)

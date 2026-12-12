@@ -137,14 +137,6 @@ struct InsightsRenderingTests {
 
     // MARK: Rendering
 
-    private static func settle(_ window: NSWindow, rounds: Int = 3) async throws {
-        for _ in 0..<rounds {
-            try await Task.sleep(nanoseconds: 20_000_000)
-            window.contentView?.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-        }
-    }
-
     private func host(_ vm: JournalViewModel, probe: InsightsRenderProbe, width: CGFloat) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 900),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
@@ -161,9 +153,9 @@ struct InsightsRenderingTests {
         for _ in 0..<150 {
             if let snap = vm.latestInsightsSnapshot,
                vm.insightsThemeCache.value(for: vm.themeCacheKey(fingerprint: snap.contentFingerprint)) != nil { break }
-            try await Self.settle(window, rounds: 1)
+            await TestHost.drain(window, rounds: 1)
         }
-        try await Self.settle(window)
+        await TestHost.drain(window)
     }
 
     @Test("a period switch re-runs only the sections whose values changed")
@@ -174,7 +166,7 @@ struct InsightsRenderingTests {
         let probe = InsightsRenderProbe()
         let window = host(vm, probe: probe, width: 1_100)
         defer { window.close() }
-        try await Self.settle(window)
+        await TestHost.drain(window)
         try await waitForThemes(vm, window)
         for section: InsightsRenderProbe.Section in [.header, .summary, .hero, .distribution, .recent, .smartWeekday] {
             #expect(probe.count(section) >= 1, "\(section) never rendered")
@@ -182,7 +174,7 @@ struct InsightsRenderingTests {
 
         let before = probe.snapshot()
         vm.analyticsPeriod = .sevenDays
-        try await Self.settle(window)
+        await TestHost.drain(window)
         let changed = probe.changed(since: before)
         // Every entry is inside the last week: the period label, its day count
         // and the per-day series change; the mood mix, patterns, recent rows
@@ -205,20 +197,20 @@ struct InsightsRenderingTests {
         let probe = InsightsRenderProbe()
         let window = host(vm, probe: probe, width: 1_000)
         defer { window.close() }
-        try await Self.settle(window)
+        await TestHost.drain(window)
         try await waitForThemes(vm, window)
 
         let before = probe.snapshot()
         for width in [1_004, 1_011, 1_017, 1_009] {
             window.setContentSize(NSSize(width: CGFloat(width), height: 900))
-            try await Self.settle(window, rounds: 1)
+            await TestHost.drain(window, rounds: 1)
         }
-        try await Self.settle(window)
+        await TestHost.drain(window)
         #expect(probe.changed(since: before).isEmpty, "re-ran: \(probe.changed(since: before))")
 
         let wide = probe.snapshot()
         window.setContentSize(NSSize(width: 560, height: 900))
-        try await Self.settle(window)
+        await TestHost.drain(window)
         #expect(probe.changed(since: wide).contains(.hero))
     }
 }

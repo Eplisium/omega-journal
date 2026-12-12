@@ -75,13 +75,13 @@ struct ObservationMigrationTests {
         // makes a real change into the wanted state again (a redundant set is
         // not a change and notifies nobody). Only the session observer
         // re-derives the counts; the test never calls refreshTagCounts here.
-        #expect(await Self.waitUntil {
+        #expect(await TestWait.until(timeout: .seconds(30)) {
             if !vm.allTags.contains(where: { $0.tag == "obs-secret" }) { return true }
             Self.changeSession(to: false)
             return false
         })
 
-        #expect(await Self.waitUntil {
+        #expect(await TestWait.until(timeout: .seconds(30)) {
             if vm.allTags.contains(where: { $0.tag == "obs-secret" }) { return true }
             Self.changeSession(to: true)
             return false
@@ -104,14 +104,5 @@ struct ObservationMigrationTests {
     private static func changeSession(to authenticated: Bool) {
         BiometricAuth.shared.setAuthenticatedForTesting(!authenticated)
         BiometricAuth.shared.setAuthenticatedForTesting(authenticated)
-    }
-
-    private static func waitUntil(timeout: TimeInterval = 30, _ condition: () -> Bool) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return true }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        return condition()
     }
 }

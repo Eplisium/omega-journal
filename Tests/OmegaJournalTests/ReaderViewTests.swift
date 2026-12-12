@@ -10,14 +10,6 @@ import Testing
 @Suite("Reader view", .serialized)
 struct ReaderViewTests {
 
-    /// Yields for real so `.task` work (main-actor jobs) runs, then lays out.
-    private func drain(_ window: NSWindow, _ hosting: NSView) async throws {
-        for _ in 0..<3 {
-            try await Task.sleep(for: .milliseconds(60))
-            TestHost.settle(window, hosting)
-        }
-    }
-
     @Test("the stamp split is memoised per body")
     func bodyPartsMemoised() {
         W2EditReaderCache.reset()
@@ -72,13 +64,12 @@ struct ReaderViewTests {
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         defer { window.contentView = nil; window.close() }
-        try await drain(window, hosting)
-        try await drain(window, hosting)
-        // Counters keyed by this entry / body: other suites may render readers
-        // while this test awaits.
         func scansNow() -> Int { BacklinksPanel.backlinkScans[target.id] ?? 0 }
         func splitsNow() -> Int { W2EditReaderCache.bodyPartsSplits[current.body.hashValue] ?? 0 }
-        #expect(scansNow() > 0)
+        #expect(await TestWait.until(timeout: .seconds(5)) { TestHost.settle(window, hosting); return scansNow() > 0 })
+        await TestHost.drain(window, hosting)
+        // Counters keyed by this entry / body: other suites may render readers
+        // while this test awaits.
 
         // Other suites lock/unlock the shared session while this test awaits;
         // each change rightly rescans once, so count them.
@@ -91,7 +82,7 @@ struct ReaderViewTests {
         let renders = ReadView.bodyEvaluations
         for _ in 0..<3 {
             hosting.rootView = ReadView(vm: vm, entry: current)
-            try await drain(window, hosting)
+            await TestHost.drain(window, hosting, every: .milliseconds(60))
         }
         #expect(ReadView.bodyEvaluations - renders >= 3, "the reader did re-render")
         #expect(scansNow() - scans <= lockChanges, "no backlink rescan without a pool or lock change")
@@ -100,8 +91,7 @@ struct ReaderViewTests {
         // Another entry's edit can change backlinks: one rescan.
         let linkerNow = try #require(vm.entry(id: linker.id))
         vm.updateBody("No link any more.", for: linkerNow)
-        try await drain(window, hosting)
-        #expect(scansNow() > scans)
+        #expect(await TestWait.until(timeout: .seconds(5)) { TestHost.settle(window, hosting); return scansNow() > scans })
         withExtendedLifetime(owner) {}
     }
 }

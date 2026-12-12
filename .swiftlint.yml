@@ -58,9 +58,27 @@ only_rules:
   - blanket_disable_command
   - invalid_swiftlint_command
   - superfluous_disable_command
+  # Repo guards (custom_rules below)
+  - custom_rules
 
 empty_count:
   severity: warning
 
 unused_closure_parameter:
   severity: warning
+
+# Repo guards. Each one replaces a test that used to grep source files at test
+# time; SwiftLint reports the exact line instead.
+custom_rules:
+  # Fixed sleeps make tests flaky on a loaded machine and slow everywhere else.
+  # Wait for the condition (TestWait.until / TestWait.settled), drive the
+  # timer through a seam (TestSleepGate), or use TestHost.drain for "nothing
+  # happened" render checks. The polling helpers themselves live in
+  # TestSharedEnvironment.swift.
+  test_fixed_sleep:
+    name: "Fixed sleep in a test"
+    included: "Tests/.*\\.swift$"
+    excluded: "Tests/OmegaJournalTests/TestSharedEnvironment\\.swift$"
+    regex: "Task\\.sleep\\(nanoseconds:"
+    message: "Use TestWait.until / TestWait.settled, a TestSleepGate seam or TestHost.drain instead of Task.sleep(nanoseconds:)."
+    severity: error

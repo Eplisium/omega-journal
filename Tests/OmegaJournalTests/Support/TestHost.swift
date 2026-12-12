@@ -14,9 +14,12 @@ enum TestHost {
     static func prepare() { _ = NSApplication.shared }
 
     /// Lays out `hosting` in `window` until two consecutive rounds measure the
-    /// same frames (at least `minimumRounds`, at most `maximumRounds`).
+    /// same frames and `until` holds (at least `minimumRounds`, at most
+    /// `maximumRounds` of about 10 ms each). Returns the final `until` value.
+    @discardableResult
     static func settle(_ window: NSWindow, _ hosting: NSView,
-                       minimumRounds: Int = 2, maximumRounds: Int = 8) {
+                       minimumRounds: Int = 2, maximumRounds: Int = 8,
+                       until condition: () -> Bool = { true }) -> Bool {
         var previous: [CGRect] = []
         var stable = 0
         for round in 0..<maximumRounds {
@@ -27,7 +30,25 @@ enum TestHost {
             let frames = frameSignature(of: hosting)
             stable = frames == previous ? stable + 1 : 0
             previous = frames
-            if round + 1 >= minimumRounds, stable >= 1 { return }
+            if round + 1 >= minimumRounds, stable >= 1, condition() { return true }
+        }
+        return condition()
+    }
+
+    /// Async render turns for tests that assert something did NOT happen (no
+    /// re-render, no rescan): a nested run loop inside a main-actor test never
+    /// drains main-actor jobs (`.task`, debounce tasks), so each round
+    /// suspends for real, then lays out. Positive waits use `TestWait.until`.
+    static func drain(_ window: NSWindow, _ hosting: NSView? = nil,
+                      rounds: Int = 3, every interval: Duration = .milliseconds(20)) async {
+        for _ in 0..<rounds {
+            try? await Task.sleep(for: interval)
+            if let hosting {
+                settle(window, hosting)
+            } else {
+                window.contentView?.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }
         }
     }
 

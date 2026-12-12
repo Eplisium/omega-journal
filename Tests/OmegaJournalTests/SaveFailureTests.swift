@@ -23,13 +23,11 @@ struct SaveFailureTests {
         let id = vm.createEntry(title: "Fail", body: "original").id
         defer { vm.db.hardDeleteEntry(id: id) }
         let writer = FailingWriter(); writer.install(on: vm)
+        vm.autosaveDelay = .milliseconds(20)
         try edit(vm, id: id, body: "typed but not stored")
         #expect(vm.saveState == .pending)
-        // Poll: under a loaded parallel test run the main actor can be busy
-        // past the 700 ms window. Nothing else flushes here.
-        for _ in 0..<50 where vm.saveState == .pending {
-            try await Task.sleep(nanoseconds: 100_000_000)
-        }
+        // Nothing else flushes here: only the debounce can end .pending.
+        #expect(await TestWait.until(timeout: .seconds(5)) { vm.saveState != .pending })
         #expect(writer.attempts >= 1)
         #expect(vm.saveState == .failed(.writeFailed))
         #expect(vm.saveState != .saved)
@@ -227,9 +225,7 @@ struct SaveFailureTests {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 60),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
-        hosting.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        hosting.layoutSubtreeIfNeeded()
+        TestHost.settle(window, hosting, maximumRounds: 50) { box.frame != nil }
         let f = try #require(box.frame, "no save-state element (zen=\(zen), width=\(width))")
         // "Not saved" + Retry needs more room than the old checkmark.
         #expect(f.width > 60, "failed indicator squeezed to \(f.width)")

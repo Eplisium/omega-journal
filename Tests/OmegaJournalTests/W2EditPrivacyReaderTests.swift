@@ -284,6 +284,7 @@ extension DataSafetyTests {
         nonisolated final class Probe: @unchecked Sendable {
             let lock = NSLock()
             var cancelled = false
+            var started = false
             var url: URL?
             var existedWhileRunning = false
         }
@@ -294,10 +295,11 @@ extension DataSafetyTests {
             let task = Task {
                 try await W2EditCancellableRecognition.run { (_: @escaping @Sendable (Result<String, Error>) -> Void) in
                     // Never finishes on its own.
+                    probe.lock.withLock { probe.started = true }
                     return { probe.lock.withLock { probe.cancelled = true } }
                 }
             }
-            try? await Task.sleep(for: .milliseconds(20))
+            #expect(await TestWait.until { probe.lock.withLock { probe.started } })
             task.cancel()
             let result = await task.result
             #expect(throws: CancellationError.self) { try result.get() }
@@ -327,8 +329,7 @@ extension DataSafetyTests {
                 }
             }, checksAccess: false)
             let task = Task { try await transcriber.transcribe(audio: Data("fake audio".utf8)) }
-            let deadline = Date().addingTimeInterval(5)
-            while probe.lock.withLock({ probe.url == nil }), Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            await TestWait.until(timeout: .seconds(5), every: .milliseconds(5)) { probe.lock.withLock { probe.url != nil } }
             let url = try #require(probe.lock.withLock { probe.url })
             #expect(probe.lock.withLock { probe.existedWhileRunning })
             task.cancel()

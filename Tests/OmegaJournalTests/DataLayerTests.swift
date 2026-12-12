@@ -126,14 +126,22 @@ struct DataLayerTests {
     func authConcurrency() async throws {
         let auth = BiometricAuth(forTesting: ())
         var prompts = 0
+        // The prompt stays open until both callers are waiting on it.
+        let gate = TestSleepGate()
         auth.evaluateOverride = {
             prompts += 1
-            try? await Task.sleep(nanoseconds: 100_000_000)
+            await gate.sleep(.zero)
             return true
+        }
+        let releaser = Task { @MainActor in
+            await TestWait.until { gate.pending.count == 1 }
+            for _ in 0..<5 { await Task.yield() }   // the second caller joins before the prompt starts; be generous
+            gate.releaseAll()
         }
         async let r1 = auth.authenticate()
         async let r2 = auth.authenticate()
         let results = await [r1, r2]
+        await releaser.value
         #expect(results == [true, true])
         #expect(prompts == 1)
         #expect(auth.isAuthenticated)

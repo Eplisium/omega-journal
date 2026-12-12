@@ -87,9 +87,7 @@ struct UnsavedIndicatorTests {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 120),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
-        hosting.layoutSubtreeIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        hosting.layoutSubtreeIfNeeded()
+        TestHost.settle(window, hosting, maximumRounds: 50) { box.frame != nil }
         let f = try #require(box.frame, "Retry button never laid out at width \(width)")
         #expect(f.width > 20)
         #expect(f.minX >= -0.5 && f.maxX <= width + 0.5, "Retry clipped: \(f) in \(width)")

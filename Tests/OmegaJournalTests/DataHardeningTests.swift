@@ -248,11 +248,6 @@ struct DataHardeningGoalTests {
         #expect(db.entryCount(since: Calendar.current.startOfDay(for: Date()), includeHidden: false) == 0)
     }
 
-    /// Spins the main run loop until `condition` or the timeout.
-    static func waitUntil(_ condition: () -> Bool) async {
-        for _ in 0..<200 where !condition() { try? await Task.sleep(nanoseconds: 10_000_000) }
-    }
-
     @Test("goals reload when the hidden-entry session locks or unlocks")
     func goalsReloadOnSessionChange() async throws {
         let (root, _, db) = DataHardeningEnv.tempDB("goals-session")
@@ -266,10 +261,10 @@ struct DataHardeningGoalTests {
         func daily() -> Int? { goals.goals.first { $0.type == .dailyWords }?.current }
         #expect(daily() == 0)
         auth.setAuthenticatedForTesting(true)
-        await Self.waitUntil { daily() == 50 }
+        await TestWait.until(timeout: .seconds(2)) { daily() == 50 }
         #expect(daily() == 50, "unlocking should bring hidden words back")
         auth.lock()
-        await Self.waitUntil { daily() == 0 }
+        await TestWait.until(timeout: .seconds(2)) { daily() == 0 }
         #expect(daily() == 0, "locking must drop hidden words from the visible goal")
     }
 
@@ -288,7 +283,7 @@ struct DataHardeningGoalTests {
         #expect(goals.goals.first { $0.type == .dailyWords }?.current == 0)
         // Posted off the main thread, like the system does.
         await Task.detached { NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil) }.value
-        await Self.waitUntil { goals.goals.first { $0.type == .dailyWords }?.current == 12 }
+        await TestWait.until(timeout: .seconds(2)) { goals.goals.first { $0.type == .dailyWords }?.current == 12 }
         #expect(goals.goals.first { $0.type == .dailyWords }?.current == 12)
     }
 

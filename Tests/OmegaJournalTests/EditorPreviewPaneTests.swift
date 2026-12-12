@@ -88,10 +88,9 @@ struct EditorPreviewPaneTests {
         // After the debounce the preview catches up once.
         // A nested run loop inside a main-actor test never drains main-actor
         // jobs, so yield for real to let the debounce task finish.
-        for _ in 0..<4 {
-            try await Task.sleep(for: .milliseconds(150))
+        #expect(await TestWait.until(timeout: .seconds(5), every: .milliseconds(25)) {
             TestHost.settle(window, hosting)
-        }
-        #expect(EditorPreviewPane.evaluations > before)
+            return EditorPreviewPane.evaluations > before
+        })
     }
 }
