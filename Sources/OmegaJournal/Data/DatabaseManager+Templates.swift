@@ -57,20 +57,14 @@ extension DatabaseManager {
 
     // MARK: - Settings
 
+    // Stored in `SettingsStore`.
     func getSetting(_ key: String, defaultValue: String = "") -> String {
-        scalarText("SELECT value FROM settings WHERE key = ?;", context: "getSetting",
-                   bind: { self.bindText($0, index: 1, value: key) }) ?? defaultValue
+        settingsStore.getSetting(key, defaultValue: defaultValue)
     }
 
     /// Stores a setting. Returns whether the write landed (callers may ignore).
     @discardableResult
-    func setSetting(_ key: String, value: String) -> Bool {
-        execChecked("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value;",
-                    context: "Saving setting '\(key)' failed") { stmt in
-            bindText(stmt, index: 1, value: key)
-            bindText(stmt, index: 2, value: value)
-        }
-    }
+    func setSetting(_ key: String, value: String) -> Bool { settingsStore.setSetting(key, value: value) }
 }
 
 extension DatabaseManager {
