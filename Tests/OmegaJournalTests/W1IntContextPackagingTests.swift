@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite("W1Int context packaging")
+@Suite("W1Int context packaging", .tags(.tooling), .skippedUnderThreadSanitizer)
 struct W1IntContextPackagingTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 

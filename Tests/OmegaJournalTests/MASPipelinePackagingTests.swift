@@ -7,7 +7,7 @@ import Foundation
 /// (hardened runtime without the microphone entitlement, the 1.0.2 DMG bug) or burns the
 /// one-time sandbox container migration. Pure file parsing: no certificates needed, so it
 /// runs on the GitHub macOS runners.
-@Suite("MAS pipeline packaging files")
+@Suite("MAS pipeline packaging files", .tags(.tooling), .skippedUnderThreadSanitizer)
 struct MASPipelinePackagingTests {
 
     /// Repo root, found from this file's location (Tests/OmegaJournalTests/<file>).

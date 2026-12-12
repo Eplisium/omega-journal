@@ -157,6 +157,12 @@ jobs:
           shellcheck --version
           shellcheck -x build_app.sh scripts/*.sh scripts/lib/*.sh
 
+      # Every action pinned to a full commit SHA with its tag as a comment (see the top).
+      - name: Actions are pinned to commit SHAs
+        run: |
+          unpinned="$(grep -nE '^[[:space:]]*(- )?uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40} # v[0-9]' || true)"
+          if [ -n "$unpinned" ]; then printf 'Pin to a commit SHA (tag as comment):\n%s\n' "$unpinned"; exit 1; fi
+
       - name: Python syntax
         run: python3 -m py_compile scripts/restore_mtimes.py scripts/make_migration_fixtures.py
 
@@ -185,11 +191,28 @@ jobs:
         with:
           xcode-version: "26.3"
 
-      - name: Build
+      - name: Toolchain
+        id: toolchain
         run: |
           sw_vers
           swift --version
-          swift build --build-tests
+          echo "id=$(swift --version 2>/dev/null | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # Same cache scheme as build-and-test, under its own key (-macos15): another OS
+      # and toolchain must never share .build with the main job.
+      - name: Restore build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-macos15-${{ hashFiles('Sources/**', 'Tests/**') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-macos15-
+
+      - name: Restore source modification times
+        run: python3 scripts/restore_mtimes.py
+
+      - name: Build
+        run: swift build --build-tests
 
       - name: Test
         run: swift test --skip-build --no-parallel
@@ -202,15 +225,39 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Select Xcode ${{ env.XCODE_VERSION }}
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
           xcode-version: ${{ env.XCODE_VERSION }}
 
+      - name: Toolchain
+        id: toolchain
+        run: |
+          sw_vers
+          swift --version
+          echo "id=$(swift --version 2>/dev/null | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # Same cache scheme as build-and-test, under its own key (-tsan): TSan-instrumented
+      # objects must never share .build with the main job.
+      - name: Restore build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-tsan-${{ hashFiles('Sources/**', 'Tests/**') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-tsan-
+
+      - name: Restore source modification times
+        run: python3 scripts/restore_mtimes.py
+
       - name: Build with TSan
         run: swift build --build-tests --sanitize=thread
 
+      # Tooling suites (.tags(.tooling): bash/git/plist file checks) disable themselves
+      # when TSAN_OPTIONS is set; they have no threads to check.
       - name: Test with TSan
         env:
           TSAN_OPTIONS: "halt_on_error=0 second_deadlock_stack=1"

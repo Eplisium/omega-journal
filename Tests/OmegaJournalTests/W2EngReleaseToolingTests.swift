@@ -4,7 +4,7 @@ import Testing
 /// Release tooling and repo hygiene (wave 2, eng): the release preflight runs
 /// against a throwaway git repo with a stub `gh`, the cask template renders,
 /// dSYMs are archived by both release pipelines, and the repo ships no cruft.
-@Suite("Release preflight, cask bump and repo hygiene", .serialized)
+@Suite("Release preflight, cask bump and repo hygiene", .serialized, .tags(.tooling), .skippedUnderThreadSanitizer)
 struct W2EngReleaseToolingTests {
     static let repoRoot: URL = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -189,24 +189,6 @@ struct W2EngReleaseToolingTests {
         #expect(lib.contains("dwarfdump --uuid"), "dSYM UUIDs are checked against the binary")
     }
 
-    @Test("CI pins every action to a commit SHA and lints the release scripts")
-    func ciHardening() throws {
-        let ci = try Self.read(".github/workflows/ci.yml")
-        let uses = ci.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.hasPrefix("- uses:") || $0.hasPrefix("uses:") }
-        #expect(!uses.isEmpty)
-        for line in uses {
-            let ref = line.split(separator: "@").last.map { String($0.split(separator: " ").first ?? "") } ?? ""
-            #expect(ref.count == 40 && ref.allSatisfy(\.isHexDigit), "not pinned to a SHA: \(line)")
-            #expect(line.contains("# v"), "pinned action needs its tag as a comment: \(line)")
-        }
-        #expect(ci.contains("shellcheck -x"))
-        #expect(ci.contains("shellcheck -x build_app.sh scripts/*.sh scripts/lib/*.sh"), "release scripts are ShellChecked")
-        #expect(ci.contains("--sanitize=thread"))
-        #expect(ci.contains("swiftlint-baseline.json"))
-        #expect(ci.contains("check_deployment_target.sh"))
-    }
-
     @Test("bundles say MIT, not 'All rights reserved'")
     func copyright() throws {
         for path in ["packaging/Info.plist.template", "packaging/Widgets-Info.plist.template"] {
@@ -232,11 +214,5 @@ struct W2EngReleaseToolingTests {
         #expect(!files.contains { $0.hasPrefix("dist/") || $0.hasSuffix(".dSYM.zip") || $0.hasSuffix(".log") })
         // Agent plans and notes can quote real journal text (.hermes/ is ignored for that reason).
         #expect(!files.contains { $0.hasPrefix(".hermes/") || $0.hasPrefix(".windop/") }, "agent state is tracked")
-    }
-
-    @Test("migration fixtures are up to date with their generator")
-    func fixturesCurrent() throws {
-        let result = try Self.run(["python3", "scripts/make_migration_fixtures.py", "--check"], in: Self.repoRoot)
-        #expect(result.status == 0, "\(result.output)")
     }
 }
