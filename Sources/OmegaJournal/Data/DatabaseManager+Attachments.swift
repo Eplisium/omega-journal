@@ -81,6 +81,7 @@ extension DatabaseManager {
         let dir = (attachmentsDir as NSString).appendingPathComponent(id)
         guard let fileURL = attachmentFileURL(id: id, filename: filename) else {
             reportError("Refused to save attachment with an unsafe name")
+            flagTransactionFailure()
             return nil
         }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -89,29 +90,31 @@ extension DatabaseManager {
         do {
             try JournalCrypto.writeEncrypted(data, to: fileURL)
         } catch {
-            reportError("Failed to save attachment: \(error.localizedDescription)")
+            report(.attachment, detail: error.localizedDescription)
+            // A failed attachment is part of the operation: an import or
+            // entry save inside a transaction must not commit without it.
+            flagTransactionFailure()
             return nil
         }
 
-        let sql = "INSERT INTO attachments (id, entry_id, filename, mime_type, created_at) VALUES (?, ?, ?, ?, ?);"
-        guard let stmt = try? prepare(sql) else {
-            try? FileManager.default.removeItem(atPath: dir)
-            return nil
+        // Checked like every other write: reported (fixed wording) and, inside
+        // a transaction, flagged so the whole operation rolls back.
+        let now = Date()
+        let inserted = execChecked("INSERT INTO attachments (id, entry_id, filename, mime_type, created_at) VALUES (?, ?, ?, ?, ?);",
+                                   context: DataFailure.attachment.message) { stmt in
+            bindText(stmt, index: 1, value: id)
+            bindText(stmt, index: 2, value: entryId)
+            bindText(stmt, index: 3, value: filename)
+            bindText(stmt, index: 4, value: mimeType)
+            sqlite3_bind_double(stmt, 5, now.timeIntervalSince1970)
         }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: id)
-        bindText(stmt, index: 2, value: entryId)
-        bindText(stmt, index: 3, value: filename)
-        bindText(stmt, index: 4, value: mimeType)
-        sqlite3_bind_double(stmt, 5, Date().timeIntervalSince1970)
-        guard sqlite3_step(stmt) == SQLITE_DONE else {
-            OmegaLog.database.error("Attachment insert failed: \(String(cString: sqlite3_errmsg(self.db)), privacy: .private)")
+        guard inserted else {
             // Don't leave an orphaned file behind for a row that doesn't exist.
             try? FileManager.default.removeItem(atPath: dir)
             return nil
         }
 
-        return Attachment(id: id, entryId: entryId, filename: filename, mimeType: mimeType, createdAt: Date())
+        return Attachment(id: id, entryId: entryId, filename: filename, mimeType: mimeType, createdAt: now)
     }
 
     func fetchAttachments(entryId: String) -> [Attachment] {

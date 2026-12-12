@@ -94,7 +94,7 @@ extension DatabaseManager {
               getSetting(Self.lastBackupDateKey, defaultValue: "") != today else { return false }
         let key: SymmetricKey
         do { key = try JournalCrypto.key() } catch {
-            reportError("Automatic backup skipped: the encryption key is unavailable")
+            report(.backupKeyUnavailable(automatic: true), detail: error.localizedDescription)
             return false
         }
         backupInFlight = true
@@ -112,7 +112,7 @@ extension DatabaseManager {
         // Quit (or a restore) may have closed the journal meanwhile.
         guard !isShutDown, db != nil else { return false }
         if let failure {
-            reportError("Automatic backup failed — will retry later: \(failure)")
+            report(.backup(automatic: true), detail: failure)
             return false
         }
         finishAutomaticBackup(url: url, today: today)

@@ -55,6 +55,8 @@ final class DatabaseManager {
         }
     }
     var pendingErrors: [String] = []
+    /// Messages already reported in the open transaction (see `reportError`).
+    var reportedInTransaction: Set<String> = []
 
     /// Reports a failed write. Reporting never changes control flow — inside a
     /// transaction the failure is also flagged for rollback; outside one the
@@ -63,6 +65,12 @@ final class DatabaseManager {
         // Messages can quote file names or SQLite text: private in the log.
         OmegaLog.database.error("\(message, privacy: .private)")
         lastErrorMessage = message
+        // One operation, one toast: inside a transaction the same failure
+        // (e.g. every row of an import hitting the same full disk) is shown
+        // once; the outermost endTransaction resets this.
+        if transactionDepth > 0 {
+            guard reportedInTransaction.insert(message).inserted else { return }
+        }
         if let onError {
             onError(message)
         } else {
@@ -115,14 +123,14 @@ final class DatabaseManager {
     @discardableResult
     func execChecked(_ sql: String, context: String, bind: (OpaquePointer?) -> Void) -> Bool {
         guard let stmt = try? prepare(sql) else {
-            reportError("\(context) failed to prepare")
+            report(.prepare(context: context), detail: lastSQLiteDetail)
             flagTransactionFailure()
             return false
         }
         defer { sqlite3_finalize(stmt) }
         bind(stmt)
         if sqlite3_step(stmt) != SQLITE_DONE {
-            reportError("\(context): \(String(cString: sqlite3_errmsg(db)))")
+            report(.write(context: context, cause: lastSQLiteCause), detail: lastSQLiteDetail)
             flagTransactionFailure()
             return false
         }
@@ -277,9 +285,9 @@ final class DatabaseManager {
             let msg = String(cString: sqlite3_errmsg(db))
             openFailed = true
             isReadOnly = true
-            let message = "Failed to open database: \(msg)"
-            startupError = message
-            reportError(message)
+            let failure = DataFailure.open(cause: lastSQLiteCause)
+            startupError = failure.message
+            report(failure, detail: msg)
             return
         }
         exec("PRAGMA busy_timeout=5000;")
@@ -397,7 +405,7 @@ final class DatabaseManager {
         if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
             let msg = err.map { String(cString: $0) } ?? "unknown"
             sqlite3_free(err)
-            reportError("SQLite exec error: \(msg)")
+            report(.statement(cause: lastSQLiteCause), detail: msg)
             flagTransactionFailure()
             return false
         }
@@ -422,7 +430,7 @@ final class DatabaseManager {
         let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         let bound = value.withUnsafeBytes { raw in sqlite3_bind_blob(stmt, index, raw.baseAddress, Int32(raw.count), SQLITE_TRANSIENT) }
         if bound != SQLITE_OK {
-            reportError("Blob bind failed: \(String(cString: sqlite3_errmsg(db)))")
+            report(.write(context: "Couldn't store encrypted data", cause: lastSQLiteCause), detail: lastSQLiteDetail)
         }
     }
 
@@ -495,11 +503,12 @@ final class DatabaseManager {
         } else {
             committed = sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK
             if !committed {
-                reportError("Commit failed: \(String(cString: sqlite3_errmsg(db)))")
+                report(.commit(cause: lastSQLiteCause), detail: lastSQLiteDetail)
                 _ = sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
             }
         }
         transactionFailed = false
+        reportedInTransaction.removeAll()
         let files = pendingFileRemovals
         pendingFileRemovals.removeAll()
         if committed {

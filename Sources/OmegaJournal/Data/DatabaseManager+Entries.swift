@@ -531,21 +531,21 @@ extension DatabaseManager {
             sealedBody = try JournalCrypto.encryptString(entry.body)
         } catch {
             if let keyError = error as? JournalCrypto.KeyError { noteKeyError(keyError) }
-            reportError("Could not encrypt entry body — save aborted: \(error.localizedDescription)")
+            report(.encryptBody, detail: error.localizedDescription)
             flagTransactionFailure()
             return
         }
-        let saved = withCachedStatement(sql) { stmt -> String? in
+        let saved = withCachedStatement(sql) { stmt -> (cause: SQLiteCause, detail: String)? in
             bindEntryRow(stmt, entry, sealedBody: sealedBody, wordCount: wordCount)
-            return sqlite3_step(stmt) == SQLITE_DONE ? nil : String(cString: sqlite3_errmsg(db))
+            return sqlite3_step(stmt) == SQLITE_DONE ? nil : (lastSQLiteCause, lastSQLiteDetail)
         }
         switch saved {
         case nil:
-            reportError("Save failed to prepare: \(String(cString: sqlite3_errmsg(db)))")
+            report(.prepare(context: "Save"), detail: lastSQLiteDetail)
             flagTransactionFailure()
             return
-        case let message??:
-            reportError("Save failed: \(message)")
+        case let failure??:
+            report(.write(context: "Save failed", cause: failure.cause), detail: failure.detail)
             // Nothing (row, tags, FTS) should survive a failed upsert.
             flagTransactionFailure()
         case .some(nil):

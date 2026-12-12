@@ -35,9 +35,8 @@ extension DatabaseManager {
         let today = Self.backupDayStamp(now)
         guard getSetting(Self.lastBackupDateKey, defaultValue: "") != today else { return false }
         let url = BackupKind.daily.fileURL(in: backupsDirectory, stamp: Self.fileStamp(now))
-        guard snapshotDatabase(to: url) else {
-            reportError("Backup failed: could not write snapshot")
-            reportError("Automatic backup failed — will retry on next launch")
+        if let failure = writeBackupSnapshot(to: url, automatic: true) {
+            report(failure)   // the one toast for this backup
             return false
         }
         finishAutomaticBackup(url: url, today: today)
@@ -61,18 +60,27 @@ extension DatabaseManager {
     /// NOTE: attachments are NOT included in device backups — they live as
     /// individually sealed files in the attachments directory and are never
     /// deleted by a restore. Portable backups (.ojbackup) carry them.
+    ///
+    /// Reports nothing: the outermost operation (automatic or manual backup,
+    /// restore, import, migration) decides what — if anything — the user sees,
+    /// so one failed backup is one message.
     func snapshotDatabase(to url: URL) -> Bool {
+        writeBackupSnapshot(to: url, automatic: false) == nil
+    }
+
+    /// `snapshotDatabase`, returning why it failed (detail logged privately).
+    func writeBackupSnapshot(to url: URL, automatic: Bool) -> DataFailure? {
         let key: SymmetricKey
         do { key = try JournalCrypto.key() } catch {
-            reportError("Backup skipped: the encryption key is unavailable")
-            return false
+            OmegaLog.database.error("Backup skipped: key unavailable (\(error.localizedDescription, privacy: .private))")
+            return .backupKeyUnavailable(automatic: automatic)
         }
         do {
             try W2DataSnapshot.writeSealedSnapshot(ofDatabaseAt: dbPath, to: url, key: key)
-            return true
+            return nil
         } catch {
-            reportError("Backup failed: \(error.localizedDescription)")
-            return false
+            OmegaLog.database.error("Backup failed: \(error.localizedDescription, privacy: .private)")
+            return .backup(automatic: automatic)
         }
     }
 
@@ -84,8 +92,8 @@ extension DatabaseManager {
         // Keep backups next to the live database instead of assuming the standard
         // Application Support path (keeps test backups inside the temp dir).
         let backupURL = BackupKind.daily.fileURL(in: backupsDirectory, stamp: Self.fileStamp(now))
-        guard snapshotDatabase(to: backupURL) else {
-            reportError("Backup failed: could not write snapshot")
+        if let failure = writeBackupSnapshot(to: backupURL, automatic: false) {
+            report(failure)
             return nil
         }
         finishAutomaticBackup(url: backupURL, today: nil)
@@ -96,8 +104,8 @@ extension DatabaseManager {
     func manualBackup(now: Date = Date()) -> URL? {
         let backupDir = backupsDirectory
         let url = BackupKind.manual.fileURL(in: backupDir, stamp: Self.fileStamp(now))
-        guard snapshotDatabase(to: url) else {
-            reportError("Backup failed: could not write snapshot")
+        if let failure = writeBackupSnapshot(to: url, automatic: false) {
+            report(failure)
             return nil
         }
         cleanupOldBackups(in: backupDir, kind: .manual)
@@ -125,8 +133,11 @@ extension DatabaseManager {
     /// `pre-migration_v10_…` before `v9_…` and deleted the snapshot just taken.
     /// Applies a kind's count-based retention (`BackupKind.keep`).
     func cleanupOldBackups(in directory: URL, kind: BackupKind) {
-        guard let keep = kind.keep else { return pruneAutomaticBackups(in: directory) }
-        cleanupOldBackups(in: directory, prefix: kind.prefix, keep: keep)
+        if let keep = kind.keep {
+            cleanupOldBackups(in: directory, prefix: kind.prefix, keep: keep)
+        } else {
+            pruneAutomaticBackups(in: directory)
+        }
     }
 
     func cleanupOldBackups(in directory: URL, prefix: String, keep count: Int) {

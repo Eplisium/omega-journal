@@ -195,7 +195,7 @@ extension DatabaseManager {
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_int(stmt, 1, Int32(version))
         guard sqlite3_step(stmt) == SQLITE_DONE else {
-            reportError("Could not record schema version \(version): \(String(cString: sqlite3_errmsg(db)))")
+            report(.schemaVersion(version), detail: lastSQLiteDetail)
             return false
         }
         return true
