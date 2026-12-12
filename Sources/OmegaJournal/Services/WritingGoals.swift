@@ -2,73 +2,8 @@ import Foundation
 import OmegaJournalCore
 
 // MARK: - Writing Goals
-
-struct WritingGoal: Identifiable, Equatable {
-    enum GoalType: String, CaseIterable {
-        case dailyWords = "Daily Words"
-        case dailyEntries = "Daily Entries"
-        case weeklyEntries = "Weekly Entries"
-        case weeklyWords = "Weekly Words"
-
-        var icon: String {
-            switch self {
-            case .dailyWords: "text.word.spacing"
-            case .dailyEntries: "doc.plaintext"
-            case .weeklyEntries: "calendar"
-            case .weeklyWords: "text.badge.star"
-            }
-        }
-
-        var unit: String {
-            switch self {
-            case .dailyWords, .weeklyWords: "words"
-            case .dailyEntries, .weeklyEntries: "entries"
-            }
-        }
-
-        var defaultValue: Int {
-            switch self {
-            case .dailyWords: 250
-            case .dailyEntries: 1
-            case .weeklyEntries: 5
-            case .weeklyWords: 1500
-            }
-        }
-
-        /// Settings key where the target is saved. Must match the keys read in
-        /// `GoalManager.loadGoals` — an older build wrote to "goal_\(rawValue)"
-        /// (with spaces) here, which never matched the reads, so edits to goals
-        /// silently didn't stick.
-        var storageKey: String {
-            switch self {
-            case .dailyWords: "goal_dailyWords"
-            case .dailyEntries: "goal_dailyEntries"
-            case .weeklyEntries: "goal_weeklyEntries"
-            case .weeklyWords: "goal_weeklyWords"
-            }
-        }
-    }
-
-    let id: String
-    let type: GoalType
-    var target: Int
-    var current: Int
-
-    var progress: Double {
-        guard target > 0 else { return 0 }
-        return min(1.0, Double(current) / Double(target))
-    }
-
-    var isComplete: Bool { current >= target }
-
-    var displayProgress: String {
-        "\(current)/\(target) \(type.unit)"
-    }
-
-    static func goal(for type: GoalType, target: Int, current: Int) -> WritingGoal {
-        WritingGoal(id: type.rawValue, type: type, target: target, current: current)
-    }
-}
+//
+// `WritingGoal` (the pure value type) lives in OmegaJournalCore.
 
 // MARK: - Goal Manager
 

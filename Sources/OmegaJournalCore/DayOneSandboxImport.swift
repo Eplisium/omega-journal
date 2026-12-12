@@ -11,11 +11,11 @@ import Foundation
 // twice: its shape (`photos/<one safe name>`) and where it really lands on disk
 // (inside the export's `photos/` folder after resolving symlinks).
 
-enum MASSandboxDayOneImport {
-    static let photosFolderName = "photos"
+public enum MASSandboxDayOneImport {
+    public static let photosFolderName = "photos"
 
     /// What to do about photos for the picked file or folder.
-    enum PhotoAccess: Equatable {
+    public enum PhotoAccess: Equatable, Sendable {
         /// Read photos relative to this export folder.
         case useRoot(URL)
         /// No photos referenced: import text only, nothing to ask.
@@ -32,8 +32,8 @@ enum MASSandboxDayOneImport {
     ///   - referencesPhotos: whether any entry lists photos.
     ///   - isSandboxed: unsandboxed builds can always read next to the file.
     ///   - canReadPhotosFolder: whether `<export>/photos` can be listed right now.
-    static func photoAccess(selection: URL, selectionIsDirectory: Bool, referencesPhotos: Bool,
-                            isSandboxed: Bool, canReadPhotosFolder: (URL) -> Bool) -> PhotoAccess {
+    public static func photoAccess(selection: URL, selectionIsDirectory: Bool, referencesPhotos: Bool,
+                                   isSandboxed: Bool, canReadPhotosFolder: (URL) -> Bool) -> PhotoAccess {
         if selectionIsDirectory { return .useRoot(selection) }
         guard referencesPhotos else { return .noPhotosNeeded }
         let exportFolder = selection.deletingLastPathComponent()
@@ -44,19 +44,19 @@ enum MASSandboxDayOneImport {
 
     /// The export root for a folder picked in the second panel: the export folder itself
     /// (it has a `photos/` subfolder) or its `photos/` folder. Anything else is nil.
-    static func exportRoot(forPickedFolder picked: URL, hasPhotosSubfolder: Bool) -> URL? {
+    public static func exportRoot(forPickedFolder picked: URL, hasPhotosSubfolder: Bool) -> URL? {
         if picked.lastPathComponent == photosFolderName { return picked.deletingLastPathComponent() }
         return hasPhotosSubfolder ? picked : nil
     }
 
     /// Default check used by the app: the folder exists and can be listed.
-    nonisolated static func folderIsReadable(_ url: URL) -> Bool {
+    public static func folderIsReadable(_ url: URL) -> Bool {
         (try? FileManager.default.contentsOfDirectory(atPath: url.path)) != nil
     }
 
     /// Returns the path unchanged when it is exactly `photos/<name>` with a single safe
     /// file name (no separators, no `.`/`..`, not absolute, plain characters); nil otherwise.
-    static func sanitizedPhotoPath(_ path: String) -> String? {
+    public static func sanitizedPhotoPath(_ path: String) -> String? {
         let prefix = photosFolderName + "/"
         guard path.hasPrefix(prefix) else { return nil }
         let name = String(path.dropFirst(prefix.count))
@@ -70,7 +70,7 @@ enum MASSandboxDayOneImport {
 
     /// The real file for a sanitized photo path, only when it is a regular file that
     /// stays inside `<root>/photos` after resolving symlinks.
-    static func containedPhotoFile(_ path: String, root: URL) -> URL? {
+    public static func containedPhotoFile(_ path: String, root: URL) -> URL? {
         guard let safe = sanitizedPhotoPath(path) else { return nil }
         let photosReal = root.appendingPathComponent(photosFolderName, isDirectory: true)
             .standardizedFileURL.resolvingSymlinksInPath().path
@@ -83,7 +83,7 @@ enum MASSandboxDayOneImport {
     }
 
     /// Drops every photo path that is malformed (shape check only — no disk access).
-    static func sanitizedPhotoPaths(_ paths: [String]) -> [String] {
+    public static func sanitizedPhotoPaths(_ paths: [String]) -> [String] {
         paths.compactMap(sanitizedPhotoPath)
     }
 }

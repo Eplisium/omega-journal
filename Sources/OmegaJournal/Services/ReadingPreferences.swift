@@ -100,68 +100,15 @@ enum ReadingPreferences {
     }
 }
 
-/// Font family shared by the reader and the editor.
-enum W2EditTextFamily: String, CaseIterable, Identifiable, Sendable {
-    case newYork, sans, mono
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .newYork: "New York (serif)"
-        case .sans: "System sans"
-        case .mono: "Mono"
-        }
-    }
-
+// `W2EditTextFamily`, `W2EditLineWidth` and `W2EditTextColumn` are pure and
+// live in OmegaJournalCore (TextColumnPreferences.swift); only the SwiftUI
+// font design stays in the app target.
+extension W2EditTextFamily {
     var readerDesign: Font.Design {
         switch self {
         case .newYork: .serif
         case .sans: .default
         case .mono: .monospaced
         }
-    }
-
-    var editorChoice: EditorFontChoice {
-        switch self {
-        case .newYork: .serif
-        case .sans: .system
-        case .mono: .mono
-        }
-    }
-}
-
-/// Line width shared by the reader and the editor (width of the text).
-enum W2EditLineWidth: String, CaseIterable, Identifiable, Sendable {
-    case narrow, medium, wide
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .narrow: "Narrow"
-        case .medium: "Medium"
-        case .wide: "Wide"
-        }
-    }
-
-    var textWidth: Double {
-        switch self {
-        case .narrow: 560
-        case .medium: 700
-        case .wide: 860
-        }
-    }
-}
-
-/// Metrics both text columns use, so Read ↔ Edit doesn't move the text.
-enum W2EditTextColumn {
-    /// Points from the column edge to the first glyph (title and body).
-    static let edgeInset: Double = 30
-    /// The reader's body size before scaling (`MarkdownRenderStyle.textScale`).
-    static let readerBaseSize: Double = 16
-    /// NSTextView line-fragment padding (default 5).
-    static let lineFragmentPadding: Double = 5
-
-    static func textScale(editorFontSize: Double) -> CGFloat {
-        CGFloat(max(9, min(36, editorFontSize)) / readerBaseSize)
     }
 }

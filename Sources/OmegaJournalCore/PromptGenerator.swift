@@ -2,7 +2,9 @@ import Foundation
 
 // MARK: - Daily Prompt Generator
 
-nonisolated enum PromptGenerator {
+/// Daily writing prompts. Pure (Foundation only): the app, the widget
+/// snapshot and notifications all read the same rotation.
+public enum PromptGenerator {
     private static let prompts: [String] = [
         // Gratitude & positivity
         "What are you grateful for today?",
@@ -113,17 +115,17 @@ nonisolated enum PromptGenerator {
         "End this sentence: Today I am..."
     ]
 
-    static func today() -> String {
+    public static func today() -> String {
         prompt(for: Date())
     }
 
     /// The prompt shown on a given day (the widget precomputes upcoming days).
-    static func prompt(for date: Date) -> String {
+    public static func prompt(for date: Date) -> String {
         let day = Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1
         return prompts[(day - 1) % prompts.count]
     }
 
-    static func random() -> String {
+    public static func random() -> String {
         prompts.randomElement() ?? prompts[0]
     }
 }
