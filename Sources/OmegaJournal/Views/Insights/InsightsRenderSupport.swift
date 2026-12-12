@@ -107,28 +107,3 @@ struct InsightsLayout: Equatable {
         CGSize(width: min(520, max(420, sheetBasis.width * 0.5)), height: max(420, sheetBasis.height * 0.72))
     }
 }
-
-// MARK: - Equatable chart inputs
-
-// The chart point types live in Data/Mood.swift (data track). Equality is
-// spelled out here (a synthesized conformance can't be declared from another
-// file) so the section structs can compare their inputs and skip redraws.
-// They are already implicitly Sendable (internal structs of Sendable fields).
-
-extension MoodPoint: Equatable {
-    static func == (lhs: MoodPoint, rhs: MoodPoint) -> Bool { lhs.date == rhs.date && lhs.avg == rhs.avg }
-}
-
-extension MoodCount: Equatable {
-    static func == (lhs: MoodCount, rhs: MoodCount) -> Bool { lhs.mood == rhs.mood && lhs.count == rhs.count }
-}
-
-extension WordPoint: Equatable {
-    static func == (lhs: WordPoint, rhs: WordPoint) -> Bool { lhs.date == rhs.date && lhs.words == rhs.words }
-}
-
-extension WeekdayCount: Equatable {
-    static func == (lhs: WeekdayCount, rhs: WeekdayCount) -> Bool {
-        lhs.weekday == rhs.weekday && lhs.symbol == rhs.symbol && lhs.count == rhs.count
-    }
-}
