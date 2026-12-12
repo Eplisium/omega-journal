@@ -1,4 +1,5 @@
 import SwiftUI
+import OmegaJournalCore
 import OmegaJournalShared
 
 // MARK: - Commands from outside the window
@@ -150,7 +151,7 @@ struct AppCommandHandling: ViewModifier {
             IntentEntryRecord(id: $0.id, title: $0.title, createdAt: $0.createdAt, journalId: $0.journalId,
                               isHidden: $0.isHidden, isTrashed: $0.isTrashed, isArchived: $0.isArchived)
         }
-        return IntentEntryCatalog.todaysEntryId(in: records, now: now).flatMap { vm.entry(id: $0) }
+        return IntentEntryQueryLogic.todaysEntryId(in: records, now: now).flatMap { vm.entry(id: $0) }
     }
 
     static func appendToToday(_ text: String, vm: JournalViewModel, selection: inout SidebarItem?, now: Date = Date()) {
@@ -170,7 +171,7 @@ struct AppCommandHandling: ViewModifier {
             vm.createEntry(body: addition)
             return
         }
-        entry.body = IntentEntryCatalog.appending(addition, to: entry.body)
+        entry.body = IntentEntryQueryLogic.appending(addition, to: entry.body)
         entry.updatedAt = now
         let saved = vm.attemptSnapshotWrite(entry)
         vm.updateSaveStateAfterWrite()
@@ -203,13 +204,5 @@ struct AppURLHandling: ViewModifier {
             .onOpenURL { url in AppCommandInbox.open(url) }
             // Deliver URLs to the existing window instead of opening a new one.
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
-    }
-}
-
-enum AppIntentText {
-    /// Trimmed text, or nil when empty.
-    static func clean(_ raw: String?) -> String? {
-        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
-        return trimmed
     }
 }

@@ -115,7 +115,7 @@ struct SessionR1PatchTests {
             IntentEntryRecord(id: "in", title: "Late evening", createdAt: Self.at(2019, 9, 8, 23, 30)),
             IntentEntryRecord(id: "out", title: "Just after midnight", createdAt: Self.at(2019, 9, 9, 0, 30)),
         ]
-        let found = IntentEntryCatalog.find(IntentEntryFilter(to: Self.at(2019, 9, 8, 12)), in: records,
+        let found = IntentEntryQueryLogic.find(IntentEntryFilter(to: Self.at(2019, 9, 8, 12)), in: records,
                                             hiddenLocked: true, appLocked: false, calendar: c,
                                             now: Self.at(2019, 9, 20, 12))
         #expect(found.map(\.id) == ["in"])

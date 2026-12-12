@@ -7,7 +7,7 @@ import OmegaJournalCore
 // Entries, notebooks and tags as `AppEntity` types. Every query goes through
 // `IntentJournalBridge`, which only answers while the journal window is open
 // (the launch gate has adopted the encryption key) and the whole-app lock is
-// off, and filters with `IntentEntryCatalog` (see the privacy rules there).
+// off, and filters with `IntentEntryQueryLogic` (see the privacy rules there).
 //
 // Keep display strings literal: the packaging scripts read them from the
 // compiler's const-value output.
@@ -87,13 +87,13 @@ extension JournalMoodOption {
 struct JournalEntryQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [JournalEntryEntity] {
         let snap = try await IntentJournalBridge.snapshot()
-        return IntentEntryCatalog.entries(ids: identifiers, in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
+        return IntentEntryQueryLogic.entries(ids: identifiers, in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
             .map(JournalEntryEntity.init)
     }
 
     func entities(matching string: String) async throws -> [JournalEntryEntity] {
         let snap = try await IntentJournalBridge.snapshot()
-        return IntentEntryCatalog.titleMatches(string, in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
+        return IntentEntryQueryLogic.titleMatches(string, in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
             .map(JournalEntryEntity.init)
     }
 
@@ -101,8 +101,8 @@ struct JournalEntryQuery: EntityStringQuery {
         // Suggestions are shown without the user asking, so hidden entries
         // stay out of them even while unlocked.
         let snap = try await IntentJournalBridge.snapshot()
-        return IntentEntryCatalog.visible(snap.records, hiddenLocked: true, appLocked: false)
-            .prefix(12).map { JournalEntryEntity(IntentEntryCatalog.summary($0)) }
+        return IntentEntryQueryLogic.visible(snap.records, hiddenLocked: true, appLocked: false)
+            .prefix(12).map { JournalEntryEntity(IntentEntryQueryLogic.summary($0)) }
     }
 }
 
@@ -169,11 +169,11 @@ struct TagEntity: AppEntity, Identifiable {
 struct TagQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [TagEntity] {
         let all = try await IntentJournalBridge.tags()
-        return identifiers.compactMap { id in all.first { $0.id == IntentEntryCatalog.normalizedTag(id) } }
+        return identifiers.compactMap { id in all.first { $0.id == IntentEntryQueryLogic.normalizedTag(id) } }
     }
 
     func entities(matching string: String) async throws -> [TagEntity] {
-        let q = IntentEntryCatalog.normalizedTag(string)
+        let q = IntentEntryQueryLogic.normalizedTag(string)
         let all = try await IntentJournalBridge.tags()
         return q.isEmpty ? all : all.filter { $0.id.contains(q) }
     }
@@ -240,7 +240,7 @@ enum IntentJournalBridge {
 
     static func tags() throws -> [TagEntity] {
         let snap = try snapshot()
-        return IntentEntryCatalog.tags(in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
+        return IntentEntryQueryLogic.tags(in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
             .map { TagEntity(id: $0.name, entryCount: $0.count) }
     }
 }

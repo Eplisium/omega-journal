@@ -66,7 +66,7 @@ struct FindEntriesIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<[JournalEntryEntity]> & ProvidesDialog {
         let snap = try IntentJournalBridge.snapshot()
         let filter = IntentEntryFilter(text: text, tag: tag?.id, journalId: notebook?.id, from: from, to: to, limit: limit)
-        let found = IntentEntryCatalog.find(filter, in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
+        let found = IntentEntryQueryLogic.find(filter, in: snap.records, hiddenLocked: snap.hiddenLocked, appLocked: false)
         let entities = found.map(JournalEntryEntity.init)
         let dialog: IntentDialog = switch entities.count {
         case 0: "No matching entries."

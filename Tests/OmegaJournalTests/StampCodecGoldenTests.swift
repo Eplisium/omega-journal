@@ -169,12 +169,12 @@ struct StampCodecGoldenTests {
     }
 
     @Test func intentAppendTrimsAddition() {
-        #expect(IntentEntryCatalog.appending("  more \n", to: "Body  \n\n<!-- stamp: wx=Sun -->")
+        #expect(IntentEntryQueryLogic.appending("  more \n", to: "Body  \n\n<!-- stamp: wx=Sun -->")
                 == "Body\n\nmore\n\n<!-- stamp: wx=Sun -->")
-        #expect(IntentEntryCatalog.appending(" \n", to: "Body") == "Body")
-        #expect(IntentEntryCatalog.appending("more", to: "  \n") == "more")
-        #expect(IntentEntryCatalog.appending("more", to: "\n lead") == "\n lead\n\nmore")
-        #expect(IntentEntryCatalog.appending("more", to: Self.stamped)
+        #expect(IntentEntryQueryLogic.appending(" \n", to: "Body") == "Body")
+        #expect(IntentEntryQueryLogic.appending("more", to: "  \n") == "more")
+        #expect(IntentEntryQueryLogic.appending("more", to: "\n lead") == "\n lead\n\nmore")
+        #expect(IntentEntryQueryLogic.appending("more", to: Self.stamped)
                 == "Body\n\nmore\n\n<!-- stamp: loc=Paris; geo=48.85660,2.35220 -->")
     }
 }
