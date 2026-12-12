@@ -160,6 +160,31 @@ extension View {
     func omegaAnimation<V: Equatable>(_ motion: OmegaTheme.Motion, value: V) -> some View {
         modifier(OmegaAnimationModifier(motion: motion, value: value))
     }
+
+    /// The solid panel surface used by Insights, Calendar and Settings cards:
+    /// a continuous rounded rectangle of `cardColor` at `fill` opacity with a
+    /// 1 pt `hairlineColor` edge.
+    func ojPanel(fill: Double, radius: CGFloat = OmegaTheme.Radius.panel) -> some View {
+        modifier(OmegaPanelModifier(fill: fill, radius: radius))
+    }
+}
+
+private struct OmegaPanelModifier: ViewModifier {
+    let fill: Double
+    let radius: CGFloat
+    private let theme = ThemeManager.shared
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(theme.cardColor.opacity(fill))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(theme.hairlineColor, lineWidth: 1)
+            )
+    }
 }
 
 private struct OmegaElevationModifier: ViewModifier {

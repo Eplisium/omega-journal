@@ -48,17 +48,7 @@ struct SettingsCard<Content: View>: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(theme.cardColor.opacity(0.45))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(
-                        theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08),
-                        lineWidth: 1
-                    )
-            )
+            .ojPanel(fill: 0.45, radius: OmegaTheme.Radius.card)
 
             if let footnote {
                 Text(footnote)

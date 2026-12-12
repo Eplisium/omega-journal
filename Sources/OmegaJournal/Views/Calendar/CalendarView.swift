@@ -261,8 +261,7 @@ struct CalendarView: View {
             }
             .padding(.horizontal, OmegaTheme.Spacing.l)
             .padding(.vertical, OmegaTheme.Spacing.m)
-            .background(cardSurface(opacity: 0.35))
-            .overlay(cardBorder)
+            .ojPanel(fill: 0.35)
             .accessibilityElement(children: .combine)
         } else {
             LazyVGrid(
@@ -280,8 +279,7 @@ struct CalendarView: View {
             }
             .padding(OmegaTheme.Spacing.l)
             .frame(maxWidth: .infinity)
-            .background(cardSurface(opacity: 0.45))
-            .overlay(cardBorder)
+            .ojPanel(fill: 0.45)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("\(monthTitle) reflective summary")
         }
@@ -367,8 +365,7 @@ struct CalendarView: View {
             }
         }
         .padding(OmegaTheme.Spacing.lg)
-        .background(cardSurface(opacity: 0.45))
-        .overlay(cardBorder)
+        .ojPanel(fill: 0.45)
     }
 
     // MARK: - Agenda mode
@@ -420,8 +417,7 @@ struct CalendarView: View {
             }
         }
         .padding(OmegaTheme.Spacing.lg)
-        .background(cardSurface(opacity: 0.45))
-        .overlay(cardBorder)
+        .ojPanel(fill: 0.45)
     }
 
     private var agendaEmptyState: some View {
@@ -563,8 +559,7 @@ struct CalendarView: View {
         }
         .padding(OmegaTheme.Spacing.lg)
         .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
-        .background(cardSurface(opacity: 0.56))
-        .overlay(cardBorder)
+        .ojPanel(fill: 0.56)
         .accessibilityElement(children: .contain)
     }
 
@@ -639,18 +634,5 @@ struct CalendarView: View {
 
     private func entryWord(for count: Int) -> String {
         count == 1 ? "entry" : "entries"
-    }
-
-    private func cardSurface(opacity: Double) -> some View {
-        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
-            .fill(theme.cardColor.opacity(opacity))
-    }
-
-    private var cardBorder: some View {
-        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
-            .strokeBorder(
-                theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08),
-                lineWidth: 1
-            )
     }
 }

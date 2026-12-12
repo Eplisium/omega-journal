@@ -24,11 +24,7 @@ struct InsightSection<Content: View>: View {
         }
         .padding(OmegaTheme.Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous).fill(theme.cardColor.opacity(0.44)))
-        .overlay(
-            RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
-                .strokeBorder(theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08), lineWidth: 1)
-        )
+        .ojPanel(fill: 0.44)
     }
 }
 
@@ -72,11 +68,7 @@ struct ReflectionMetric: View {
         }
         .padding(OmegaTheme.Spacing.ml)
         .frame(maxWidth: .infinity, minHeight: OmegaTheme.scaled(Self.minHeight), alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous).fill(theme.cardColor.opacity(0.48)))
-        .overlay(
-            RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
-                .strokeBorder(theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08), lineWidth: 1)
-        )
+        .ojPanel(fill: 0.48)
         .accessibilityElement(children: .combine)
     }
 }

@@ -439,8 +439,7 @@ extension InsightsWorkspaceContent {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, OmegaTheme.Spacing.xxxl)
-        .background(surface(opacity: 0.42))
-        .overlay(border)
+        .ojPanel(fill: 0.42)
         .accessibilityElement(children: .contain)
     }
 
@@ -485,8 +484,7 @@ extension InsightsWorkspaceContent {
         }
         .padding(.horizontal, OmegaTheme.Spacing.ml)
         .padding(.vertical, OmegaTheme.Spacing.ms)
-        .background(surface(opacity: 0.32))
-        .overlay(border)
+        .ojPanel(fill: 0.32)
     }
 
     // MARK: Derived descriptions
@@ -515,15 +513,5 @@ extension InsightsWorkspaceContent {
             guard await biometricAuth.authenticate() else { return }
             vm.analyticsVisibility = .includePrivate
         }
-    }
-
-    private func surface(opacity: Double) -> some View {
-        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
-            .fill(theme.cardColor.opacity(opacity))
-    }
-
-    private var border: some View {
-        RoundedRectangle(cornerRadius: OmegaTheme.Radius.panel, style: .continuous)
-            .strokeBorder(theme.colorScheme == .dark ? Color.white.opacity(0.07) : Color.black.opacity(0.08), lineWidth: 1)
     }
 }
