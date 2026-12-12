@@ -98,17 +98,19 @@ struct ShellTagChoiceTests {
 struct ShellHeaderTests {
     @Test("idle subtitle states the notebook scope")
     func idle() {
-        #expect(ShellCollectionHeader.subtitle(isSearching: false, filterCount: 0, notebookName: nil) == "Across all notebooks")
-        #expect(ShellCollectionHeader.subtitle(isSearching: false, filterCount: 0, notebookName: "Work") == "Only entries in Work")
+        #expect(ShellHeaderText.subtitle(isSearching: false, filterCount: 0, notebookName: nil,
+                                         scopePillVisible: false) == "Across all notebooks")
+        #expect(ShellHeaderText.subtitle(isSearching: false, filterCount: 0, notebookName: "Work",
+                                         scopePillVisible: false) == "Only entries in Work")
     }
 
     @Test("search and filters are named together with the scope")
     func narrowed() {
-        #expect(ShellCollectionHeader.subtitle(isSearching: true, filterCount: 0, notebookName: nil)
+        #expect(ShellHeaderText.subtitle(isSearching: true, filterCount: 0, notebookName: nil, scopePillVisible: false)
                 == "Search results across all notebooks")
-        #expect(ShellCollectionHeader.subtitle(isSearching: true, filterCount: 2, notebookName: "Work")
+        #expect(ShellHeaderText.subtitle(isSearching: true, filterCount: 2, notebookName: "Work", scopePillVisible: false)
                 == "Search results · 2 filters in Work")
-        #expect(ShellCollectionHeader.subtitle(isSearching: false, filterCount: 1, notebookName: nil)
+        #expect(ShellHeaderText.subtitle(isSearching: false, filterCount: 1, notebookName: nil, scopePillVisible: false)
                 == "1 filter across all notebooks")
     }
 
@@ -279,8 +281,9 @@ struct ShellListWiringTests {
         vm.searchText = "w2shell"
         vm.filter.favoritesOnly = true
         let notebook = vm.activeJournal?.name
-        #expect(view.collectionSubtitle == ShellCollectionHeader.subtitle(isSearching: true, filterCount: 1,
-                                                                          notebookName: notebook))
+        #expect(view.collectionSubtitle == ShellHeaderText.subtitle(isSearching: true, filterCount: 1,
+                                                                    notebookName: notebook,
+                                                                    scopePillVisible: notebook != nil))
         #expect(view.collectionSubtitle.hasPrefix("Search results · 1 filter"))
     }
 }

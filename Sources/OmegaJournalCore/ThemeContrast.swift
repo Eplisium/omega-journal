@@ -61,10 +61,6 @@ public enum ContrastChecker {
         return ratio(ca, cb)
     }
 
-    public static func meetsBodyText(_ fg: ThemeRGB, on bg: ThemeRGB) -> Bool {
-        ratio(fg, bg) >= minimumBodyRatio
-    }
-
     /// Whether a background reads as light (drives dark vs. light text).
     public static func isLight(_ bg: ThemeRGB) -> Bool {
         // Same threshold as the app's historical scheme detection.

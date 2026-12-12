@@ -67,7 +67,6 @@ public enum SaveUnsavedPresentation {
         return "\(what) changes that couldn't be saved. Quitting now loses them. Retry first, or quit anyway."
     }
 
-    public static let quitRetryButton = "Retry and Quit"
     public static let quitAnywayButton = "Quit Anyway"
     public static let quitCancelButton = "Cancel"
 }

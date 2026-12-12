@@ -61,25 +61,6 @@ public enum ShellTagChoices {
     }
 }
 
-// MARK: - Collection header
-
-public enum ShellCollectionHeader {
-    /// Secondary line under the collection title. The title is always the
-    /// sidebar destination; this line states what narrows it (search,
-    /// filters) and which notebook it is scoped to, so destination and scope
-    /// are never confused.
-    public static func subtitle(isSearching: Bool, filterCount: Int, notebookName: String?) -> String {
-        var parts: [String] = []
-        if isSearching { parts.append("Search results") }
-        if filterCount > 0 { parts.append("\(filterCount) \(filterCount == 1 ? "filter" : "filters")") }
-        let scope = notebookName.map { "in \($0)" } ?? "across all notebooks"
-        if parts.isEmpty {
-            return notebookName.map { "Only entries in \($0)" } ?? "Across all notebooks"
-        }
-        return parts.joined(separator: " · ") + " " + scope
-    }
-}
-
 // MARK: - Active constraints
 
 public enum ShellListConstraints {

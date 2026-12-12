@@ -132,8 +132,6 @@ public enum W2EngUpdateParseError: Error, Equatable, Sendable {
 }
 
 public enum W2EngUpdatePolicy {
-    /// Owner/repo of the public releases.
-    public static let repository = "Eplisium/omega-journal"
     /// GitHub's "latest release" endpoint: the newest release that is neither
     /// a draft nor a pre-release.
     public static let latestReleaseAPI = URL(string: "https://api.github.com/repos/Eplisium/omega-journal/releases/latest")!

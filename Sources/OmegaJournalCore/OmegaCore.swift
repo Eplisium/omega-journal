@@ -103,15 +103,6 @@ public enum OmegaCore {
         return out
     }
 
-    /// Wraps or unwraps a selection with inline markers (`**`, `*`, `` ` ``, `~~`).
-    public static func toggleWrap(_ selected: String, open: String, close: String) -> String {
-        if selected.hasPrefix(open), selected.hasSuffix(close),
-           selected.count >= open.count + close.count {
-            return String(selected.dropFirst(open.count).dropLast(close.count))
-        }
-        return open + selected + close
-    }
-
     /// Empty drafts should not add fictional minutes to journal-wide reading
     /// totals. Non-empty writing is rounded up at a calm 220 words per minute.
     public static func readingMinutes(forWordCount wordCount: Int) -> Int {

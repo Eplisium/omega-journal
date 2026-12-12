@@ -197,7 +197,13 @@ public enum W2EditAssistPrivacy {
     public static func allowsHidden(unlocked: Bool, optedIn: Bool) -> Bool { unlocked && optedIn }
 
     public static func mayUse(isHidden: Bool, unlocked: Bool, optedIn: Bool) -> Bool {
-        !isHidden || allowsHidden(unlocked: unlocked, optedIn: optedIn)
+        mayUse(isHidden: isHidden, hiddenAllowed: allowsHidden(unlocked: unlocked, optedIn: optedIn))
+    }
+
+    /// Same rule when the caller already has `allowsHidden(unlocked:optedIn:)`
+    /// (`SmartAssist.gate`, the check before any text reaches the model).
+    public static func mayUse(isHidden: Bool, hiddenAllowed: Bool) -> Bool {
+        !isHidden || hiddenAllowed
     }
 
     public static let dataOnlyInstruction = """

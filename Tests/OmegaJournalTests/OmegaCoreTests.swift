@@ -155,38 +155,6 @@ struct FuzzyMatchTests {
 
 // MARK: - Markdown formatting commands
 
-@Suite("Inline wrap toggling")
-struct WrapTests {
-
-    @Test("wrapping and unwrapping round-trips")
-    func roundTrip() {
-        let wrapped = OmegaCore.toggleWrap("hello", open: "**", close: "**")
-        #expect(wrapped == "**hello**")
-        #expect(OmegaCore.toggleWrap(wrapped, open: "**", close: "**") == "hello")
-    }
-
-    @Test("an empty selection produces bare markers")
-    func emptySelection() {
-        #expect(OmegaCore.toggleWrap("", open: "**", close: "**") == "****")
-    }
-
-    @Test("unwrapping requires both sides, not just one")
-    func partialMarkersAreNotUnwrapped() {
-        // "**x" ends in "x", so it is not wrapped: it gets wrapped, not mangled.
-        #expect(OmegaCore.toggleWrap("**x", open: "**", close: "**") == "****x**")
-        #expect(OmegaCore.toggleWrap("x**", open: "**", close: "**") == "**x****")
-    }
-
-    @Test("all four inline styles behave consistently", arguments: [
-        ("**", "**"), ("*", "*"), ("`", "`"), ("~~", "~~"),
-    ])
-    func allStyles(_ pair: (String, String)) {
-        let w = OmegaCore.toggleWrap("x", open: pair.0, close: pair.1)
-        #expect(w == pair.0 + "x" + pair.1)
-        #expect(OmegaCore.toggleWrap(w, open: pair.0, close: pair.1) == "x")
-    }
-}
-
 @Suite("Line prefix commands")
 struct LinePrefixTests {
 

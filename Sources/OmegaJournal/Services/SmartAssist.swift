@@ -130,7 +130,9 @@ enum SmartAssist {
 
     static func gate(body: String, isHidden: Bool, enabled: Bool, hiddenAllowed: Bool = false) throws {
         guard enabled else { throw SmartAssistError.disabled }
-        guard !isHidden || hiddenAllowed else { throw SmartAssistError.hiddenEntry }
+        guard W2EditAssistPrivacy.mayUse(isHidden: isHidden, hiddenAllowed: hiddenAllowed) else {
+            throw SmartAssistError.hiddenEntry
+        }
         guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SmartAssistError.emptyEntry }
     }
 

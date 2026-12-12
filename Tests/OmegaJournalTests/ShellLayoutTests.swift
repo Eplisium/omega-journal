@@ -87,10 +87,13 @@ struct ShellListWidthTests {
 struct ShellHeaderTextTests {
     @Test("without a notebook scope the text matches the wave 2 header")
     func unscoped() {
-        for (search, filters) in [(false, 0), (true, 0), (false, 2), (true, 1)] {
-            #expect(ShellHeaderText.subtitle(isSearching: search, filterCount: filters, notebookName: nil,
-                                             scopePillVisible: false)
-                    == ShellCollectionHeader.subtitle(isSearching: search, filterCount: filters, notebookName: nil))
+        let expected = [(false, 0, "Across all notebooks"), (true, 0, "Search results across all notebooks"),
+                        (false, 2, "2 filters across all notebooks"), (true, 1, "Search results · 1 filter across all notebooks")]
+        for (search, filters, text) in expected {
+            for pill in [false, true] {
+                #expect(ShellHeaderText.subtitle(isSearching: search, filterCount: filters, notebookName: nil,
+                                                 scopePillVisible: pill) == text)
+            }
         }
     }
 
