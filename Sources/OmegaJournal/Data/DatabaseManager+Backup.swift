@@ -16,10 +16,12 @@ extension DatabaseManager {
         DateFormatters.dayStamp.string(from: date)
     }
 
-    nonisolated static let dailyBackupPrefix = "omega_journal_"
+    nonisolated static let dailyBackupPrefix = BackupKind.daily.prefix
     /// "Back up now" files: their own bucket, so manual backups never push
     /// the automatic daily/weekly/monthly history out.
-    nonisolated static let manualBackupPrefix = "manual_"
+    nonisolated static let manualBackupPrefix = BackupKind.manual.prefix
+    /// Day stamp of the last successful automatic backup (settings key).
+    nonisolated static let lastBackupDateKey = "lastBackupDate"
     /// Kept for callers/tests that read it; automatic backups now use the
     /// tiered `W2DataBackupRetention` (7 daily + 4 weekly + 12 monthly).
     static let dailyBackupsToKeep = W2DataBackupRetention.dailyToKeep
@@ -31,13 +33,25 @@ extension DatabaseManager {
     @discardableResult
     func autoBackup(now: Date = Date()) -> Bool {
         let today = Self.backupDayStamp(now)
-        guard getSetting("lastBackupDate", defaultValue: "") != today else { return false }
-        guard backupDatabase(now: now) != nil else {
+        guard getSetting(Self.lastBackupDateKey, defaultValue: "") != today else { return false }
+        let url = BackupKind.daily.fileURL(in: backupsDirectory, stamp: Self.fileStamp(now))
+        guard snapshotDatabase(to: url) else {
+            reportError("Backup failed: could not write snapshot")
             reportError("Automatic backup failed — will retry on next launch")
             return false
         }
-        setSetting("lastBackupDate", value: today)
+        finishAutomaticBackup(url: url, today: today)
         return true
+    }
+
+    /// What every successful automatic backup does after its snapshot is
+    /// written (sync `autoBackup`, `autoBackupInBackground`, `backupDatabase`):
+    /// prune the tiered history, mirror to the chosen folder and — for the
+    /// day-gated paths — stamp the day so it doesn't run again today.
+    func finishAutomaticBackup(url: URL, today: String?) {
+        pruneAutomaticBackups(in: backupsDirectory)
+        mirrorBackupToChosenFolder(url)
+        if let today { setSetting(Self.lastBackupDateKey, value: today) }
     }
 
     /// Writes a sealed, compacted snapshot of the live database to `url`.
@@ -69,35 +83,33 @@ extension DatabaseManager {
     func backupDatabase(now: Date = Date()) -> URL? {
         // Keep backups next to the live database instead of assuming the standard
         // Application Support path (keeps test backups inside the temp dir).
-        let backupDir = backupsDirectory
-        let backupURL = backupDir.appendingPathComponent("\(Self.dailyBackupPrefix)\(Self.fileStamp(now)).sqlite3")
+        let backupURL = BackupKind.daily.fileURL(in: backupsDirectory, stamp: Self.fileStamp(now))
         guard snapshotDatabase(to: backupURL) else {
             reportError("Backup failed: could not write snapshot")
             return nil
         }
-        pruneAutomaticBackups(in: backupDir)
-        mirrorBackupToChosenFolder(backupURL)
+        finishAutomaticBackup(url: backupURL, today: nil)
         return backupURL
     }
 
     /// A manual "Back up now" snapshot (its own bucket, newest 10 kept).
     func manualBackup(now: Date = Date()) -> URL? {
         let backupDir = backupsDirectory
-        let url = backupDir.appendingPathComponent("\(Self.manualBackupPrefix)\(Self.fileStamp(now)).sqlite3")
+        let url = BackupKind.manual.fileURL(in: backupDir, stamp: Self.fileStamp(now))
         guard snapshotDatabase(to: url) else {
             reportError("Backup failed: could not write snapshot")
             return nil
         }
-        cleanupOldBackups(in: backupDir, prefix: Self.manualBackupPrefix, keep: Self.manualBackupsToKeep)
+        cleanupOldBackups(in: backupDir, kind: .manual)
         mirrorBackupToChosenFolder(url)
         return url
     }
 
     /// Safety snapshot taken before pending migrations run.
     func snapshotBeforeMigration(fromVersion: Int) -> Bool {
-        let url = backupsDirectory.appendingPathComponent("pre-migration_v\(fromVersion)_\(Self.fileStamp(Date())).sqlite3")
+        let url = BackupKind.preMigration.fileURL(in: backupsDirectory, stamp: Self.fileStamp(Date()), infix: "v\(fromVersion)_")
         guard snapshotDatabase(to: url) else { return false }
-        cleanupOldBackups(in: backupsDirectory, prefix: "pre-migration_", keep: 3)
+        cleanupOldBackups(in: backupsDirectory, kind: .preMigration)
         return true
     }
 
@@ -111,6 +123,12 @@ extension DatabaseManager {
     /// Keeps the newest `count` backups with `prefix`. Ordered by the embedded
     /// timestamp (then modification date) — never by raw file name, which put
     /// `pre-migration_v10_…` before `v9_…` and deleted the snapshot just taken.
+    /// Applies a kind's count-based retention (`BackupKind.keep`).
+    func cleanupOldBackups(in directory: URL, kind: BackupKind) {
+        guard let keep = kind.keep else { return pruneAutomaticBackups(in: directory) }
+        cleanupOldBackups(in: directory, prefix: kind.prefix, keep: keep)
+    }
+
     func cleanupOldBackups(in directory: URL, prefix: String, keep count: Int) {
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
@@ -231,9 +249,9 @@ extension DatabaseManager {
 
         // 3. Snapshot the current database first (its own read-only connection,
         // so a read-only journal can still be snapshotted).
-        let snapshotURL = backupsDirectory.appendingPathComponent("pre-restore_\(Self.fileStamp(Date())).sqlite3")
+        let snapshotURL = BackupKind.preRestore.fileURL(in: backupsDirectory, stamp: Self.fileStamp(Date()))
         guard snapshotDatabase(to: snapshotURL) else { throw RestoreError.failed("Could not snapshot the current journal; restore cancelled.") }
-        cleanupOldBackups(in: backupsDirectory, prefix: "pre-restore_", keep: 5)
+        cleanupOldBackups(in: backupsDirectory, kind: .preRestore)
 
         // 4. Swap. The WAL must be fully checkpointed and the connection
         // really closed first: deleting a live -wal would throw away

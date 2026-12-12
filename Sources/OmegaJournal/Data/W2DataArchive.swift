@@ -82,7 +82,7 @@ extension DatabaseManager {
     /// bookkeeping, this database file's own upgrade bookkeeping, and anything
     /// sealed with this Mac's key or quoting entry text (recent searches).
     static let nonPortableSettingKeys: Set<String> = [
-        backupFolderKey, backupFolderBookmarkKey, "lastBackupDate", RecentSearches.settingKey,
+        backupFolderKey, backupFolderBookmarkKey, lastBackupDateKey, RecentSearches.settingKey,
         migrationCleanupKey,
     ]
 

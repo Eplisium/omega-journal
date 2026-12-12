@@ -51,7 +51,7 @@ extension DatabaseManager {
         var preImportSnapshot: URL? = nil
     }
 
-    nonisolated static let preImportBackupPrefix = "pre-import_"
+    nonisolated static let preImportBackupPrefix = BackupKind.preImport.prefix
 
     /// True when the journal holds no entries (active, archived, hidden or
     /// trashed) and no check-in data. Any failure to count counts as
@@ -113,11 +113,11 @@ extension DatabaseManager {
         //    hold notebooks, templates and settings the user made here. Keep a
         //    sealed copy as a "Before import" backup (never deleted by the
         //    import) before anything is replaced, like restoreBackup does.
-        let snapshotURL = backupsDirectory.appendingPathComponent("\(Self.preImportBackupPrefix)\(Self.fileStamp(Date())).sqlite3")
+        let snapshotURL = BackupKind.preImport.fileURL(in: backupsDirectory, stamp: Self.fileStamp(Date()))
         guard snapshotDatabase(to: snapshotURL) else {
             throw LegacyImportError.failed("Couldn't save a copy of the current journal first.")
         }
-        cleanupOldBackups(in: backupsDirectory, prefix: Self.preImportBackupPrefix, keep: 3)
+        cleanupOldBackups(in: backupsDirectory, kind: .preImport)
 
         // 3. Swap: put the empty journal aside, move the staged one in.
         let aside = dbPath + ".pre-import"

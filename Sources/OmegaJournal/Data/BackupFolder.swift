@@ -10,14 +10,7 @@ nonisolated struct BackupInfo: Identifiable, Equatable {
     let date: Date
     let bytes: Int64
     let isExternal: Bool
-    var kind: String {
-        let n = url.lastPathComponent
-        if n.hasPrefix("pre-migration_") { return "Before upgrade" }
-        if n.hasPrefix("pre-restore_") { return "Before restore" }
-        if n.hasPrefix(DatabaseManager.preImportBackupPrefix) { return "Before import" }
-        if n.hasPrefix(DatabaseManager.manualBackupPrefix) { return "Manual backup" }
-        return "Daily backup"
-    }
+    var kind: String { BackupKind.of(fileName: url.lastPathComponent).label }
 }
 
 nonisolated struct BackupVerification: Equatable {
@@ -112,8 +105,8 @@ extension DatabaseManager {
                 guard !Self.samePath(dest, source) else { return }
                 try? fm.removeItem(at: dest)
                 try fm.copyItem(at: source, to: dest)
-                if source.lastPathComponent.hasPrefix(Self.manualBackupPrefix) {
-                    cleanupOldBackups(in: folder, prefix: Self.manualBackupPrefix, keep: Self.manualBackupsToKeep)
+                if source.lastPathComponent.hasPrefix(BackupKind.manual.prefix) {
+                    cleanupOldBackups(in: folder, kind: .manual)
                 } else {
                     pruneAutomaticBackups(in: folder)
                 }
