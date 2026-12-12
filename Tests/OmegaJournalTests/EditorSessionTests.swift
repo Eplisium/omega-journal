@@ -14,8 +14,8 @@ struct EditorSessionTests {
         var errorDescription: String? { "disk I/O error" }
     }
 
-    static func makeVM() throws -> (JournalViewModel, URL) { try W2EditEditorTests.makeVM() }
-    static func tearDown(_ vm: JournalViewModel, _ root: URL) { W2EditEditorTests.tearDown(vm, root) }
+    static func makeVM() throws -> (JournalViewModel, URL) { try EditorKeystrokeAndDraftTests.makeVM() }
+    static func tearDown(_ vm: JournalViewModel, _ root: URL) { EditorKeystrokeAndDraftTests.tearDown(vm, root) }
 
     // MARK: Step 2 — one close path
 

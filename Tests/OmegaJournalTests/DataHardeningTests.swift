@@ -12,7 +12,7 @@ import OmegaJournalCore
 
 enum DataHardeningEnv {
     static func tempDB(_ label: String) -> (root: URL, path: String, db: DatabaseManager) {
-        let root = MASDataTestEnv.tempDir("auditfix-data-\(label)")
+        let root = StorageTestEnv.tempDir("auditfix-data-\(label)")
         let path = root.appendingPathComponent("omega_journal.sqlite3").path
         let db = DatabaseManager(databasePath: path, attachmentsPath: root.appendingPathComponent("attachments").path)
         return (root, path, db)
@@ -370,7 +370,7 @@ struct DataHardeningLegacyImportTests {
     /// Decrypts a sealed backup and returns the ids in `table`.
     static func ids(in table: String, ofSealedBackup url: URL) throws -> Set<String> {
         let plain = try JournalCrypto.decrypt(Data(contentsOf: url))
-        let tmp = MASDataTestEnv.tempDir("auditfix-data-snapcheck")
+        let tmp = StorageTestEnv.tempDir("auditfix-data-snapcheck")
         defer { try? FileManager.default.removeItem(at: tmp) }
         let file = tmp.appendingPathComponent("snap.sqlite3")
         try plain.write(to: file)
@@ -389,9 +389,9 @@ struct DataHardeningLegacyImportTests {
 
     @Test("the import summary names the kept snapshot, which lists as a restorable 'Before import' backup")
     func summaryReportsSnapshot() throws {
-        let (source, _) = MASDataLegacyImportTests.makeSourceJournal(entries: 1)
-        let (root, db) = MASDataLegacyImportTests.makeTarget()
-        defer { MASDataLegacyImportTests.cleanup(source.deletingLastPathComponent(), root) }
+        let (source, _) = LegacyJournalImportTests.makeSourceJournal(entries: 1)
+        let (root, db) = LegacyJournalImportTests.makeTarget()
+        defer { LegacyJournalImportTests.cleanup(source.deletingLastPathComponent(), root) }
         let summary = try db.importLegacyJournal(from: source)
         let snapshot = try #require(summary.preImportSnapshot)
         #expect(FileManager.default.fileExists(atPath: snapshot.path))
@@ -408,9 +408,9 @@ struct DataHardeningLegacyImportTests {
 
     @Test("legacy import keeps the replaced journal's notebooks and templates in a backup")
     func legacyImportKeepsTargetOrganization() throws {
-        let (source, _) = MASDataLegacyImportTests.makeSourceJournal(entries: 1)
-        let (root, db) = MASDataLegacyImportTests.makeTarget()
-        defer { MASDataLegacyImportTests.cleanup(source.deletingLastPathComponent(), root) }
+        let (source, _) = LegacyJournalImportTests.makeSourceJournal(entries: 1)
+        let (root, db) = LegacyJournalImportTests.makeTarget()
+        defer { LegacyJournalImportTests.cleanup(source.deletingLastPathComponent(), root) }
         let notebook = try #require(db.createJournal(name: "Work notebook"))
         let template = EntryTemplate(id: UUID().uuidString, name: "My custom template", body: "## Wins", tags: [], icon: "doc.text", sortOrder: 99)
         #expect(db.saveTemplate(template))
@@ -432,8 +432,8 @@ struct DataHardeningKeyMirrorTests {
 
     @Test("a direct build that adopts the App Store journal can read its key")
     func directBuildCanReadMASMintedKey() throws {
-        let sharedLogin = MASDataFakeKeyStore()                    // login keychain (both builds)
-        let masDataProtection = MASDataFakeKeyStore()              // App Store build's access group
+        let sharedLogin = FakeJournalKeyStore()                    // login keychain (both builds)
+        let masDataProtection = FakeJournalKeyStore()              // App Store build's access group
         // 1. Fresh App Store install: empty journal → key minted (the app's path).
         let minted = try JournalCrypto.loadOrCreateKey(
             using: JournalKeyResolver(preferred: masDataProtection, legacy: sharedLogin), allowCreate: { true })
@@ -445,7 +445,7 @@ struct DataHardeningKeyMirrorTests {
                                                           fileExists: { $0.hasPrefix(containerDir.path) })
         #expect(dir == containerDir)
         // 3. Direct build: data-protection keychain unavailable (no entitlement), encrypted rows exist.
-        let direct = JournalKeyResolver(preferred: MASDataFakeKeyStore(readStatus: -34018, addStatus: -34018), legacy: sharedLogin)
+        let direct = JournalKeyResolver(preferred: FakeJournalKeyStore(readStatus: -34018, addStatus: -34018), legacy: sharedLogin)
         let key = try? direct.resolve(allowCreate: { false })
         #expect(key.map { Self.bytes($0.key) } == Self.bytes(minted),
                 "direct build opens the App Store journal but the key is unreachable")
@@ -454,15 +454,15 @@ struct DataHardeningKeyMirrorTests {
 
     @Test("a failing login-keychain mirror never fails the mint")
     func mirrorFailureDoesNotFailMint() throws {
-        let preferred = MASDataFakeKeyStore()
-        let legacy = MASDataFakeKeyStore(addStatus: errSecInteractionNotAllowed)
+        let preferred = FakeJournalKeyStore()
+        let legacy = FakeJournalKeyStore(addStatus: errSecInteractionNotAllowed)
         let key = try JournalCrypto.loadOrCreateKey(using: JournalKeyResolver(preferred: preferred, legacy: legacy), allowCreate: { true })
         #expect(preferred.stored == Self.bytes(key))
         #expect(legacy.stored == nil)
         // An unreadable login keychain: the mirror reports it and writes nothing.
         // (The resolver itself already refuses to mint in that state.)
-        let lockedLegacy = MASDataFakeKeyStore(readStatus: errSecInteractionNotAllowed)
-        let resolver = JournalKeyResolver(preferred: MASDataFakeKeyStore(), legacy: lockedLegacy)
+        let lockedLegacy = FakeJournalKeyStore(readStatus: errSecInteractionNotAllowed)
+        let resolver = JournalKeyResolver(preferred: FakeJournalKeyStore(), legacy: lockedLegacy)
         #expect(resolver.mirrorMintedKeyToLegacy(SymmetricKey(size: .bits256)) == errSecInteractionNotAllowed)
         #expect(lockedLegacy.adds == 0)
     }
@@ -470,8 +470,8 @@ struct DataHardeningKeyMirrorTests {
     @Test("the mirror never overwrites an existing login-keychain item")
     func mirrorNeverOverwrites() throws {
         let other = Data(repeating: 7, count: 32)
-        let legacy = MASDataFakeKeyStore(stored: other)
-        let resolver = JournalKeyResolver(preferred: MASDataFakeKeyStore(), legacy: legacy)
+        let legacy = FakeJournalKeyStore(stored: other)
+        let resolver = JournalKeyResolver(preferred: FakeJournalKeyStore(), legacy: legacy)
         #expect(resolver.mirrorMintedKeyToLegacy(SymmetricKey(size: .bits256)) == errSecDuplicateItem)
         #expect(legacy.stored == other)
         #expect(legacy.adds == 0)
@@ -480,13 +480,13 @@ struct DataHardeningKeyMirrorTests {
     @Test("only a key minted into the data-protection keychain is mirrored")
     func onlyPreferredMintsAreMirrored() throws {
         // Unentitled build: minted straight into the login keychain — one add, no mirror.
-        let legacy = MASDataFakeKeyStore()
-        let unentitled = JournalKeyResolver(preferred: MASDataFakeKeyStore(readStatus: -34018, addStatus: -34018), legacy: legacy)
+        let legacy = FakeJournalKeyStore()
+        let unentitled = JournalKeyResolver(preferred: FakeJournalKeyStore(readStatus: -34018, addStatus: -34018), legacy: legacy)
         _ = try JournalCrypto.loadOrCreateKey(using: unentitled, allowCreate: { true })
         #expect(legacy.adds == 1)
         // Existing preferred key: found, nothing minted, nothing mirrored.
-        let found = MASDataFakeKeyStore()
-        let existing = JournalKeyResolver(preferred: MASDataFakeKeyStore(stored: Data(repeating: 1, count: 32)), legacy: found)
+        let found = FakeJournalKeyStore()
+        let existing = JournalKeyResolver(preferred: FakeJournalKeyStore(stored: Data(repeating: 1, count: 32)), legacy: found)
         _ = try JournalCrypto.loadOrCreateKey(using: existing, allowCreate: { true })
         #expect(found.adds == 0)
     }
@@ -607,7 +607,7 @@ struct DataHardeningTempFileTests {
 
     @Test("crash leftovers of decrypted copies are swept: system temp names and journal-folder staging files")
     func crashSweepCoversAllPrefixes() throws {
-        let dir = MASDataTestEnv.tempDir("auditfix-data-sweep")
+        let dir = StorageTestEnv.tempDir("auditfix-data-sweep")
         defer { try? FileManager.default.removeItem(at: dir) }
         let fm = FileManager.default
         let uuid = UUID().uuidString
@@ -621,7 +621,7 @@ struct DataHardeningTempFileTests {
 
         // Journal-folder staging copies: old ones go, fresh ones (a live
         // operation in another process) and the journal itself stay.
-        let journalDir = MASDataTestEnv.tempDir("auditfix-data-staging")
+        let journalDir = StorageTestEnv.tempDir("auditfix-data-staging")
         defer { try? FileManager.default.removeItem(at: journalDir) }
         let old = Date().addingTimeInterval(-3600)
         let stale = ["restore-staging-\(uuid).sqlite3", "verify-staging-\(uuid).sqlite3-wal"]

@@ -67,7 +67,7 @@ extension JournalViewModel {
     /// in another notebook. Every other row stays as it was. Sidebar tag
     /// counts, the tag tree, smart-folder and notebook counts, goals, search
     /// results and the selection are then refreshed exactly as `reload()`
-    /// refreshes them. `W1DataTargetedRefreshTests` pins the equivalence.
+    /// refreshes them. `TargetedRefreshTests` pins the equivalence.
     func relocateEntries(_ ids: [String]) {
         persistPendingSnapshot()
         let outcome = db.trackingReads { relocateRows(ids) }

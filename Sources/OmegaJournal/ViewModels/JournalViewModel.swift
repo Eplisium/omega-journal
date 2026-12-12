@@ -144,7 +144,7 @@ final class JournalViewModel {
     @ObservationIgnored let auth: BiometricAuth
     /// Writing goals and streak settings, re-derived after library changes.
     @ObservationIgnored let goals: GoalManager
-    /// Edit ▸ Undo for library actions (`W2EditLibraryUndo`): the window's
+    /// Edit ▸ Undo for library actions (`JournalViewModel+LibraryUndo.swift`): the window's
     /// manager once the shell attaches it, otherwise this one.
     @ObservationIgnored let ownUndoManager: UndoManager = JournalViewModel.makeOwnUndoManager()
     @ObservationIgnored weak var attachedUndoManager: UndoManager?

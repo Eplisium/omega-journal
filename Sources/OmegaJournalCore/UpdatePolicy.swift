@@ -5,7 +5,7 @@ import Foundation
 // Pure logic behind `UpdateChecker` (app target): parsing the GitHub
 // Releases API answer, comparing versions, deciding when a check is due and
 // which links are safe to open. No networking here, so every rule is unit
-// tested without a network (`W2EngUpdatePolicyTests`).
+// tested without a network (`UpdatePolicyTests`).
 //
 // The App Store build never checks: the App Store updates it. The checker
 // enforces that; this file only knows about versions and releases.

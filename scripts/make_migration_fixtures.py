@@ -11,7 +11,7 @@ journal), plus a small made-up journal. Nothing comes from a real journal.
 
 Entry and revision bodies are encrypted at rest (V8+) with the per-run test key,
 which a fixture can't know in advance. So bodies sit in two sidecar tables
-(`fixture_bodies`, `fixture_revision_bodies`); W2EngMigrationFixtureTests seals
+(`fixture_bodies`, `fixture_revision_bodies`); MigrationFixtureTests seals
 them with the test key into `body_enc`, drops the sidecars, and only then opens
 the file with DatabaseManager, exactly as a user's journal would be opened.
 

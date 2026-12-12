@@ -29,7 +29,8 @@ privacy manifest are templates in `packaging/`.
   the app delegate), `LaunchGateView`, `ContentView` (the split shell) and onboarding.
 - `Data/`: `DatabaseManager` and its extensions (entries, tags, search, attachments,
   backups, migrations), `JournalCrypto` (`Encryption.swift`), import/export, revisions,
-  and the App Store data and key migration (`MASData*`).
+  and the App Store key and journal-folder migration (`JournalKeyStore`,
+  `DatabaseManager+LegacyJournalImport`).
 - `ViewModels/`: `JournalViewModel`, an `@Observable` split across `+Mutations`,
   `+Search`, `+Stats` and other extensions, plus smaller view models for tags, revisions,
   smart folders and writing.
@@ -147,7 +148,7 @@ touch the real journal or the real Keychain.
   autosave debounce; `TestWait.pendingAutosave(vm)` + `settled(_:)` waits for the queued
   save itself. `TestClock.awayFromMidnight()` keeps wall-clock tests off a day boundary.
 - **Migrations.** `Fixtures/migrations/schema-vNN.sql` (V9–V14, made-up content) are
-  journals as each schema left them; `W2EngMigrationFixtureTests` seals the bodies with the
+  journals as each schema left them; `MigrationFixtureTests` seals the bodies with the
   test key, opens each with `DatabaseManager` and checks every row survives.
   `scripts/make_migration_fixtures.py --check` keeps them in step with the generator.
 - **Private journals.** A test that asserts on counts, empty lists or settings builds its

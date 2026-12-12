@@ -28,8 +28,8 @@ struct SessionR1PatchTests {
 
     @Test("the reader's title generation reads no entry list, so a body edit can't invalidate it")
     func titleGenerationIsO1() throws {
-        let (vm, root) = try W2EditEditorTests.makeVM()
-        defer { W2EditEditorTests.tearDown(vm, root) }
+        let (vm, root) = try EditorKeystrokeAndDraftTests.makeVM()
+        defer { EditorKeystrokeAndDraftTests.tearDown(vm, root) }
         _ = vm.createEntry(title: "Alpha", body: "one")
         vm.stopEditing()
         let gen = ReaderCache.titleGeneration(vm)
@@ -47,8 +47,8 @@ struct SessionR1PatchTests {
 
     @Test("a title, hidden-flag or lock change still moves the generation and rebuilds the title set")
     func titleGenerationInvalidates() throws {
-        let (vm, root) = try W2EditEditorTests.makeVM()
-        defer { W2EditEditorTests.tearDown(vm, root) }
+        let (vm, root) = try EditorKeystrokeAndDraftTests.makeVM()
+        defer { EditorKeystrokeAndDraftTests.tearDown(vm, root) }
         _ = vm.createEntry(title: "Alpha", body: "one")
         vm.stopEditing()
         let start = ReaderCache.linkableTitles(vm)
@@ -74,10 +74,10 @@ struct SessionR1PatchTests {
 
     @Test("two windows never share a title generation")
     func generationsAreProcessUnique() throws {
-        let (a, rootA) = try W2EditEditorTests.makeVM()
-        defer { W2EditEditorTests.tearDown(a, rootA) }
-        let (b, rootB) = try W2EditEditorTests.makeVM()
-        defer { W2EditEditorTests.tearDown(b, rootB) }
+        let (a, rootA) = try EditorKeystrokeAndDraftTests.makeVM()
+        defer { EditorKeystrokeAndDraftTests.tearDown(a, rootA) }
+        let (b, rootB) = try EditorKeystrokeAndDraftTests.makeVM()
+        defer { EditorKeystrokeAndDraftTests.tearDown(b, rootB) }
         _ = a.createEntry(title: "Only in A", body: "x")
         _ = b.createEntry(title: "Only in B", body: "y")
         #expect(a.linkTitlesGeneration != b.linkTitlesGeneration)

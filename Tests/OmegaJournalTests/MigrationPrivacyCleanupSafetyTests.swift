@@ -41,9 +41,9 @@ struct MigrationPrivacyCleanupSafetyTests {
     /// A journal written by 1.0–1.1 (schema V12): opening it runs V13, one of
     /// the two migrations that owe a cleanup.
     static func makeV12(_ label: String) throws -> (dir: URL, path: String, attachments: String) {
-        let dir = W2EngMigrationFixtureTests.makeDir(label)
+        let dir = MigrationFixtureTests.makeDir(label)
         let path = dir.appendingPathComponent("omega_journal.sqlite3").path
-        try W2EngMigrationFixtureTests.materialize(12, at: path)
+        try MigrationFixtureTests.materialize(12, at: path)
         return (dir, path, dir.appendingPathComponent("attachments").path)
     }
 

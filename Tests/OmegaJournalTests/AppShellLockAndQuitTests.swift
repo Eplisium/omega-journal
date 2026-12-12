@@ -8,18 +8,18 @@ import Testing
 // App-level shell behaviour, part 1: App Lock idle / system events, intents
 // refusal, the window registry (quit, errors), quit work, Quick Capture with
 // no window. Commands, windows, legacy reminders and toasts live in
-// W2ShellAppTests.swift.
+// AppShellCommandWindowTests.swift.
 //
 // App Lock here runs on private BiometricAuth instances, so only the tests
 // that flip BiometricAuth.shared carry .lockState (not the whole suite).
 
-private struct W2ShellInjectedSaveError: Error, CustomStringConvertible {
+private struct QuitFlushInjectedError: Error, CustomStringConvertible {
     var description: String { "Save failed: disk I/O error" }
 }
 
 /// Stand-in for a journal window, for the Siri/Shortcuts bridge.
 @MainActor
-private final class W2ShellFakeIntentSource: IntentJournalSource {
+private final class FakeIntentSource: IntentJournalSource {
     var locked: Bool
     init(locked: Bool) { self.locked = locked }
     func intentEntryRecords() -> [IntentEntryRecord] {
@@ -159,7 +159,7 @@ struct AppShellLockAndQuitTests {
         defer { IntentJournalBridge.resolveSource = IntentJournalBridge.defaultResolveSource }
         #expect(throws: JournalIntentError.journalNotOpen) { try IntentJournalBridge.snapshot() }
 
-        let locked = W2ShellFakeIntentSource(locked: true)
+        let locked = FakeIntentSource(locked: true)
         IntentJournalBridge.resolveSource = { locked }
         #expect(throws: JournalIntentError.appLocked) { try IntentJournalBridge.snapshot() }
         #expect(throws: JournalIntentError.appLocked) { try IntentJournalBridge.notebooks() }
@@ -210,7 +210,7 @@ struct AppShellLockAndQuitTests {
         registry.register(newer)
         #expect(registry.quitDecision() == .terminate)
         let id = older.createEntry(title: "Q", body: "q").id
-        older.saveWriterOverride = { _ in throw W2ShellInjectedSaveError() }
+        older.saveWriterOverride = { _ in throw QuitFlushInjectedError() }
         var e = try #require(older.entry(id: id))
         e.body = "unsaved"
         older.autoSave(e)

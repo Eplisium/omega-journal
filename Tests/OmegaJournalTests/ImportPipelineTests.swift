@@ -11,7 +11,7 @@ import OmegaJournalCore
 struct ImportPipelineTests {
     @Test("the pipeline imports without a view model and keeps hidden archive entries hidden")
     func archiveRoundTripKeepsHidden() throws {
-        let (root, db) = W2DataEnv.tempDB("pipe-hidden")
+        let (root, db) = DataTestEnv.tempDB("pipe-hidden")
         defer { try? FileManager.default.removeItem(at: root) }
         var secret = JournalEntry.new()
         secret.title = "Private"
@@ -23,7 +23,7 @@ struct ImportPipelineTests {
         decoder.dateDecodingStrategy = .iso8601
         let export = try decoder.decode(ExportManager.JSONExport.self, from: data)
 
-        let (otherRoot, other) = W2DataEnv.tempDB("pipe-hidden-b")
+        let (otherRoot, other) = DataTestEnv.tempDB("pipe-hidden-b")
         defer { try? FileManager.default.removeItem(at: otherRoot) }
         let stored = try #require(ImportPipeline.storedEntries(other))
         let outcome = ImportPipeline.run(export.entries.map(ImportPipeline.pending(from:)), into: other, known: stored)
@@ -51,7 +51,7 @@ struct ImportPipelineTests {
 
     @Test("an attachment that can't be read is counted as failed, not silently dropped")
     func unreadableAttachmentIsCounted() throws {
-        let (root, db) = W2DataEnv.tempDB("pipe-att")
+        let (root, db) = DataTestEnv.tempDB("pipe-att")
         defer { try? FileManager.default.removeItem(at: root) }
         let rec = ImportedEntry(title: "With files", body: "b", createdAt: Date(timeIntervalSince1970: 1_700_000_100))
         let item = ImportPipeline.pending(from: rec, extraTag: "x", adoptSourceIds: false, attachments: [
@@ -67,7 +67,7 @@ struct ImportPipelineTests {
 
     @Test("a notes-folder import reports an unreadable attachment in its toast")
     func notesFolderToastCountsFailedAttachment() throws {
-        let (root, db) = W2DataEnv.tempDB("pipe-notes")
+        let (root, db) = DataTestEnv.tempDB("pipe-notes")
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o644],
                                                    ofItemAtPath: root.appendingPathComponent("vault/pic.png").path)
@@ -90,7 +90,7 @@ struct ImportPipelineTests {
 
     @Test("a rolled-back import counts nothing and says so once")
     func rollbackReportsFailure() throws {
-        let (root, db) = W2DataEnv.tempDB("pipe-rollback")
+        let (root, db) = DataTestEnv.tempDB("pipe-rollback")
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(db.exec("CREATE TEMP TRIGGER no_insert BEFORE INSERT ON main.entries BEGIN SELECT RAISE(ABORT, 'blocked'); END;"))
         let rec = ImportedEntry(title: "Blocked", body: "b", createdAt: Date(timeIntervalSince1970: 1_700_000_200))

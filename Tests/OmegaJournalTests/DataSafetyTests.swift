@@ -375,7 +375,7 @@ struct DataSafetyTests {
     // MARK: W2 data — snapshot routes (touch the JournalCrypto temp dir, so they live here)
 
     @Test("backup snapshots are built in memory; the staged fallback stays in the 0700 temp dir and is removed")
-    func w2SnapshotRoutes() throws {
+    func snapshotRoutes() throws {
         let (root, db) = Self.makeDB()
         defer {
             DatabaseSnapshot.forceStagedCopyForTesting = false
