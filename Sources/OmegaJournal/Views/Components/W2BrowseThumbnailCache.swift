@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import ImageIO
 import SwiftUI
 
@@ -68,7 +67,7 @@ final class W2BrowseThumbnailCache {
         return await thumbnail(key: attachment.id, maxPixel: maxPixel,
                                allowStore: { !isHidden || auth.isAuthenticated }) {
             let sealed = try Data(contentsOf: url)
-            return try AES.GCM.open(AES.GCM.SealedBox(combined: sealed), using: key)
+            return try JournalCrypto.open(sealed, key: key)
         }
     }
 

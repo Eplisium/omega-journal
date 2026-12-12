@@ -19,7 +19,6 @@ extension JournalViewModel {
     var selectedEntry: JournalEntry? { entry(id: selectedEntryId) }
     var editingEntry: JournalEntry? { entry(id: editingEntryId) }
     var isEditing: Bool { editingEntryId != nil }
-    var entryCount: Int { entries.count }
     /// The Journal workspace's transient query result. Never use this for
     /// global counts, Calendar, goals, or reflective analytics.
     var libraryEntries: [JournalEntry] { searchResults ?? entries }

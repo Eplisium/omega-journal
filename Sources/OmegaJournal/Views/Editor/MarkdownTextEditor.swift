@@ -333,6 +333,7 @@ extension NSTextView {
 }
 
 struct MarkdownTextEditor: NSViewRepresentable {
+    /// The text when no `textModel` is given (ignored when one is).
     @Binding var text: String
     var font: NSFont
     var lineSpacing: CGFloat = 6
@@ -365,6 +366,17 @@ struct MarkdownTextEditor: NSViewRepresentable {
     /// entry — Zen mode swaps in a separate editor, and reopening an entry
     /// builds a new one. nil = no memory.
     var selectionMemoryKey: String? = nil
+    /// The editor's text model (`EditorView`). When set it replaces `text`:
+    /// the coordinator writes each edit into it (no Binding round trip), and
+    /// the view takes its text only after `replace(_:)` — passed in
+    /// `textModelRevision` so SwiftUI updates this view when it moves.
+    var textModel: EditorTextModel? = nil
+    /// `textModel.externalRevision` at the parent's last render.
+    var textModelRevision = 0
+
+    /// The current text (not observed: `EditorTextModel.text` is ignored by
+    /// Observation, so reading it here never ties a render to typing).
+    var currentText: String { textModel?.text ?? text }
 
     /// In-memory only; offsets and a focus flag, never text.
     @MainActor static var selectionMemory = EditorSelectionMemory()
@@ -433,6 +445,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         textView.columnWidth = columnWidth
         textView.minimumSideInset = minimumSideInset
         textView.padsForTypewriter = isTypewriterMode
+        let text = currentText
         textView.string = text
         textView.selectionMemoryKey = selectionMemoryKey
         if let key = selectionMemoryKey,
@@ -449,6 +462,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         controller.textView = textView
         scrollView.isHidden = !isActive
         context.coordinator.applyHighlighting(to: textView, full: true)
+        context.coordinator.observeUndo(of: textView)
         return scrollView
     }
 
@@ -460,6 +474,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         // Only touch the text storage when the model genuinely diverged (equal text
         // must never be reassigned: it resets the caret and wipes the undo stack).
         var needsFull = false
+        let text = currentText
         if !textView.nsText.isEqual(to: text) {
             let selected = textView.selectedRange()
             let whole = NSRange(location: 0, length: textView.nsText.length)
@@ -494,6 +509,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
     /// view's typing would stay on Edit ▸ Undo: ⌘Z in the next editor would
     /// silently "undo" text in a detached view (and keep its storage alive).
     static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.stopObservingUndo()
         guard let textView = scrollView.documentView as? NSTextView else { return }
         if let undo = coordinator.lastUndoManager ?? textView.undoManager {
             if let storage = textView.textStorage { undo.removeAllActions(withTarget: storage) }
@@ -658,11 +674,58 @@ struct MarkdownTextEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let tv = notification.object as? NSTextView else { return }
             if let undo = tv.undoManager { lastUndoManager = undo }
-            if !suppressChangeCallback, !tv.nsText.isEqual(to: parent.text) { parent.text = tv.string }
+            if !suppressChangeCallback { writeBack(tv) }
             applyHighlighting(to: tv)
             applyFocusDimming(to: tv)
             updateSuggestion(in: tv, fromTyping: true)
             if parent.isTypewriterMode, let sv = tv.enclosingScrollView { centerCaret(in: tv, scrollView: sv) }
+        }
+
+        /// Hands the text view's text to the model (or binding) when it differs.
+        @discardableResult
+        private func writeBack(_ tv: NSTextView) -> Bool {
+            if let model = parent.textModel {
+                guard !tv.nsText.isEqual(to: model.text) else { return false }
+                model.userEdited(tv.string)
+            } else {
+                guard !tv.nsText.isEqual(to: parent.text) else { return false }
+                parent.text = tv.string
+            }
+            return true
+        }
+
+        // MARK: Undo of programmatic edits
+
+        private var undoObservers: [NSObjectProtocol] = []
+        private weak var observedTextView: NSTextView?
+
+        /// Undoing or redoing an edit made through `shouldChangeText` +
+        /// `replaceCharacters` (an external write in `updateNSView`, a slash
+        /// or completion edit) restores the storage WITHOUT `textDidChange`,
+        /// so the text on screen and the editor's text (and its autosave)
+        /// drifted apart. The undo manager's own notifications close that gap.
+        func observeUndo(of tv: NSTextView) {
+            observedTextView = tv
+            guard undoObservers.isEmpty else { return }
+            for name in [Notification.Name.NSUndoManagerDidUndoChange, Notification.Name.NSUndoManagerDidRedoChange] {
+                // queue nil: delivered synchronously on the posting (main) thread.
+                undoObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                    let manager = (note.object as AnyObject?).map(ObjectIdentifier.init)
+                    MainActor.assumeIsolated { self?.undoManagerDidChange(manager) }
+                })
+            }
+        }
+
+        func stopObservingUndo() {
+            undoObservers.forEach(NotificationCenter.default.removeObserver)
+            undoObservers = []
+        }
+
+        private func undoManagerDidChange(_ manager: ObjectIdentifier?) {
+            guard !suppressChangeCallback, let tv = observedTextView, let manager,
+                  manager == tv.undoManager.map(ObjectIdentifier.init)
+                    || manager == lastUndoManager.map(ObjectIdentifier.init) else { return }
+            if writeBack(tv) { applyHighlighting(to: tv, full: true) }
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {

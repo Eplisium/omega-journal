@@ -13,6 +13,7 @@ final class JournalViewModel {
         didSet {
             entriesRevision &+= 1
             refreshLibraryCounts()
+            noteLinkTitles(from: oldValue, to: entries)
         }
     }
     /// Bumped on every change to `entries`; a background search compares it
@@ -26,8 +27,21 @@ final class JournalViewModel {
     /// that moves no badge doesn't wake the sidebar.
     var libraryCounts = LibraryCounts()
     var trashedEntries: [JournalEntry] = []
-    var archivedEntries: [JournalEntry] = []
-    var hiddenEntries: [JournalEntry] = []
+    var archivedEntries: [JournalEntry] = [] {
+        didSet { noteLinkTitles(from: oldValue, to: archivedEntries) }
+    }
+    var hiddenEntries: [JournalEntry] = [] {
+        didSet { noteLinkTitles(from: oldValue, to: hiddenEntries) }
+    }
+    /// Bumped whenever an id, title or hidden flag in `entries`,
+    /// `archivedEntries` or `hiddenEntries` changes, and on every lock-state
+    /// change: the `[[link]]` title set keys on it (`W2EditReaderCache`)
+    /// instead of hashing every entry on each reader render. Body edits
+    /// don't move it. Each bump takes a fresh process-wide value, so two
+    /// windows (different title sets) never share a generation in the
+    /// shared render cache; 0 means "nothing loaded yet" (no titles).
+    private(set) var linkTitlesGeneration = 0
+    private static var linkTitlesCounter = 0
     var templates: [EntryTemplate] = []
     var allTags: [(tag: String, count: Int)] = []
     /// Search results are intentionally separate from the active-library snapshot so
@@ -36,21 +50,11 @@ final class JournalViewModel {
 
     // Selection & editing
     var selectedEntryId: String?
-    /// Every path that closes the editor (Done, trash, hide, bulk trash, a
-    /// move out of scope, a restore) also leaves Zen and settles the save
-    /// indicator here, so the next editor never opens straight into
-    /// full-window Zen with a stale "Saved"/"Saving…" footer.
-    var editingEntryId: String? {
-        didSet {
-            // The blank-draft marker belongs to one editor session only.
-            if newDraftId != nil, newDraftId != editingEntryId { newDraftId = nil }
-            if autoContextDraft != nil, autoContextDraft?.id != newDraftId { autoContextDraft = nil }
-            guard editingEntryId == nil, oldValue != nil else { return }
-            if isZenMode { isZenMode = false }
-            let settled = currentFailureState ?? .idle
-            if saveState != settled { saveState = settled }
-        }
-    }
+    /// The open editor (entry id, draft markers, Zen, mode, save indicator);
+    /// `editingEntryId`, `newDraftId`, `isZenMode`, `editorMode` and
+    /// `saveState` forward to it (`JournalViewModel+Editor`). Every path that
+    /// closes the editor goes through `editor.close(_:)`.
+    @ObservationIgnored let editor: EditorSession
 
     // Search & filtering
     var searchText: String = ""
@@ -124,8 +128,6 @@ final class JournalViewModel {
     @ObservationIgnored var insightsThemeCache = InsightsThemeCache()
 
     // UI state
-    var editorMode: EditorMode = .write
-    var isZenMode = false
     var showCommandPalette = false
     var toast: Toast?
 
@@ -135,52 +137,18 @@ final class JournalViewModel {
 
     let db: DatabaseManager
     @ObservationIgnored var searchDebounce: Task<Void, Never>?
-    @ObservationIgnored var saveDebounce: Task<Void, Never>?
-    /// The exact snapshot `saveDebounce` will persist. Flushing writes THIS —
-    /// not whatever `editingEntry` happens to be by then — so switching,
-    /// creating, trashing or reloading can never drop or misdirect an edit.
-    @ObservationIgnored var pendingSave: JournalEntry?
-    /// Editor save indicator: `.pending` while a debounced autosave is queued,
-    /// `.failed(reason)` while any snapshot in `unsavedSnapshots` is unsaved.
+    /// The autosave state machine (pending snapshot, debounce, failed
+    /// snapshots, write path). The members below forward to it under their
+    /// historical names so callers and tests are unchanged.
+    @ObservationIgnored let saveQueue: SaveQueue
     typealias SaveState = SaveStatus
-    var saveState: SaveState = .idle
-    /// Snapshots whose write failed, by entry id. They are never dropped on
-    /// failure: each flush, the next edit, and the explicit Retry action try
-    /// them again, and `reload()` re-applies them so stale storage cannot
-    /// replace text the user typed.
-    @ObservationIgnored var unsavedSnapshots: [String: JournalEntry] = [:] {
-        didSet {
-            // Publish only real changes: every successful write clears its id,
-            // which must not wake every observer on each keystroke save.
-            let ids = Set(unsavedSnapshots.keys)
-            if ids != unsavedEntryIds { unsavedEntryIds = ids }
-            let reasons = unsavedReasons.filter { ids.contains($0.key) }
-            if reasons != unsavedReasons { unsavedReasons = reasons }
-        }
-    }
-    /// Ids of entries with an unsaved snapshot. Published so views outside the
-    /// editor (reader banner, list rows, sidebar) keep showing the failure
-    /// after the editor closes and the toast is gone.
-    private(set) var unsavedEntryIds: Set<String> = []
-    /// Failure reason per unsaved entry (fixed wording, never content).
-    var unsavedReasons: [String: SaveFailureReason] = [:]
     /// Last tag rename/delete, applied to unsaved snapshots and published so an
     /// open editor rewrites its own tag list the same way.
     private(set) var lastTagRewrite: SaveTagRewrite?
     /// Bumped on every tag rewrite (even a repeat of the same one) so an open
     /// editor reacts to each rewrite, as it did to every `$lastTagRewrite` emit.
     private(set) var tagRewriteGeneration = 0
-    /// Reason for the most recent failed snapshot write.
-    var lastSaveFailure: SaveFailureReason?
-    /// The failure toast is shown once per failure episode, not per retry.
-    @ObservationIgnored var saveFailureAnnounced = false
-    /// Test seam: replaces the database write used for autosave snapshots and
-    /// retries. Throwing simulates a failed write without corrupting a DB.
-    @ObservationIgnored var saveWriterOverride: ((JournalEntry) throws -> Void)?
-    /// How long `autoSave` waits for typing to pause before writing. Test
-    /// seam: suites that wait for the write can shorten it; the app always
-    /// uses the default.
-    @ObservationIgnored var autosaveDelay: Duration = .milliseconds(700)
+
     /// Spotlight title index this model feeds (test seam; the app's one indexer).
     @ObservationIgnored var spotlight: SpotlightIndexer = .shared
     /// Edit ▸ Undo for library actions (`W2EditLibraryUndo`): the window's
@@ -197,33 +165,11 @@ final class JournalViewModel {
     /// False until `init` finishes, so loading saved view state never
     /// re-persists it (the Combine sinks this replaces used `dropFirst`).
     @ObservationIgnored var persistsViewState = false
-    /// The blank entry the open editor session created (⌘N, a Calendar day),
-    /// until it is given any content. Only this draft may be discarded
-    /// outright; any other entry that ends up empty goes to Trash instead.
-    @ObservationIgnored var newDraftId: String? {
-        didSet { if newDraftId == nil { autoContextDraft = nil } }
-    }
-    /// The automatic context (place / weather / events) the editor added to
-    /// the new draft by itself, as the full body it produced. A draft holding
-    /// only that is still discarded on Done (`isDiscardableDraftContent`).
-    @ObservationIgnored var autoContextDraft: (id: String, body: String)?
     /// Distinct writing days, cached against a cheap fingerprint so keystroke-driven
     /// `entries` updates don't redo calendar math (see `writingDays`).
     @ObservationIgnored var writingDaysCache: (key: [Double], days: Set<Date>)?
 
-    enum EditorMode: String, CaseIterable, Identifiable {
-        case write = "Write"
-        case split = "Split"
-        case preview = "Preview"
-        var id: String { rawValue }
-        var icon: String {
-            switch self {
-            case .write: "pencil"
-            case .split: "rectangle.split.2x1"
-            case .preview: "eye"
-            }
-        }
-    }
+    typealias EditorMode = EditorSession.EditorMode
 
     /// A transient banner message shown at the top of the detail pane.
     struct Toast: Identifiable, Equatable {
@@ -239,11 +185,17 @@ final class JournalViewModel {
     /// singleton (parallel suites assert an empty library) pass a private one.
     init(database: DatabaseManager = .shared) {
         db = database
+        saveQueue = SaveQueue(db: database)
+        editor = EditorSession(db: database, saveQueue: saveQueue)
         // Surface database write failures that used to be swallowed. The
         // reporter is installed before reload() so launch-time failures
         // (migration, reconciliation) still reach the user.
         db.onError = { [weak self] message in
             self?.showToast(message, isError: true)
+        }
+        // Every successful snapshot write reaches the other windows.
+        saveQueue.onPersisted = { [weak self] id in
+            self?.notifyPeers(changed: [id])
         }
         loadPersistedViewState()
         loadOrganizationState()
@@ -265,12 +217,27 @@ final class JournalViewModel {
     /// model). Skipped when everything on screen was already derived under
     /// the current lock state, so a burst of changes costs one refresh.
     func sessionDidChange() {
+        bumpLinkTitlesGeneration()
         let locked = hiddenLocked
         guard tagCountsDerivedLocked != locked
                 || organizationDerivedLocked != locked
                 || searchDerivedLocked != locked else { return }
         refreshTagCounts()
         refreshQuery()
+    }
+
+    /// Bumps `linkTitlesGeneration` when a list's ids, titles or hidden
+    /// flags changed (a body-only edit leaves it alone).
+    private func noteLinkTitles(from old: [JournalEntry], to new: [JournalEntry]) {
+        let same = old.count == new.count && zip(old, new).allSatisfy {
+            $0.id == $1.id && $0.title == $1.title && $0.isHidden == $1.isHidden
+        }
+        if !same { bumpLinkTitlesGeneration() }
+    }
+
+    private func bumpLinkTitlesGeneration() {
+        Self.linkTitlesCounter &+= 1
+        linkTitlesGeneration = Self.linkTitlesCounter
     }
 
     // MARK: - Persisted view state
@@ -298,7 +265,12 @@ final class JournalViewModel {
         // would replace the edit in memory with stale storage. Only the
         // pending snapshot is written, never other in-memory state.
         persistPendingSnapshot()
-        let failuresBefore = db.readFailureCount
+        let read = db.trackingReads { reloadLists() }
+        noteReadOutcome(failed: read.failed, complete: true)
+    }
+
+    /// `reload()` minus the pending-save flush and the read-error outcome.
+    private func reloadLists() {
         // One shared attachments/tags scan for all scopes plus the single
         // tagsWithCounts query below.
         let fetched = db.fetchScopesChecked([
@@ -330,7 +302,6 @@ final class JournalViewModel {
         GoalManager.shared.loadGoals()
         refreshQuery()
         dropDanglingSelectionAndEditor()
-        noteReadOutcome(since: failuresBefore, complete: true)
     }
 
     static let readErrorMessage =
@@ -338,8 +309,8 @@ final class JournalViewModel {
 
     /// Shows or clears `readError` after a refresh. Only a complete reload
     /// can clear it; a targeted refresh can only raise it.
-    func noteReadOutcome(since failuresBefore: Int, complete: Bool) {
-        if db.readFailureCount != failuresBefore {
+    func noteReadOutcome(failed: Bool, complete: Bool) {
+        if failed {
             if readError == nil {
                 OmegaLog.viewModel.error("Showing the read-error banner after a failed refresh")
             }
@@ -361,7 +332,7 @@ final class JournalViewModel {
     /// autosave was already persisted at the top of `reload()`.
     func dropDanglingSelectionAndEditor() {
         if let selected = selectedEntryId, entry(id: selected) == nil { selectedEntryId = nil }
-        if let editing = editingEntryId, entry(id: editing) == nil { editingEntryId = nil }
+        if let editing = editingEntryId, entry(id: editing) == nil { editor.close(.leftScope) }
     }
 
     func loadTemplates() {
@@ -547,7 +518,7 @@ final class JournalViewModel {
     /// not be re-assigned.
     func updateEntry(_ entry: JournalEntry, refreshSearch: Bool = true) {
         // A draft that has had content at any point is no longer discardable.
-        if entry.id == newDraftId, !isDiscardableDraftContent(entry) { newDraftId = nil }
+        editor.noteContent(of: entry)
         if let idx = entries.firstIndex(where: { $0.id == entry.id }), entries[idx] != entry {
             let old = entries[idx]
             entries[idx] = entry
@@ -673,12 +644,16 @@ final class JournalViewModel {
 
     // MARK: - Creating entries
 
+    /// Creates and stores an entry. With `opensEditor` (the default) it is
+    /// selected and opened in the editor, discarding an untouched blank
+    /// draft the editor had open; without, the open editor, its draft and
+    /// the selection are left exactly as they are (quick-capture drain).
     @discardableResult
     func createEntry(title: String = "", body: String = "", tags: [String] = [], mood: Mood = .neutral,
-                     journalId: String? = nil, isHidden: Bool = false) -> JournalEntry {
+                     journalId: String? = nil, isHidden: Bool = false, opensEditor: Bool = true) -> JournalEntry {
         flushPendingSave()
         // A new editor opening over an untouched blank draft discards it.
-        discardUntouchedDraft()
+        if opensEditor { discardUntouchedDraft() }
         var entry = JournalEntry.new()
         entry.journalId = journalId ?? newEntryJournalId
         entry.title = title
@@ -689,9 +664,10 @@ final class JournalViewModel {
         _ = attemptSnapshotWrite(entry)
         updateSaveStateAfterWrite()
         insertCreated(entry)
-        selectedEntryId = entry.id
-        editingEntryId = entry.id
-        if Self.isBlank(entry) { newDraftId = entry.id }
+        if opensEditor {
+            selectedEntryId = entry.id
+            editor.open(entry.id, asNewDraft: EditorSession.isBlank(entry))
+        }
         refreshTagCounts()
         return entry
     }
@@ -725,8 +701,7 @@ final class JournalViewModel {
         updateSaveStateAfterWrite()
         insertCreated(entry)
         selectedEntryId = entry.id
-        editingEntryId = entry.id
-        newDraftId = entry.id
+        editor.open(entry.id, asNewDraft: true)
         refreshTagCounts()
     }
 
@@ -813,7 +788,7 @@ final class JournalViewModel {
                 GoalManager.shared.loadGoals()
             }
         }
-        editingEntryId = id
+        editor.open(id)
     }
 
     func stopEditing() {
@@ -829,23 +804,17 @@ final class JournalViewModel {
             // it goes to Trash (recoverable, with Undo) like any other delete.
             deleteEntry(e, toast: "Empty entry moved to Trash")
         }
-        editingEntryId = nil
-        // A failed save stays visible (and retryable) after the editor closes.
-        saveState = currentFailureState ?? .idle
-        isZenMode = false
+        // Leaves Zen and settles the indicator; a failed save stays visible
+        // (and retryable) after the editor closes.
+        editor.close(.done)
         refreshTagCounts()
         GoalManager.shared.loadGoals()
     }
 
-    // MARK: Blank drafts
+    // MARK: Blank drafts (rules: `EditorSession`)
 
-    /// No text, tags, mood or attachment on the in-memory copy. Cheap enough
-    /// for every keystroke (no storage access).
-    static func isBlank(_ entry: JournalEntry) -> Bool {
-        entry.title.isEmpty && entry.body.isEmpty && entry.tags.isEmpty
-            && entry.mood == .neutral   // JournalEntry.new()'s mood
-            && entry.attachments.isEmpty
-    }
+    /// No text, tags, mood or attachment on the in-memory copy (`EditorSession.isBlank`).
+    static func isBlank(_ entry: JournalEntry) -> Bool { EditorSession.isBlank(entry) }
 
     /// `isBlank`, plus no attachment in storage: not every collection copy is
     /// refreshed when a voice memo or file is attached (archived entries).
@@ -853,324 +822,63 @@ final class JournalViewModel {
         Self.isBlank(entry) && db.fetchAttachments(entryId: entry.id).isEmpty
     }
 
-    /// Blank, or holding nothing but the automatic context (place / weather
-    /// / events) the editor added to this new draft by itself: the user
-    /// typed, tagged and attached nothing.
-    func isDiscardableDraftContent(_ entry: JournalEntry) -> Bool {
-        if Self.isBlank(entry) { return true }
-        guard let auto = autoContextDraft, auto.id == entry.id else { return false }
-        return W2EditDraftRules.isAutoContextOnly(
-            title: entry.title, body: entry.body, tags: entry.tags,
-            moodIsDefault: entry.mood == .neutral, hasAttachments: !entry.attachments.isEmpty,
-            autoContextBody: auto.body)
-    }
-
     /// The editor added automatic context to the new draft `id`; its body is
     /// now exactly `body`. Until the user changes something else, Done still
     /// discards the draft like an untouched blank one.
     func noteAutomaticContext(onDraft id: String, body: String) {
-        guard id == newDraftId else { return }
-        autoContextDraft = (id, body)
-    }
-
-    /// The single discard rule: only a draft this editor session created
-    /// blank, that never had user content and has nothing unsaved.
-    func isUntouchedNewDraft(_ entry: JournalEntry) -> Bool {
-        guard entry.id == newDraftId, unsavedSnapshots[entry.id] == nil,
-              isDiscardableDraftContent(entry) else { return false }
-        return db.fetchAttachments(entryId: entry.id).isEmpty
+        editor.noteAutomaticContext(onDraft: id, body: body)
     }
 
     /// Permanently discards the open editor's draft if it is still untouched
-    /// (Done, or another editor opening over it). Callers flush first.
-    /// Returns whether it was discarded.
+    /// (Done, or another editor opening over it; rule:
+    /// `EditorSession.isUntouchedNewDraft`). The delete itself and the list
+    /// clean-up stay here. Callers flush first. Returns whether it was discarded.
     @discardableResult
     func discardUntouchedDraft() -> Bool {
-        guard let draft = editingEntry, isUntouchedNewDraft(draft) else { return false }
-        guard db.hardDeleteEntry(id: draft.id) else { return false }
-        entries.removeAll { $0.id == draft.id }
-        searchResults?.removeAll { $0.id == draft.id }
-        archivedEntries.removeAll { $0.id == draft.id }
-        trashedEntries.removeAll { $0.id == draft.id }
-        hiddenEntries.removeAll { $0.id == draft.id }
-        if selectedEntryId == draft.id { selectedEntryId = nil }
-        newDraftId = nil
-        notifyPeers(changed: [draft.id])
-        return true
-    }
-
-    /// The editor's keystroke path. It only queues the draft: nothing tracked
-    /// changes per keystroke except the save indicator's first `.pending`.
-    /// The lists, sidebar counts, search results and organization state are
-    /// patched once, when the debounced write lands (`persistPendingSnapshot`
-    /// + `refreshDerivedAfterSave`), so typing never re-renders the list,
-    /// the sidebar or the window shell. Functions that resolve an entry by id
-    /// (`entry(id:)`, `editingEntry`) already see the queued draft.
-    func autoSave(_ entry: JournalEntry) {
-        var updated = entry
-        updated.updatedAt = Date()
-        // A snapshot queued for a different entry is persisted now, never
-        // silently replaced.
-        if let queued = pendingSave, queued.id != updated.id { persistPendingSnapshot() }
-        // A draft that has had content at any point is no longer discardable.
-        if updated.id == newDraftId, !isDiscardableDraftContent(updated) { newDraftId = nil }
-        // Keep a failure on screen while typing; the debounced write retries
-        // and only a successful write turns it into "Saved". Guarded: older
-        // toolchains notify on an equal-value set.
-        if !saveState.isFailed, saveState != .pending { saveState = .pending }
-        saveDebounce?.cancel()
-        pendingSave = updated
-        let delay = autosaveDelay
-        saveDebounce = Task { [weak self] in
-            try? await Task.sleep(for: delay)
-            // Already on the main actor (the task inherits it).
-            guard !Task.isCancelled, let self, self.pendingSave != nil else { return }
-            self.landDebouncedSave()
+        editor.discardUntouchedDraft(editingEntry) { draft in
+            guard db.hardDeleteEntry(id: draft.id) else { return false }
+            entries.removeAll { $0.id == draft.id }
+            searchResults?.removeAll { $0.id == draft.id }
+            archivedEntries.removeAll { $0.id == draft.id }
+            trashedEntries.removeAll { $0.id == draft.id }
+            hiddenEntries.removeAll { $0.id == draft.id }
+            if selectedEntryId == draft.id { selectedEntryId = nil }
+            notifyPeers(changed: [draft.id])
+            return true
         }
     }
 
-    /// The debounce fired: write the draft, patch the lists once, and refresh
-    /// only the derived state the edit can have changed.
-    func landDebouncedSave() {
-        guard let snapshot = pendingSave else { return }
-        let before = storedListEntry(id: snapshot.id)
-        flushPendingSave()
-        if searchResults != nil { refreshQuery() }
-        refreshDerivedAfterSave(before: before, after: storedListEntry(id: snapshot.id) ?? snapshot)
-        GoalManager.shared.loadGoals()
-    }
-
-    /// Forces any pending debounced save to disk right away, then retries any
-    /// snapshot whose earlier write failed. `pending` only becomes `saved` when
-    /// nothing is left unsaved; otherwise the state is `.failed(reason)`.
-    func flushPendingSave() {
-        persistPendingSnapshot()
-        retryUnsavedSnapshots()
-        updateSaveStateAfterWrite()
-    }
-
-    /// Cancels the debounce and writes its queued snapshot, if any. Never
-    /// writes other in-memory state, so it cannot clobber newer storage. A
-    /// failed write moves the snapshot into `unsavedSnapshots` (never dropped).
-    @discardableResult
-    func persistPendingSnapshot() -> Bool {
-        saveDebounce?.cancel()
-        saveDebounce = nil
-        guard let snapshot = pendingSave else { return false }
-        pendingSave = nil
-        attemptSnapshotWrite(snapshot)
-        // The keystroke path left the lists alone; patch them once now, with
-        // only the editor-owned fields so a list-side change (attachments)
-        // made since the snapshot was taken is kept.
-        if let current = storedListEntry(id: snapshot.id) {
-            updateEntry(Self.overlayEditorFields(of: snapshot, onto: current), refreshSearch: false)
-        }
-        return true
-    }
-
-    /// Explicit Retry (editor footer): writes the queued snapshot and every
-    /// failed one again. Returns whether everything is now saved.
-    @discardableResult
-    func retryFailedSaves() -> Bool {
-        let hadFailures = !unsavedSnapshots.isEmpty
-        flushPendingSave()
-        let ok = unsavedSnapshots.isEmpty
-        if ok && hadFailures { showToast("Saved") }
-        if !ok, let reason = lastSaveFailure {
-            // The once-per-failure toast already fired; an explicit Retry that
-            // fails again still needs feedback.
-            showToast("Still not saved — \(reason.message). Your text is kept.", isError: true)
-        }
-        return ok
-    }
-
-    // MARK: Save failure handling
-
-    /// Number of entries whose latest text is not in storage.
-    var unsavedEntryCount: Int { unsavedEntryIds.count }
-
-    /// Whether `entryId` has text that failed to save (row/list badge seam).
-    func hasUnsavedChanges(entryId: String) -> Bool { unsavedEntryIds.contains(entryId) }
-
-    /// Why `entryId`'s last write failed, or nil when it is saved.
-    func unsavedFailureReason(entryId: String) -> SaveFailureReason? {
-        guard unsavedEntryIds.contains(entryId) else { return nil }
-        return unsavedReasons[entryId] ?? lastSaveFailure ?? .writeFailed
-    }
-
-    /// Quit check: writes the queued snapshot and retries failed ones, then
-    /// asks for confirmation only if something is still unsaved.
-    func quitDecision() -> SaveQuitDecision {
-        flushPendingSave()
-        return SaveQuitDecision.decide(unsavedCount: unsavedEntryCount)
-    }
-
-    /// Applies a tag rename/delete to every snapshot still held in memory
-    /// (queued or failed). Retries write the snapshot's tags, so without this
-    /// a pending retry would bring the old tag back.
-    func applyTagRewriteToUnsavedSnapshots(_ rewrite: SaveTagRewrite) {
-        applyTagRewriteLocally(rewrite)
-        // Other windows hold their own snapshots (and open editors) with the
-        // old tag: rewrite them now, and reload them after the rename lands.
-        for peer in peerModels { peer.applyTagRewriteLocally(rewrite) }
-        scheduleReloadOfPeers()
-    }
-
-    private func applyTagRewriteLocally(_ rewrite: SaveTagRewrite) {
-        if var queued = pendingSave {
-            queued.tags = rewrite.apply(to: queued.tags)
-            pendingSave = queued
-        }
-        for id in Array(unsavedSnapshots.keys) {
-            guard let tags = unsavedSnapshots[id]?.tags else { continue }
-            let rewritten = rewrite.apply(to: tags)
-            if rewritten != tags { unsavedSnapshots[id]?.tags = rewritten }
-        }
+    /// Publishes a tag rewrite to an open editor (`tagRewriteGeneration`).
+    func noteTagRewrite(_ rewrite: SaveTagRewrite) {
         lastTagRewrite = rewrite
         tagRewriteGeneration &+= 1
     }
 
-    /// `.failed(reason)` while anything is unsaved, else nil.
-    var currentFailureState: SaveState? {
-        unsavedSnapshots.isEmpty ? nil : .failed(lastSaveFailure ?? .writeFailed)
-    }
-
-    /// The single write path for autosave snapshots and retries.
-    func writeEntrySnapshot(_ entry: JournalEntry) throws {
-        // The seam replaces only the raw write; the post-write check below
-        // always runs, so an injected writer exercises the same rules.
-        if let override = saveWriterOverride {
-            try override(entry)
-        } else {
-            try OJSignpost.interval("save") { try db.saveEntryChecked(entry) }
-        }
-        // saveEntry keeps an undecryptable stored body (it refuses to replace
-        // ciphertext it cannot read) yet commits the metadata — so the write
-        // "succeeds" while the new text was not stored. Treat that as failed.
-        if !entry.body.isEmpty, db.isEntryUnreadable(entry.id), db.existingBodyState(id: entry.id).unreadable {
-            throw SQLiteError.message("stored text can't be decrypted")
-        }
-    }
-
-    /// Writes one snapshot. Success clears any older failed snapshot of the
-    /// same entry (this one supersedes it); failure keeps it.
-    @discardableResult
-    func attemptSnapshotWrite(_ snapshot: JournalEntry) -> Bool {
-        do {
-            try writeEntrySnapshot(snapshot)
-            unsavedSnapshots[snapshot.id] = nil
-            notifyPeers(changed: [snapshot.id])
-            return true
-        } catch {
-            let reason = Self.saveFailureReason(for: error, db: db)
-            unsavedSnapshots[snapshot.id] = snapshot
-            unsavedReasons[snapshot.id] = reason
-            lastSaveFailure = reason
-            return false
-        }
-    }
-
-    static func saveFailureReason(for error: Error, db: DatabaseManager) -> SaveFailureReason {
-        if db.isReadOnly { return .readOnly }
-        if error is JournalCrypto.KeyError { return .encryptionUnavailable }
-        return SaveFailureReason.classify(error.localizedDescription)
-    }
-
-    /// Retries every failed snapshot. Only the editor-owned fields (title,
-    /// body, mood, tags) are layered onto the CURRENT stored row, so pin /
-    /// favorite / archive / hide / trash changes that landed after the failure
-    /// are never reverted by an old snapshot. A snapshot whose entry no longer
-    /// exists anywhere (purged) is dropped.
-    func retryUnsavedSnapshots() {
-        guard !unsavedSnapshots.isEmpty else { return }
-        for id in unsavedSnapshots.keys.sorted() {
-            guard let snapshot = unsavedSnapshots[id] else { continue }
-            let merged: JournalEntry
-            let readsBefore = db.readFailureCount
-            let stored = db.fetchEntry(id: id)
-            if db.readFailureCount != readsBefore {
-                // A failed read is not proof that the entry was deleted.
-                continue
-            }
-            if let stored {
-                merged = Self.overlayEditorFields(of: snapshot, onto: stored)
-            } else if entry(id: id) != nil {
-                merged = snapshot
-            } else {
-                unsavedSnapshots[id] = nil
-                continue
-            }
-            attemptSnapshotWrite(merged)
-        }
-    }
-
-    static func overlayEditorFields(of snapshot: JournalEntry, onto base: JournalEntry) -> JournalEntry {
-        var merged = base
-        merged.title = snapshot.title
-        merged.body = snapshot.body
-        merged.mood = snapshot.mood
-        merged.tags = snapshot.tags
-        merged.updatedAt = max(base.updatedAt, snapshot.updatedAt)
-        return merged
-    }
-
-    /// After a reload from storage, put unsaved text back into the in-memory
-    /// collections so the list, reader and a reopened editor still show it.
-    func reapplyUnsavedSnapshots() {
-        for (id, snapshot) in unsavedSnapshots {
-            guard let current = entry(id: id) else { continue }
-            updateEntry(Self.overlayEditorFields(of: snapshot, onto: current), refreshSearch: false)
-        }
-    }
-
-    /// Settles the indicator after a write attempt: failed while anything is
-    /// unsaved (toast once on entering failure), otherwise pending → saved.
-    func updateSaveStateAfterWrite() {
-        if let failed = currentFailureState {
-            if !saveFailureAnnounced, let reason = failed.failureReason {
-                saveFailureAnnounced = true
-                showToast(SaveStatusPresentation.failureToast(reason), isError: true)
-            }
-            saveState = failed
-        } else {
-            saveFailureAnnounced = false
-            if saveState == .pending || saveState.isFailed { saveState = .saved }
-        }
-    }
-
-    /// Saves every capture queued by the menu-bar popover. The user's current
-    /// edit session is flushed first and resumed afterwards.
+    /// Saves every capture queued by the menu-bar popover. The captures are
+    /// created without opening an editor, so an open editor (its entry, its
+    /// blank draft, Zen) simply stays open; its pending edit is flushed first.
     @discardableResult
     func drainQuickCaptureInbox() -> [JournalEntry] {
         let items = QuickCaptureInbox.drain()
         guard !items.isEmpty else { return [] }
-        let resumeId = editingEntryId
-        let resumeDraft = newDraftId
-        let resumeZen = isZenMode
         flushPendingSave()
-        // The open editor is resumed below, so the captures' createEntry must
-        // not treat it as an abandoned blank draft and discard it.
-        editingEntryId = nil
         var created: [JournalEntry] = []
         for item in items {
             guard let body = QuickCapture.normalized(item.body) else { continue }
             // One write, mood included (it used to be a second, unchecked save).
-            let entry = createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags,
-                                    mood: item.mood)
-            // createEntry opened an editor on the capture; close it without
-            // touching the resumed entry's state.
-            editingEntryId = nil
-            created.append(entry)
+            created.append(createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags,
+                                       mood: item.mood, opensEditor: false))
         }
-        saveState = currentFailureState ?? .idle
+        let settled = currentFailureState ?? .idle
+        if saveState != settled { saveState = settled }
         refreshTagCounts()
         GoalManager.shared.loadGoals()
-        if let resumeId, let previous = entry(id: resumeId), !previous.isTrashed {
-            startEditing(previous)
-            if resumeDraft == resumeId { newDraftId = resumeDraft }
-            if resumeZen && editingEntryId == resumeId { isZenMode = true }
-        } else if let last = created.last {
-            selectedEntryId = last.id
+        if let editing = editingEntryId, let current = entry(id: editing), !current.isTrashed {
+            // The open editor keeps going (entry, draft markers, Zen untouched).
+            selectedEntryId = current.id
+        } else {
+            if editingEntryId != nil { editor.close(.leftScope) }
+            if let last = created.last { selectedEntryId = last.id }
         }
         if !created.isEmpty {
             showToast(created.count == 1 ? "Saved quick capture" : "Saved \(created.count) quick captures")

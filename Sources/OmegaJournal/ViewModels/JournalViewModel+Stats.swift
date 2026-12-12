@@ -11,7 +11,6 @@ extension JournalViewModel {
         isSessionUnlocked ? entries : entries.filter { !$0.isHidden }
     }
     var totalWordCount: Int { bodyStatsEntries.reduce(0) { $0 + $1.wordCount } }
-    var averageMood: Double { entries.isEmpty ? 0 : Double(entries.reduce(0) { $0 + $1.mood.rawValue }) / Double(entries.count) }
     var entriesThisWeek: Int { libraryCounts.thisWeek }
 
     /// "This Week" = the last 7 days up to the end of today. Future-dated
@@ -22,8 +21,7 @@ extension JournalViewModel {
     }
 
     nonisolated static func thisWeekWindow(now: Date = Date(), calendar: Calendar = .current) -> Range<Date> {
-        let startOfToday = calendar.startOfDay(for: now)
-        let endOfToday = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday.addingTimeInterval(24 * 3600)
+        let endOfToday = DayStep.dayInterval(containing: now, calendar: calendar).end
         return now.addingTimeInterval(-7 * 24 * 3600)..<endOfToday
     }
     var favoriteCount: Int { libraryCounts.favorites }
@@ -69,17 +67,7 @@ extension JournalViewModel {
     var streakSummary: StreakSummary {
         GoalManager.shared.streakSummary(writingDays: Self.pastWritingDays(writingDays))
     }
-    var writingStreak: Int { streakSummary.current }
-    var longestStreak: Int { streakSummary.longest }
     var streakUnit: String { streakSummary.unit }
-
-    var entriesThisMonth: Int {
-        let cal = Calendar.current
-        let now = Date()
-        guard let start = cal.dateInterval(of: .month, for: now)?.start,
-              let endOfToday = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) else { return 0 }
-        return entries.filter { $0.createdAt >= start && $0.createdAt < endOfToday }.count
-    }
 
     var averageWordsPerEntry: Int {
         let source = bodyStatsEntries

@@ -70,13 +70,18 @@ extension JournalViewModel {
     /// refreshes them. `W1DataTargetedRefreshTests` pins the equivalence.
     func relocateEntries(_ ids: [String]) {
         persistPendingSnapshot()
-        let failuresBefore = db.readFailureCount
-        defer { noteReadOutcome(since: failuresBefore, complete: false) }
+        let outcome = db.trackingReads { relocateRows(ids) }
+        noteReadOutcome(failed: outcome.failed, complete: false)
+    }
+
+    /// `relocateEntries` minus the pending-save flush and the read-error outcome.
+    private func relocateRows(_ ids: [String]) {
         let wanted = Set(ids)
-        let fetched = wanted.isEmpty ? [] : db.fetchEntries(ids: Array(wanted))
+        let read = wanted.isEmpty ? (value: [JournalEntry](), failed: false) : db.trackingReads { db.fetchEntries(ids: Array(wanted)) }
+        let fetched = read.value
         // If the rows couldn't be re-read, leave them where they are: moving
         // them out of every list would make them look deleted.
-        if !wanted.isEmpty, db.readFailureCount == failuresBefore {
+        if !wanted.isEmpty, !read.failed {
             let fresh = fetched.filter { e in
                 activeJournalId.map { $0.isEmpty || e.journalId == $0 } ?? true
             }.sorted { $0.id < $1.id }
@@ -161,7 +166,7 @@ extension JournalViewModel {
         if privacyReindex { spotlight.schedulePrivacyReindex(db: db) }
         let changed = Set(ids)
         if clearsSelection, let selected = selectedEntryId, changed.contains(selected) { selectedEntryId = nil }
-        if closesEditor, let editing = editingEntryId, changed.contains(editing) { editingEntryId = nil }
+        if closesEditor, let editing = editingEntryId, changed.contains(editing) { editor.close(.libraryChange) }
         if let undo = undo() { registerLibraryUndo(undo.name) { undo.inverse($0) } }
         if endsBulkSelection { clearBulkSelection() }
         relocateEntries(ids)
@@ -212,7 +217,7 @@ extension JournalViewModel {
         trashedEntries.removeAll { $0.id == entry.id }
         hiddenEntries.removeAll { $0.id == entry.id }
         if selectedEntryId == entry.id { selectedEntryId = nil }
-        if editingEntryId == entry.id { editingEntryId = nil }
+        if editingEntryId == entry.id { editor.close(.deleted) }
         refreshTagCounts()
         notifyPeers(changed: [entry.id])
         showToast("Deleted permanently", isError: true)

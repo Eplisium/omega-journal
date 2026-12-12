@@ -118,7 +118,7 @@ nonisolated enum IntentEntryCatalog {
             pool = pool.filter { $0.createdAt >= start }
         }
         if let to = filter.to {
-            let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: to)) ?? to
+            let end = DayStep.dayInterval(containing: to, calendar: calendar).end
             pool = pool.filter { $0.createdAt < end }
         }
         if let text = filter.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {

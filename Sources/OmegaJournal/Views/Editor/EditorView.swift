@@ -13,12 +13,10 @@ struct EditorView: View {
     @State private var controller = MarkdownEditorController()
 
     @State private var title: String
-    /// Write through `setBody` (or `bodyBinding`) so `bodyRevision` moves with it.
-    @State private var body_: String
-    /// Bumped on every body change.
-    @State private var bodyRevision = 0
-    /// `bodyRevision` the preview and long-entry counts last caught up with.
-    @State private var previewRevision = 0
+    /// The body text, its stamp, counts and preview copy. `body` never reads
+    /// the text (only `hasText`, `stamp` and `externalRevision`), so typing
+    /// re-renders the footer and the save hook, not the editor.
+    @LazyState private var textModel: EditorTextModel
     @State private var mood: Mood
     @State private var tags: [String]
     @State private var tagInput = ""
@@ -40,12 +38,7 @@ struct EditorView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
-    // Cached counts — recomputed only when the body changes, never per render.
-    @State private var wordCount: Int
-    @State private var charCount: Int
     @State private var selectionWords = 0
-    /// Debounced copy of the body for the preview pane.
-    @State private var previewText: String
 
     // Writing session (footer): timer, sprint, goal ring.
     @State private var sessionStart = Date()
@@ -54,8 +47,6 @@ struct EditorView: View {
     @State private var sprint: WritingSprint?
     @State private var sprintNotified = false
 
-    // Optional place/weather stamp (stored as a trailing comment line in the body).
-    @State private var stamp: EntryStamp
     @State private var showStampPopover = false
     @State private var showFocusPopover = false
     @State private var showRecorder = false
@@ -87,15 +78,11 @@ struct EditorView: View {
         // Memoized: SwiftUI runs this init on every parent render.
         let seed = W2EditEditorSeed.seed(id: entry.id, body: entry.body)
         _title = State(initialValue: entry.title)
-        _body_ = State(initialValue: seed.rest)
-        _stamp = State(initialValue: seed.stamp ?? EntryStamp())
+        _textModel = LazyState(wrappedValue: EditorTextModel(seed: seed))
         _mood = State(initialValue: entry.mood)
         _tags = State(initialValue: entry.tags)
         _fontSize = State(initialValue: vm.editorFontSize)
-        _wordCount = State(initialValue: seed.words)
         _sessionStartWords = State(initialValue: seed.words)
-        _charCount = State(initialValue: seed.characters)
-        _previewText = State(initialValue: seed.rest)
     }
 
     @AppStorage(ReadingPreferences.textFamilyKey) private var textFamilyRaw = ""
@@ -134,23 +121,12 @@ struct EditorView: View {
 
     /// The body holds something other than whitespace. Stops at the first
     /// such character (the old check trimmed a copy of the whole body).
-    static func hasText(_ body: String) -> Bool {
-        body.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
-    }
+    static func hasText(_ body: String) -> Bool { EditorTextModel.hasText(body) }
 
-    /// The text view's binding: every edit bumps `bodyRevision`, which the
-    /// change handlers key on instead of comparing the whole body each render.
-    private var bodyBinding: Binding<String> {
-        // The coordinator only writes text that differs, so no whole-body compare here.
-        Binding(get: { body_ }, set: { body_ = $0; bodyRevision &+= 1 })
-    }
-
-    /// Every write to the body goes through here (the text view, history,
-    /// context, writing help, image resize).
-    private func setBody(_ new: String) {
-        guard new != body_ else { return }
-        body_ = new
-        bodyRevision &+= 1
+    /// The stamp popover edits the model's stamp.
+    private var stampBinding: Binding<EntryStamp> {
+        let model = textModel
+        return Binding(get: { model.stamp }, set: { model.stamp = $0 })
     }
 
     /// Esc closes transient UI first; a stray Esc never leaves the editor.
@@ -160,12 +136,6 @@ struct EditorView: View {
         if showTagField { showTagField = false; tagInput = ""; controller.focus(); return true }
         if showTagPopover { showTagPopover = false; tagInput = ""; controller.focus(); return true }
         return false
-    }
-
-    private var readingTime: String {
-        // Empty drafts contribute no fictional minutes (matches JournalEntry).
-        let m = OmegaCore.readingMinutes(forWordCount: wordCount)
-        return m == 1 ? "1 min read" : "\(m) min read"
     }
 
     /// Body evaluations (tests compare it with `EditorChrome.evaluations`).
@@ -184,21 +154,9 @@ struct EditorView: View {
             statusBar
         }
         .background(theme.backgroundColor)
-        .onChange(of: bodyRevision) { _, _ in
-            // Long entries count on the debounce below, not per keystroke.
-            if body_.utf16.count <= W2EditEditorSeed.liveCountLimit { updateCounts(body_) }
-            persist()
-        }
-        .task(id: bodyRevision) {
-            // Debounce the (relatively expensive) preview render while typing in split mode.
-            if previewRevision != bodyRevision {
-                try? await Task.sleep(nanoseconds: 250_000_000)
-                if Task.isCancelled { return }
-            }
-            previewRevision = bodyRevision
-            if previewText != body_ { previewText = body_ }
-            if body_.utf16.count > W2EditEditorSeed.liveCountLimit { updateCounts(body_) }
-        }
+        // Every text change autosaves (counts and the debounced preview copy
+        // are the model's job).
+        .background(EditorTextChangeObserver(model: textModel) { persist() })
         .onExitCommand { _ = handleEscape() }
         .background(shortcutButtons)
         .onChange(of: title) { _, _ in persist() }
@@ -211,11 +169,12 @@ struct EditorView: View {
             let rewritten = rewrite.apply(to: tags)
             if rewritten != tags { tags = rewritten }
         }
-        .onChange(of: stamp) { _, _ in persist() }
+        .onChange(of: textModel.stamp) { _, _ in persist() }
         .onChange(of: fontSize) { _, new in
             vm.editorFontSize = new
         }
         .onDisappear {
+            textModel.cancelPendingWork()
             writingHelp.cancel()
             goDeeper.cancel()
             vm.flushPendingSave()
@@ -229,7 +188,7 @@ struct EditorView: View {
             while let sprint, !sprintNotified, !Task.isCancelled {
                 if sprint.isFinished(at: Date()) {
                     sprintNotified = true
-                    vm.showToast("Sprint complete — +\(sprint.wordsWritten(currentWords: wordCount)) words")
+                    vm.showToast("Sprint complete — +\(sprint.wordsWritten(currentWords: textModel.wordCount)) words")
                     return
                 }
                 try? await Task.sleep(for: .seconds(1))
@@ -280,12 +239,6 @@ struct EditorView: View {
         otherWordsToday = max(0, total - (entryCountsTowardToday ? entry.wordCount : 0))
     }
 
-    private var goalRing: GoalRingState {
-        let target = GoalManager.shared.goals.first { $0.type == .dailyWords }?.target ?? 0
-        return WritingSessionMath.goalRing(otherWordsToday: otherWordsToday,
-                                           liveEntryWords: entryCountsTowardToday ? wordCount : 0, target: target)
-    }
-
     // MARK: Chrome (one row when it fits)
 
     /// Which chrome layout the column width allows: one row (text or icon
@@ -317,7 +270,7 @@ struct EditorView: View {
             showTagPopover: $showTagPopover, fontSize: $fontSize, showFocusPopover: $showFocusPopover,
             showStampPopover: $showStampPopover, showRecorder: $showRecorder, showContext: $showContext,
             transcribing: $transcribing, tagFieldFocused: $tagFieldFocused,
-            hasText: Self.hasText(body_), stampIsEmpty: stamp.isEmpty, assistOffered: assistOffered,
+            hasText: textModel.hasText, stampIsEmpty: textModel.stamp.isEmpty, assistOffered: assistOffered,
             showWritingHelp: showWritingHelp, showsSource: paneLayout.showsSource,
             attachments: entry.attachments,
             actions: EditorChromeActions(
@@ -337,7 +290,7 @@ struct EditorView: View {
         .overlay(alignment: .topTrailing) {
             Color.clear.frame(width: 110, height: 1)
                 .popover(isPresented: $showFocusPopover, arrowEdge: .bottom) { WritingFocusSettingsView() }
-                .background(Color.clear.popover(isPresented: $showStampPopover, arrowEdge: .bottom) { EntryStampEditor(stamp: $stamp) })
+                .background(Color.clear.popover(isPresented: $showStampPopover, arrowEdge: .bottom) { EntryStampEditor(stamp: stampBinding) })
                 .background(Color.clear.popover(isPresented: $showRecorder, arrowEdge: .bottom) { AudioRecorderPopover(vm: vm, entry: entry) })
                 .accessibilityHidden(true)
                 .allowsHitTesting(false)
@@ -346,9 +299,7 @@ struct EditorView: View {
         .sheet(isPresented: $showHistory) {
             RevisionHistoryView(vm: vm, entry: vm.entry(id: entry.id) ?? entry) { newTitle, newBody in
                 title = newTitle
-                let parts = EntryStampCodec.split(newBody)
-                setBody(parts.rest)
-                stamp = parts.stamp ?? EntryStamp()
+                textModel.replace(storedBody: newBody)
             }
         }
         .sheet(isPresented: $showContext) {
@@ -534,7 +485,7 @@ struct EditorView: View {
                 .padding(.bottom, 6)
 
             MarkdownTextEditor(
-                text: bodyBinding,
+                text: .constant(""),
                 font: editorNSFont,
                 lineSpacing: CGFloat(WritingFocusLogic.lineSpacing(fontSize: fontSize, lineHeight: lineHeight)),
                 isTypewriterMode: isTypewriter,
@@ -553,13 +504,15 @@ struct EditorView: View {
                 onSelectionWords: { selectionWords = $0 },
                 onPasteImage: { data, ext in pasteImage(data, ext: ext) },
                 isActive: paneLayout.showsSource,
-                selectionMemoryKey: entry.id
+                selectionMemoryKey: entry.id,
+                textModel: textModel,
+                textModelRevision: textModel.externalRevision
             )
             .overlay(alignment: .topLeading) {
                 if let popover = suggestionPopover { popover }
             }
             .overlay(alignment: .topLeading) {
-                if body_.isEmpty {
+                EditorPlaceholder(model: textModel) {
                     Text("Write something…")
                         .font(Font(editorNSFont))
                         .foregroundColor(theme.secondaryTextColor.opacity(0.6))
@@ -599,30 +552,24 @@ struct EditorView: View {
     }
 
     private var previewPane: some View {
-        EditorPreviewPane(vm: vm, title: title, markdown: previewText, attachments: entry.attachments,
-                          isHidden: entry.isHidden,
-                          onResizeImage: { line, width in
-                              if let updated = ImageRefs.resizing(body: body_, lineIndex: line, width: width) { setBody(updated) }
-                          })
-        .equatable()
+        EditorPreviewHost(model: textModel, vm: vm, title: title, attachments: entry.attachments,
+                          isHidden: entry.isHidden)
     }
 
     // MARK: Status bar
 
     private var statusBar: some View {
-        WritingFooterView(
-            wordCount: wordCount, charCount: charCount, selectionWords: selectionWords,
-            readingTime: readingTime, attachmentCount: entry.attachments.count,
+        EditorFooterHost(
+            model: textModel, vm: vm, selectionWords: selectionWords, attachmentCount: entry.attachments.count,
             sessionStart: sessionStart, sessionStartWords: sessionStartWords,
-            ring: goalRing, sprint: sprint, sprintFinished: sprint?.isFinished(at: Date()) ?? false,
-            isZen: vm.isZenMode, saveState: vm.saveState,
-            onStartSprint: { minutes in
-                sprint = WritingSprint(minutes: minutes, startedAt: Date(), startWords: wordCount)
+            otherWordsToday: otherWordsToday, countsTowardToday: entryCountsTowardToday,
+            sprint: sprint, assistOffered: assistOffered,
+            onStartSprint: { minutes, words in
+                sprint = WritingSprint(minutes: minutes, startedAt: Date(), startWords: words)
                 sprintNotified = false
             },
             onStopSprint: { sprint = nil },
-            onRetrySave: { vm.retryFailedSaves() },
-            onGoDeeper: offersGoDeeper ? { openGoDeeper() } : nil)
+            onGoDeeper: { openGoDeeper() })
     }
 
     // MARK: Slash / wiki suggestions
@@ -709,10 +656,6 @@ struct EditorView: View {
 
     private var liveEntry: JournalEntry { vm.entry(id: entry.id) ?? entry }
 
-    private var offersGoDeeper: Bool {
-        assistOffered && wordCount >= AssistEntryPoint.goDeeperMinimumWords
-    }
-
     private func refreshAssistOffer() {
         let offered = SmartAssist.isOffered(for: liveEntry, db: vm.db, unlocked: BiometricAuth.shared.isAuthenticated)
         if offered != assistOffered { assistOffered = offered }
@@ -730,7 +673,7 @@ struct EditorView: View {
     }
 
     private func startWritingHelp() {
-        writingHelp.start(body: body_, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
+        writingHelp.start(body: textModel.text, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
                           currentTitle: title, currentTags: tags, hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: BiometricAuth.shared.isAuthenticated))
     }
 
@@ -739,16 +682,17 @@ struct EditorView: View {
     /// undoable edit at the top of the body.
     private func applyWritingHelp() {
         defer { showWritingHelp = false }
-        guard let out = writingHelp.applied(to: AssistDraft(title: title, body: body_, tags: tags)) else { return }
+        let body = textModel.text
+        guard let out = writingHelp.applied(to: AssistDraft(title: title, body: body, tags: tags)) else { return }
         if out.title != title { title = out.title }
         if out.tags != tags { tags = out.tags }
-        if out.body != body_ {
-            let prefix = out.body.hasSuffix(body_) ? String(out.body.dropLast(body_.count)) : ""
-            if !prefix.isEmpty, controller.text == body_ {
+        if out.body != body {
+            let prefix = out.body.hasSuffix(body) ? String(out.body.dropLast(body.count)) : ""
+            if !prefix.isEmpty, controller.text == body {
                 let caret = (controller.caretLocation ?? 0) + (prefix as NSString).length
                 controller.apply(CompletionEdit(range: NSRange(location: 0, length: 0), replacement: prefix, caret: caret))
             } else {
-                setBody(out.body)
+                textModel.replace(out.body)
             }
         }
         vm.showToast("Writing help applied")
@@ -762,7 +706,7 @@ struct EditorView: View {
     }
 
     private func startGoDeeper() {
-        goDeeper.start(body: body_, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
+        goDeeper.start(body: textModel.text, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
                        hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: BiometricAuth.shared.isAuthenticated))
     }
 
@@ -785,10 +729,11 @@ struct EditorView: View {
     private func insertBlock(_ make: (Bool) -> String) {
         let text = controller.text
         let ns = text as NSString
-        guard text == body_ else {
-            // No live text view (e.g. not laid out yet): append through the binding.
-            let block = make(body_.isEmpty || body_.hasSuffix("\n"))
-            setBody(body_ + block)
+        let body = textModel.text
+        guard text == body else {
+            // No live text view (e.g. not laid out yet): append through the model.
+            let block = make(body.isEmpty || body.hasSuffix("\n"))
+            textModel.replace(body + block)
             return
         }
         let loc = min(controller.caretLocation ?? ns.length, ns.length)
@@ -799,17 +744,10 @@ struct EditorView: View {
 
     // MARK: Actions
 
-    private func updateCounts(_ text: String) {
-        let words = MarkdownLogic.wordCount(text)
-        if words != wordCount { wordCount = words }
-        let chars = text.utf16.count
-        if chars != charCount { charCount = chars }
-    }
-
     private func persist() {
         var updated = entry
         updated.title = title
-        updated.body = EntryStampCodec.join(stamp: stamp, rest: body_)
+        updated.body = textModel.storedBody
         updated.mood = mood
         updated.tags = tags
         vm.autoSave(updated)
@@ -819,25 +757,23 @@ struct EditorView: View {
     /// body — text plus stamp — and splits the result back into the editor's
     /// separate body and stamp state.
     private func applyContext(_ transform: (String) -> String) {
-        let parts = EntryStampCodec.split(transform(EntryStampCodec.join(stamp: stamp, rest: body_)))
-        setBody(parts.rest)
-        stamp = parts.stamp ?? EntryStamp()
+        textModel.replace(storedBody: transform(textModel.storedBody))
     }
 
     private func addAutomaticContextIfWanted() async {
         let service = ContextService.shared
-        guard vm.newDraftId == entry.id, body_.isEmpty, stamp.isEmpty,
+        guard vm.newDraftId == entry.id, textModel.text.isEmpty, textModel.stamp.isEmpty,
               service.autoOnNewEntry, !service.enabled.isEmpty else { return }
         let snap = await service.gather(.newEntry)
         guard !Task.isCancelled, !snap.isEmpty, vm.editingEntryId == entry.id else { return }
-        let parts = EntryStampCodec.split(ContextService.apply(snap, to: EntryStampCodec.join(stamp: stamp, rest: body_)))
-        let newStamp = parts.stamp ?? EntryStamp()
+        let withContext = ContextService.apply(snap, to: textModel.storedBody)
+        let parts = EntryStampCodec.split(withContext)
         // Context the editor added by itself is not user content: Done on a
-        // draft holding only this still discards it. Noted before the state
-        // change below triggers the autosave, with the body `persist` writes.
-        vm.noteAutomaticContext(onDraft: entry.id, body: EntryStampCodec.join(stamp: newStamp, rest: parts.rest))
-        setBody(parts.rest)
-        stamp = newStamp
+        // draft holding only this still discards it. Noted before the change
+        // below triggers the autosave, with the body `persist` writes.
+        vm.noteAutomaticContext(onDraft: entry.id,
+                                body: EntryStampCodec.join(stamp: parts.stamp ?? EntryStamp(), rest: parts.rest))
+        textModel.replace(storedBody: withContext)
     }
 
     /// Pasted images become attachments (there is no inline image storage in the body).
@@ -922,14 +858,4 @@ enum EditorChromeLayout: Equatable {
     case singleRow(iconModes: Bool)
     /// Tools on top, formatting and tags below.
     case twoRows
-}
-
-extension JournalViewModel {
-    /// Entries from before version history existed get a kept (non-auto)
-    /// baseline revision when first opened, so the first edit is undoable.
-    /// Lives here until RevisionViewModel takes it (see the R1 editor report).
-    func snapshotRevisionBaselineIfNeeded(of entry: JournalEntry) {
-        guard db.revisionCount(entryId: entry.id) == 0 else { return }
-        db.snapshotRevision(of: entry, isAuto: false)
-    }
 }

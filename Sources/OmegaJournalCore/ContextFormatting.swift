@@ -109,8 +109,8 @@ public enum ContextFormatting {
 
     /// Start (inclusive) and end (exclusive) of `day` in `calendar`.
     public static func dayInterval(_ day: Date, calendar: Calendar) -> (start: Date, end: Date) {
-        let start = calendar.startOfDay(for: day)
-        return (start, calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400))
+        let interval = DayStep.dayInterval(containing: day, calendar: calendar)
+        return (interval.start, interval.end)
     }
 
     /// Photo file name for an attached library photo: "Photo 2025-12-15 at 09.41.heic".
