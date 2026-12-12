@@ -32,12 +32,7 @@ extension DatabaseManager {
         else { return nil }
         defer { sqlite3_finalize(stmt) }
         bindText(stmt, index: 1, value: entryId)
-        let before = readFailureCount
-        var out: [EntryRevision] = []
-        forEachRow(stmt, context: "revisions") {
-            out.append(Self.revisionRow(stmt))
-        }
-        return readFailureCount == before ? out : nil
+        return collectRows(stmt, context: "revisions") { Self.revisionRow($0.stmt) }
     }
 
     /// Columns 0-5 of a revision row (id, entry_id, created_at, title, word_count, is_auto).
@@ -61,12 +56,8 @@ extension DatabaseManager {
         else { return nil }
         defer { sqlite3_finalize(stmt) }
         bindText(stmt, index: 1, value: entryId)
-        let before = readFailureCount
-        var rows: [(EntryRevision, Data?)] = []
-        forEachRow(stmt, context: "revisionsWithBodies") {
-            rows.append((Self.revisionRow(stmt), blobAt(stmt, index: 6)))
-        }
-        guard readFailureCount == before else { return nil }
+        guard let rows = collectRows(stmt, context: "revisionsWithBodies", row: { (Self.revisionRow($0.stmt), $0.blob(6)) })
+        else { return nil }
         guard !rows.isEmpty else { return ([], 0) }
         let key: SymmetricKey
         do {

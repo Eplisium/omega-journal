@@ -215,21 +215,18 @@ final class SpotlightIndexer {
 extension DatabaseManager {
     /// nil means a failed or partial read, never an authoritative empty list.
     func spotlightCandidates() -> [SpotlightPolicy.Candidate]? {
-        guard let stmt = prepareRead("SELECT id, title, is_hidden, deleted_at IS NOT NULL FROM entries;") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        let failures = readFailureCount
-        var out: [SpotlightPolicy.Candidate] = []
         var invalid = false
-        forEachRow(stmt) {
-            guard let id = sqlite3_column_text(stmt, 0), let title = sqlite3_column_text(stmt, 1) else {
+        let rows = query("SELECT id, title, is_hidden, deleted_at IS NOT NULL FROM entries;", context: "spotlightCandidates") { row -> SpotlightPolicy.Candidate? in
+            guard let id = row.optionalText(0), let title = row.optionalText(1) else {
                 invalid = true
-                return
+                return nil
             }
-            out.append(.init(id: String(cString: id), title: String(cString: title),
-                             isHidden: sqlite3_column_int(stmt, 2) != 0,
-                             isTrashed: sqlite3_column_int(stmt, 3) != 0))
+            return .init(id: id, title: title, isHidden: row.bool(2), isTrashed: row.bool(3))
         }
-        if invalid { noteReadFailure("spotlightCandidates invalid row") }
-        return readFailureCount == failures ? out : nil
+        guard !invalid else {
+            noteReadFailure("spotlightCandidates invalid row")
+            return nil
+        }
+        return rows
     }
 }

@@ -139,24 +139,22 @@ extension DatabaseManager {
     /// (their list may be empty or cut short — never treat it as the truth).
     func fetchScopesChecked(_ requests: [(scope: EntryScope, sort: SortOrder)], journalId: String? = nil)
         -> (entries: [EntryScope: [JournalEntry]], failed: Set<EntryScope>) {
-        let failuresBefore = readFailureCount
-        let attachments = allAttachmentsByEntry()
-        let tags = allTagsByEntry()
+        let maps = trackingReads { (attachments: allAttachmentsByEntry(), tags: allTagsByEntry()) }
+        let (attachments, tags) = maps.value
         // Without the shared maps every scope would show wrong tags/attachments.
-        let mapsFailed = readFailureCount != failuresBefore
+        let mapsFailed = maps.failed
         var result: [EntryScope: [JournalEntry]] = [:]
         var failed: Set<EntryScope> = []
         result.reserveCapacity(requests.count)
         for request in requests {
-            let before = readFailureCount
             let sql = "SELECT \(Self.entryColumns) FROM entries e WHERE \(scopeClause(request.scope, journalId: journalId)) \(orderClause(request.sort));"
-            if let stmt = prepareRead(sql, context: "fetchScopes") {
+            let read = trackingReads { () -> [JournalEntry] in
+                guard let stmt = prepareRead(sql, context: "fetchScopes") else { return [] }
                 bindJournalFilter(stmt, journalId)
-                result[request.scope] = collectEntries(stmt, preloaded: (attachments, tags))
-            } else {
-                result[request.scope] = []
+                return collectEntries(stmt, preloaded: (attachments, tags))
             }
-            if mapsFailed || readFailureCount != before { failed.insert(request.scope) }
+            result[request.scope] = read.value
+            if mapsFailed || read.failed { failed.insert(request.scope) }
         }
         return (result, failed)
     }
@@ -514,10 +512,10 @@ extension DatabaseManager {
         // The editor's count (stamp stripped, markdown word rules), so goals,
         // the goal ring and "sort by words" agree with what the user sees.
         let wordCount = entry.wordCount // memoized JournalEntry.countWords(body)
-        let readFailuresBefore = readFailureCount
-        let existing = existingBodyState(id: entry.id)
+        let precheck = trackingReads { existingBodyState(id: entry.id) }
+        let existing = precheck.value
         // Do not attempt any upsert, tag or FTS writes if the precheck failed.
-        guard readFailureCount == readFailuresBefore else {
+        guard !precheck.failed else {
             reportError("Save failed: could not check the stored entry. Please retry.")
             flagTransactionFailure()
             return
@@ -653,9 +651,9 @@ extension DatabaseManager {
         // Attachment files are removed only AFTER the outermost COMMIT (see
         // deleteAttachment / pendingFileRemovals): a rolled-back delete must
         // not have already destroyed the files its restored rows point at.
-        let readsBefore = readFailureCount
-        let attachments = fetchAttachments(entryId: id)
-        guard readFailureCount == readsBefore else {
+        let read = trackingReads { fetchAttachments(entryId: id) }
+        let attachments = read.value
+        guard !read.failed else {
             flagTransactionFailure()
             reportError("Delete entry failed: could not read its attachments.")
             return endTransaction()
@@ -707,12 +705,14 @@ extension DatabaseManager {
         beginTransaction()
         var changed = 0
         for id in ids {
-            let readsBefore = readFailureCount
-            let title = queryFirst("SELECT title FROM entries WHERE id = ?;", context: "bulkAddTag",
-                                   bind: { self.bindText($0, index: 1, value: id) }) { $0.text(0) }
-            guard readFailureCount == readsBefore else { flagTransactionFailure(); continue }
-            guard let title else { continue }
-            var tags = fetchTagsForEntry(id) ?? []
+            let titleRead = trackingReads {
+                scalarText("SELECT title FROM entries WHERE id = ?;", context: "bulkAddTag", bind: { self.bindText($0, index: 1, value: id) })
+            }
+            guard !titleRead.failed else { flagTransactionFailure(); continue }
+            guard let title = titleRead.value else { continue }
+            // A failed tag read must not look like "no tags": rewriting from []
+            // would drop the entry's other tags.
+            guard case .success(var tags) = fetchTagsForEntryChecked(id) else { flagTransactionFailure(); continue }
             if tags.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) { continue }
             tags.append(trimmed)
             let joined = tags.joined(separator: ",")

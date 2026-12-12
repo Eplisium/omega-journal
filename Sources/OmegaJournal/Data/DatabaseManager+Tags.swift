@@ -227,10 +227,9 @@ extension DatabaseManager {
     }
 
     func applyTagDelete(_ name: String) -> Bool {
-        let readsBefore = readFailureCount
-        let tagId = tagRowId(name)
-        guard readFailureCount == readsBefore else { return false }
-        guard let tagId else { return true }
+        let lookup = trackingReads { tagRowId(name) }
+        guard !lookup.failed else { return false }
+        guard let tagId = lookup.value else { return true }
 
         // Collect affected entries before severing the junction rows, so their
         // `entries.tags` text column can be rewritten afterwards.
@@ -244,13 +243,11 @@ extension DatabaseManager {
         else { return false }
 
         for eid in affectedIds {
-            // Remaining tags from the junction (no body decryption). An entry may
-            // legitimately have none left, so a nil is only a failure when the
-            // read failed.
-            let before = readFailureCount
-            let remaining = (fetchTagsForEntry(eid) ?? []).filter { $0 != name }
-            guard readFailureCount == before,
-                  writeTagTextColumn(eid, remaining, context: "Tag delete failed"),
+            // Remaining tags from the junction (no body decryption); an entry
+            // may legitimately have none left.
+            guard case .success(let left) = fetchTagsForEntryChecked(eid) else { return false }
+            let remaining = left.filter { $0 != name }
+            guard writeTagTextColumn(eid, remaining, context: "Tag delete failed"),
                   let title = entryTitle(eid)
             else { return false }
             updateFTS(Self.ftsProbe(id: eid, title: title, tags: remaining))
@@ -263,39 +260,19 @@ extension DatabaseManager {
     /// `tags.id` for `name`; nil when there is no such row or the read failed
     /// (a failure is also counted in `readFailureCount`).
     private func tagRowId(_ name: String) -> Int64? {
-        guard let stmt = prepareRead("SELECT id FROM tags WHERE name = ?;", context: "tagRowId") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: name)
-        switch sqlite3_step(stmt) {
-        case SQLITE_ROW: return sqlite3_column_int64(stmt, 0)
-        case SQLITE_DONE: return nil
-        default:
-            noteReadFailure("tagRowId")
-            return nil
-        }
+        scalarInt("SELECT id FROM tags WHERE name = ?;", context: "tagRowId", bind: { self.bindText($0, index: 1, value: name) })
     }
 
     /// Entry ids linked to a tag row, fully read (and the statement finalized)
     /// before the caller writes; nil when the read failed.
     private func entryIds(withTagRowId tagId: Int64) -> [String]? {
-        guard let stmt = prepareRead("SELECT entry_id FROM entry_tags WHERE tag_id = ?;", context: "entryIds(withTagRowId:)") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        sqlite3_bind_int64(stmt, 1, tagId)
-        let before = readFailureCount
-        var ids: [String] = []
-        forEachRow(stmt, context: "entryIds(withTagRowId:)") {
-            if let text = sqlite3_column_text(stmt, 0) { ids.append(String(cString: text)) }
-        }
-        return readFailureCount == before ? ids : nil
+        query("SELECT entry_id FROM entry_tags WHERE tag_id = ?;", context: "entryIds(withTagRowId:)",
+              bind: { sqlite3_bind_int64($0, 1, tagId) }, row: { $0.optionalText(0) })
     }
 
     /// The (plaintext) title for the search index; nil when missing or unreadable.
     private func entryTitle(_ id: String) -> String? {
-        guard let stmt = prepareRead("SELECT title FROM entries WHERE id = ?;", context: "entryTitle") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: id)
-        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
-        return sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
+        scalarText("SELECT title FROM entries WHERE id = ?;", context: "entryTitle", bind: { self.bindText($0, index: 1, value: id) })
     }
 
     private func writeTagTextColumn(_ id: String, _ tags: [String], context: String) -> Bool {

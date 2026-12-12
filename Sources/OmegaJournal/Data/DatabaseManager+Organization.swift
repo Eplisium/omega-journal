@@ -132,10 +132,10 @@ extension DatabaseManager {
         // is beneath itself too. A case-only rename (`work` -> `Work`) is fine.
         let oldKey = old.lowercased(), targetKey = target.lowercased()
         guard !(targetKey + "/").hasPrefix(oldKey + "/") || targetKey == oldKey else { return 0 }
-        let readsBefore = readFailureCount
-        let colors = tagColors()
-        let affected = allTagNames().filter { TagPath.renamed($0, from: old, to: target) != nil }
-        guard readFailureCount == readsBefore else { return nil }
+        let read = trackingReads { (colors: tagColors(), names: allTagNames()) }
+        guard !read.failed else { return nil }
+        let colors = read.value.colors
+        let affected = read.value.names.filter { TagPath.renamed($0, from: old, to: target) != nil }
         guard !affected.isEmpty else { return 0 }
         beginTransaction()
         var ok = true
@@ -156,9 +156,9 @@ extension DatabaseManager {
     /// transaction: all of the tree goes, or (false) none of it.
     @discardableResult
     func deleteTagTree(_ tag: String) -> Bool {
-        let readsBefore = readFailureCount
-        let names = allTagNames().filter { TagPath.isSameOrDescendant($0, of: tag) }
-        guard readFailureCount == readsBefore else { return false }
+        let read = trackingReads { allTagNames() }
+        guard !read.failed else { return false }
+        let names = read.value.filter { TagPath.isSameOrDescendant($0, of: tag) }
         beginTransaction()
         var ok = true
         for name in names where !applyTagDelete(name) { ok = false; break }
