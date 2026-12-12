@@ -96,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Default ON (preserves the original behaviour); Settings can disable it.
         let lockOnResign = UserDefaults.standard.object(forKey: ShellPrefs.lockOnResignKey) as? Bool ?? true
         guard lockOnResign else { return }
-        NotificationCenter.default.post(name: .lockHiddenEntries, object: nil)
+        W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()
     }
 
     /// With the Quick Capture menu bar item shown, closing the last window

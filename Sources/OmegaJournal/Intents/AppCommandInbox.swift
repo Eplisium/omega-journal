@@ -25,11 +25,6 @@ enum AppCommand: Equatable {
     }
 }
 
-extension Notification.Name {
-    /// `AppCommandInbox` has new commands; the payload stays in the inbox.
-    static let appCommand = Notification.Name("OmegaJournal.appCommand")
-}
-
 /// Hand-off between App Intents / URL opens and the journal window.
 ///
 /// Intents can run (and URLs arrive) while `LaunchGateView` is still waiting
@@ -43,9 +38,10 @@ enum AppCommandInbox {
 
     static var pendingCount: Int { items.count }
 
+    /// Queues a command and runs the queue in the window in front, if any.
     static func submit(_ command: AppCommand) {
         items.append(command)
-        NotificationCenter.default.post(name: .appCommand, object: nil)
+        AppCommandHandling.deliver()
     }
 
     static func drain() -> [AppCommand] {
@@ -80,14 +76,14 @@ enum AppCommandInbox {
 /// Runs queued commands against the journal. Attached to ContentView, which
 /// only exists after the launch gate adopted the key, so the database is safe
 /// to touch here. Holds the view model as a plain reference (no observation
-/// needed: everything is driven by the inbox notification).
+/// needed): commands queued before the window existed run when it appears,
+/// later ones run in the command-target window as they arrive (`deliver`).
 struct AppCommandHandling: ViewModifier {
     let vm: JournalViewModel
     @Binding var selection: SidebarItem?
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .appCommand)) { _ in run() }
             // Commands that arrived while the launch gate was still waiting.
             // The journal is open from here on, so Siri/Shortcuts entity
             // queries may read it (through the privacy filter).
@@ -100,6 +96,19 @@ struct AppCommandHandling: ViewModifier {
     private func run() {
         for command in AppCommandInbox.drain() {
             Self.perform(command, vm: vm, selection: &selection)
+        }
+    }
+
+    /// Runs the queue in the command-target journal window, once (another
+    /// window never runs the same command). With no journal window registered
+    /// the commands wait for the first one to appear.
+    static func deliver(registry: W2ShellWindowRegistry = .shared) {
+        guard let vm = registry.commandTarget(kind: .journal) else { return }
+        let selection = registry.commands(for: vm)?.selection
+        for command in AppCommandInbox.drain() {
+            var current = selection?.wrappedValue
+            perform(command, vm: vm, selection: &current)
+            selection?.wrappedValue = current
         }
     }
 

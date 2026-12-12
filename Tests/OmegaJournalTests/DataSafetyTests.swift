@@ -336,8 +336,8 @@ struct DataSafetyTests {
 
     // MARK: #16 idle relock
 
-    // .lockState: `.lockHiddenEntries` is a process-wide notification, and App Lock /
-    // idle-relock tests in other suites post it while the suite runs in parallel.
+    // .lockState: the idle relock and App Lock tests in other suites change the
+    // shared lock state while the suite runs in parallel.
     // The relock runs on a hand-driven clock and sleep (no real waiting), so the
     // test holds the lock-state mutex for milliseconds instead of 3.2 s.
     @Test("noteActivity pushes the idle relock deadline out", .lockState)
@@ -353,8 +353,7 @@ struct DataSafetyTests {
         auth.setAuthenticatedForTesting(true)
         defer { auth.idleSecondsOverride = nil; auth.activityThrottle = 1; auth.lock(); gate.releaseAll() }
         let fired = TestFlag()
-        let token = NotificationCenter.default.addObserver(forName: .lockHiddenEntries, object: nil, queue: .main) { _ in fired.set() }
-        defer { NotificationCenter.default.removeObserver(token) }
+        auth.idleRelock.lockHiddenEntries = { fired.set() }
 
         auth.scheduleIdleRelock()
         #expect(await TestWait.until { gate.pending == [.seconds(1)] })

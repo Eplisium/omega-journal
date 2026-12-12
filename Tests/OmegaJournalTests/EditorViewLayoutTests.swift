@@ -111,14 +111,14 @@ struct EditorViewLayoutTests {
         vm.editorMode = .preview
         let (window, hosting) = host(vm, entry, width: 900)
         defer { window.contentView = nil }
-        NotificationCenter.default.post(name: .formatCommand, object: MarkdownCommand.heading1)
+        vm.windowRequests.send(.format(.heading1))
         TestHost.settle(window, hosting)
         if let (_, tv) = textViews(in: hosting).first {
             #expect(tv.string == "plain words")
         }
         vm.editorMode = .write
         TestHost.settle(window, hosting)
-        NotificationCenter.default.post(name: .formatCommand, object: MarkdownCommand.heading1)
+        vm.windowRequests.send(.format(.heading1))
         TestHost.settle(window, hosting)
         let (_, tv) = try #require(textViews(in: hosting).first)
         #expect(tv.string == "# plain words")

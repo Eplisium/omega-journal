@@ -191,17 +191,12 @@ struct EntryListView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: showFilters)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: vm.isBulkSelecting)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: biometricAuth.isAuthenticated)
-        .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            searchFocused = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .selectNextEntry)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            moveSelection(1)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .selectPreviousEntry)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            moveSelection(-1)
+        .onChange(of: vm.windowRequests.latest) { _, _ in
+            if vm.windowRequests.take(.focusSearch) {
+                searchFocused = true
+            } else if let delta = vm.windowRequests.take({ if case .step(let d) = $0 { d } else { nil } }) {
+                moveSelection(delta)
+            }
         }
         .dropDestination(for: URL.self) { urls, _ in
             let markdown = ShellImportFilter.markdownFiles(in: urls)

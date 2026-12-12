@@ -43,6 +43,11 @@ final class AppLockManager {
     /// attachments, audio decoded for playback or transcription) so nothing
     /// readable is left on disk behind the lock screen. Test seam.
     private let sweepTemporaryFiles: () -> Void
+    /// Runs every time the app locks: re-masks hidden entries in every window
+    /// (one lock path, `W2ShellWindowRegistry.lockHiddenEntriesEverywhere`). Test seam.
+    @ObservationIgnored var lockHiddenEntries: @MainActor () -> Void = {
+        W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()
+    }
     var isObservingApp: Bool { !observers.isEmpty }
     var isObservingSystem: Bool { !workspaceObservers.isEmpty && !distributedObservers.isEmpty }
     var hasIdleTimer: Bool { idleTimer != nil }
@@ -203,7 +208,7 @@ final class AppLockManager {
         idleTimer = nil
         sweepTemporaryFiles()
         // Locking the app also re-masks hidden entries.
-        NotificationCenter.default.post(name: .lockHiddenEntries, object: nil)
+        lockHiddenEntries()
     }
 
     @discardableResult

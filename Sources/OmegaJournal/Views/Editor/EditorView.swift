@@ -194,21 +194,20 @@ struct EditorView: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .formatCommand)) { note in
-            // Menu shortcuts only format the body when it (or nothing text-like) has focus,
-            // and only in the window the menu command was sent to.
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            if let cmd = note.object as? MarkdownCommand { controller.applyMenuCommand(cmd) }
+        .onChange(of: vm.windowRequests.latest) { _, _ in
+            // Menu commands sent to this window. Format shortcuts only format the
+            // body when it (or nothing text-like) has focus (`applyMenuCommand`).
+            if let cmd = vm.windowRequests.take({ if case .format(let c) = $0 { c } else { nil } }) {
+                controller.applyMenuCommand(cmd)
+            } else if vm.windowRequests.take(.writingHelp) {
+                openWritingHelp()
+            } else if vm.windowRequests.take(.goDeeper) {
+                openGoDeeper()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .smartAssistSettingChanged)) { _ in refreshAssistOffer() }
         // Hiding the entry while it's open withdraws writing help at once.
         .onChange(of: liveEntry.isHidden) { _, _ in refreshAssistOffer() }
-        .onReceive(NotificationCenter.default.publisher(for: .suggestTitleAndTags)) { note in
-            if W2ShellCommandRouting.accepts(note, vm: vm) { openWritingHelp() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .goDeeperInEntry)) { note in
-            if W2ShellCommandRouting.accepts(note, vm: vm) { openGoDeeper() }
-        }
         .sheet(item: $transcribing) { memo in
             MemoTranscriptPanel(attachment: memo, db: vm.db, onInsert: { insertTranscript($0) },
                                 onClose: { transcribing = nil })
@@ -846,10 +845,6 @@ struct EditorView: View {
     }
 
     private enum AttachError: Error { case tooLarge(String), unreadable(String) }
-}
-
-extension Notification.Name {
-    static let formatCommand = Notification.Name("OmegaJournal.formatCommand")
 }
 
 /// The editor chrome's layout for the current column width.

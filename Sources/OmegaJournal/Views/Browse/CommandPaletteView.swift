@@ -179,7 +179,7 @@ struct CommandPaletteView: View {
             },
             Command(title: "New from Template", subtitle: "Pick a structure", icon: "doc.badge.plus", group: "Create") {
                 selection = .all
-                W2ShellCommandRouting.post(.newFromTemplate, to: vm)
+                vm.windowRequests.send(.templatePicker)
             },
             Command(title: "New from Today's Prompt", subtitle: PromptGenerator.today(), icon: "sparkles", group: "Create") {
                 selection = .all
@@ -190,7 +190,7 @@ struct CommandPaletteView: View {
         if SmartAssist.availability.isAvailable {
             list.append(Command(title: "Ask Your Journal…", subtitle: "On this Mac (⌥⌘A)", icon: "sparkles", group: "Create") {
                 W2ShellTips.askJournalUsed()
-                W2ShellCommandRouting.post(.showAskJournal, to: vm)
+                vm.windowRequests.send(.askJournal)
             })
         }
 

@@ -114,7 +114,7 @@ struct DetailView: View {
                     quickAction("square.and.pencil", "New Entry", W2ShellShortcutMap.display(for: .newEntry)) { vm.createEntry() }
                     quickAction("doc.badge.plus", "Template", W2ShellShortcutMap.display(for: .newFromTemplate)) {
                         // This window only (a broadcast opened the picker in every window).
-                        W2ShellCommandRouting.post(.newFromTemplate, to: vm)
+                        vm.windowRequests.send(.templatePicker)
                     }
                     quickAction("command", "Commands", W2ShellShortcutMap.display(for: .commandPalette)) { vm.showCommandPalette = true }
                         .w2ShellTip(W2ShellCommandPaletteTip(), arrowEdge: .top)

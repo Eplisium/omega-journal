@@ -11,6 +11,8 @@ import OmegaJournalCore
 // ("Pin" / "Unpin", disabled items) and runs the command on that window only.
 // Menu items used to post NotificationCenter broadcasts that every window
 // obeyed: with two windows Pin toggled twice and New Entry made two entries.
+// What only views can do (focus, sheets, formatting) goes to that window's
+// `WindowRequests`.
 
 @MainActor
 final class W2ShellWindowCommands {
@@ -101,15 +103,15 @@ final class W2ShellWindowCommands {
             ImportExportPanels.exportCurrentEntry(vm: vm)
         case .askJournal:
             W2ShellTips.askJournalUsed()
-            W2ShellCommandRouting.post(.showAskJournal, to: vm)
+            vm.windowRequests.send(.askJournal)
         case .suggestTitleAndTags:
-            W2ShellCommandRouting.post(.suggestTitleAndTags, to: vm)
+            vm.windowRequests.send(.writingHelp)
         case .goDeeper:
-            W2ShellCommandRouting.post(.goDeeperInEntry, to: vm)
+            vm.windowRequests.send(.goDeeper)
         case .nextEntry:
-            W2ShellCommandRouting.post(.selectNextEntry, to: vm)
+            vm.windowRequests.send(.step(1))
         case .previousEntry:
-            W2ShellCommandRouting.post(.selectPreviousEntry, to: vm)
+            vm.windowRequests.send(.step(-1))
         case .commandPalette:
             vm.showCommandPalette.toggle()
             if vm.showCommandPalette { W2ShellTips.commandPaletteUsed() }
@@ -124,10 +126,7 @@ final class W2ShellWindowCommands {
              .formatHeading1, .formatHeading2, .formatHeading3,
              .formatBulletList, .formatNumberedList, .formatChecklist, .formatToggleTask, .formatQuote,
              .formatLink, .formatCodeBlock, .formatDivider:
-            if let command = Self.markdownCommand(for: id) {
-                NotificationCenter.default.post(name: .formatCommand, object: command,
-                                                userInfo: [W2ShellCommandRouting.targetKey: vm])
-            }
+            if let command = Self.markdownCommand(for: id) { vm.windowRequests.send(.format(command)) }
         }
     }
 
@@ -169,7 +168,7 @@ final class W2ShellWindowCommands {
             select(.all)
         }
         DispatchQueue.main.async {
-            W2ShellCommandRouting.post(.focusSearch, to: vm)
+            vm.windowRequests.send(.focusSearch)
         }
     }
 }
@@ -178,24 +177,6 @@ final class W2ShellWindowCommands {
 
 @MainActor
 enum W2ShellCommandRouting {
-    /// `userInfo` key naming the window model a notification is meant for.
-    static let targetKey = "w2shell.targetWindowModel"
-
-    /// Posts a notification meant for one window. Receivers in views that
-    /// filter with `accepts(_:vm:)` act only in that window.
-    static func post(_ name: Notification.Name, to vm: JournalViewModel, object: Any? = nil) {
-        NotificationCenter.default.post(name: name, object: object, userInfo: [targetKey: vm])
-    }
-
-    /// Whether the window owning `vm` should act on `note`: the named target
-    /// if the poster chose one, else the command-target window (key window
-    /// first) — so a broadcast from a view is obeyed once, not per window.
-    static func accepts(_ note: Notification, vm: JournalViewModel,
-                        registry: W2ShellWindowRegistry = .shared) -> Bool {
-        if let target = note.userInfo?[targetKey] as AnyObject? { return target === vm }
-        return registry.isCommandTarget(vm)
-    }
-
     /// App-wide command with no (journal) window focused: run it in the
     /// command-target journal window and bring that window forward.
     static func performAppWide(_ id: W2ShellMenuCommandID, excluding: W2ShellWindowCommands? = nil,
@@ -204,6 +185,12 @@ enum W2ShellCommandRouting {
               let commands = registry.commands(for: vm), commands !== excluding else { return }
         registry.window(for: vm)?.makeKeyAndOrderFront(nil)
         commands.perform(id)
+    }
+
+    /// A request for the command-target journal window (none open: dropped,
+    /// as the broadcast it replaced reached no one).
+    static func send(_ request: WindowRequest, registry: W2ShellWindowRegistry = .shared) {
+        registry.commandTarget(kind: .journal)?.windowRequests.send(request)
     }
 }
 
@@ -363,7 +350,7 @@ struct W2ShellMenuCommands: Commands {
                 Button(item.title) {
                     switch item.action {
                     case .open(let url): NSWorkspace.shared.open(url)
-                    case .showShortcuts: NotificationCenter.default.post(name: .showShortcuts, object: nil)
+                    case .showShortcuts: W2ShellCommandRouting.send(.showShortcuts)
                     }
                 }
             }

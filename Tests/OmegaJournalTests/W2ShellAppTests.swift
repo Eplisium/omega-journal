@@ -51,8 +51,8 @@ struct W2ShellAppTests {
         #expect(selection == .calendar)
     }
 
-    @Test("view broadcasts are obeyed by the target window only")
-    func routingAccepts() throws {
+    @Test("app-wide requests go to the command-target window only")
+    func appWideRequestsTargetOneWindow() throws {
         let (db, root) = tempDB()
         defer { try? FileManager.default.removeItem(at: root) }
         let a = JournalViewModel(database: db)
@@ -62,18 +62,15 @@ struct W2ShellAppTests {
         registry.mainWindow = { nil }
         registry.register(a)
         registry.register(b)
-        let targeted = Notification(name: .newEntry, object: nil, userInfo: [W2ShellCommandRouting.targetKey: a])
-        #expect(W2ShellCommandRouting.accepts(targeted, vm: a, registry: registry))
-        #expect(!W2ShellCommandRouting.accepts(targeted, vm: b, registry: registry))
-        // An untargeted broadcast goes to the most recently used window only.
-        let broadcast = Notification(name: .newEntry)
-        #expect(W2ShellCommandRouting.accepts(broadcast, vm: b, registry: registry))
-        #expect(!W2ShellCommandRouting.accepts(broadcast, vm: a, registry: registry))
+        // The most recently used window only.
+        W2ShellCommandRouting.send(.showShortcuts, registry: registry)
+        #expect(b.windowRequests.latest?.request == .showShortcuts)
+        #expect(a.windowRequests.latest == nil)
         registry.noteActivated(a)
-        #expect(W2ShellCommandRouting.accepts(broadcast, vm: a, registry: registry))
-        // A model that never registered keeps the old behaviour.
-        let loose = JournalViewModel(database: db)
-        #expect(W2ShellCommandRouting.accepts(broadcast, vm: loose, registry: registry))
+        W2ShellCommandRouting.send(.showShortcuts, registry: registry)
+        #expect(a.windowRequests.latest?.request == .showShortcuts)
+        registry.unregister(a)
+        registry.unregister(b)
     }
 
     @Test("the key window is the command target, even when its window was reported before registering")

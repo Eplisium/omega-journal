@@ -237,15 +237,17 @@ struct AppShellLockAndQuitTests {
     func hiddenEditorClosesEverywhere() throws {
         let (db, root) = tempDB()
         defer { try? FileManager.default.removeItem(at: root) }
-        BiometricAuth.shared.setAuthenticatedForTesting(true)
-        defer { BiometricAuth.shared.setAuthenticatedForTesting(false) }
         let vm = JournalViewModel(database: db)
+        vm.sessionUnlockedOverride = true
         let entry = vm.createEntry(title: "Secret", body: "x", isHidden: true)
         #expect(vm.editingEntryId == entry.id)
-        W2ShellWindowRegistry.closeHiddenEditor(vm)
+        vm.hiddenSessionDidLock()
+        #expect(vm.editingEntryId == entry.id, "still unlocked: nothing closes")
+        vm.sessionUnlockedOverride = false
+        vm.sessionDidChange()
         #expect(vm.editingEntryId == nil)
         let visible = vm.createEntry(title: "Plain", body: "y")
-        W2ShellWindowRegistry.closeHiddenEditor(vm)
+        vm.sessionDidChange()
         #expect(vm.editingEntryId == visible.id, "non-hidden editors stay open")
         vm.stopEditing()
     }

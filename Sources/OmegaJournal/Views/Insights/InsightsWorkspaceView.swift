@@ -208,7 +208,7 @@ struct InsightsWorkspaceContent: View {
     private func perform(_ action: ReflectionEmptyCopy.Action) {
         switch action {
         case .write:
-            W2ShellCommandRouting.post(.newEntry, to: vm)
+            vm.windowRequests.send(.newEntry)
         case .showAllTime:
             vm.analyticsPeriod = .allTime
         case .includePrivate:

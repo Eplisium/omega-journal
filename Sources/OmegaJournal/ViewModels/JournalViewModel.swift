@@ -129,6 +129,9 @@ final class JournalViewModel {
 
     // UI state
     var showCommandPalette = false
+    /// Requests for this model's window only (menu commands, palette, quick
+    /// actions → its views). See `WindowRequests`.
+    @ObservationIgnored let windowRequests = WindowRequests()
     var toast: Toast?
 
     /// Set of entry ids selected for bulk actions (multi-select mode in the list).
@@ -217,6 +220,9 @@ final class JournalViewModel {
     /// model). Skipped when everything on screen was already derived under
     /// the current lock state, so a burst of changes costs one refresh.
     func sessionDidChange() {
+        // Before the staleness guard: a lock always closes this window's
+        // hidden editor, whatever was derived when.
+        hiddenSessionDidLock()
         bumpLinkTitlesGeneration()
         let locked = hiddenLocked
         guard tagCountsDerivedLocked != locked
@@ -744,6 +750,7 @@ final class JournalViewModel {
         if let editing = editingEntry, editing.isHidden {
             stopEditing()
         }
+        // Every other window reacts in `sessionDidChange` (`hiddenSessionDidLock`).
         BiometricAuth.shared.lock()
         showToast("Hidden entries locked")
         // Tag counts must re-derive immediately: the locked sidebar must not
@@ -752,6 +759,16 @@ final class JournalViewModel {
         // Search results were computed unlocked; a locked hidden entry may now
         // match on its title only, so re-run the query before anything renders.
         refreshQuery()
+    }
+
+    /// The one reaction to the hidden-entry session locking, whatever locked
+    /// it (this window, another window, the idle relock, App Lock, resigning
+    /// active): a hidden entry's open editor closes (`stopEditing` saves it
+    /// first). Runs from `sessionDidChange`, which every model gets once per
+    /// real lock-state change.
+    func hiddenSessionDidLock() {
+        guard hiddenLocked, let editing = editingEntry, editing.isHidden else { return }
+        stopEditing()
     }
 
     // MARK: - Selection & editing

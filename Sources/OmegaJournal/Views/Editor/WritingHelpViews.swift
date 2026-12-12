@@ -10,13 +10,6 @@ import OmegaJournalCore
 // never for hidden entries. The editor applies results through its own fields
 // (title / tags / body bindings), so autosave works exactly as for typing.
 
-extension Notification.Name {
-    /// Entry ▸ Suggest Title & Tags… (menu bar). The open editor handles it.
-    static let suggestTitleAndTags = Notification.Name("OmegaJournal.suggestTitleAndTags")
-    /// Entry ▸ Go Deeper… (menu bar). The open editor handles it.
-    static let goDeeperInEntry = Notification.Name("OmegaJournal.goDeeperInEntry")
-}
-
 /// One request to the model for title, tags and summary.
 @MainActor
 @Observable

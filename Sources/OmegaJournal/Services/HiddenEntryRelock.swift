@@ -31,6 +31,9 @@ final class HiddenEntryRelock {
     /// timer waits. Tests drive both by hand instead of sleeping in real time.
     var now: () -> Date = Date.init
     var sleep: (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+    /// What a due relock does: lock hidden entries in every window (one lock
+    /// path, `W2ShellWindowRegistry.lockHiddenEntriesEverywhere`). Test seam.
+    var lockHiddenEntries: @MainActor () -> Void = { W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere() }
 
     private var timer: Task<Void, Never>?
     private(set) var lastArm = Date.distantPast
@@ -49,7 +52,7 @@ final class HiddenEntryRelock {
     var isArmed: Bool { timer != nil }
 
     /// Arms (or re-arms) the timer. A no-op while locked or disabled. When it
-    /// fires and `stillUnlocked()` holds, posts `.lockHiddenEntries`.
+    /// fires and `stillUnlocked()` holds, runs `lockHiddenEntries`.
     func schedule(unlocked: Bool, now: Date? = nil, stillUnlocked: @escaping @MainActor () -> Bool) {
         cancel()
         guard unlocked, let limit = idleLimit else { return }
@@ -57,6 +60,7 @@ final class HiddenEntryRelock {
         lastArm = armedAt
         let clock = self.now
         let sleep = self.sleep
+        let lockHiddenEntries = self.lockHiddenEntries
         timer = Task { [weak self] in
             var remaining = limit
             while true {
@@ -68,7 +72,7 @@ final class HiddenEntryRelock {
                 remaining = left
             }
             guard self != nil, stillUnlocked() else { return }
-            NotificationCenter.default.post(name: .lockHiddenEntries, object: nil)
+            lockHiddenEntries()
         }
     }
 

@@ -157,7 +157,7 @@ struct TodayView: View {
                 .accessibilityLabel("Write a new blank entry")
 
                 Button {
-                    W2ShellCommandRouting.post(.newFromTemplate, to: vm)
+                    vm.windowRequests.send(.templatePicker)
                 } label: {
                     Text("Template…")
                         .font(OmegaTheme.font(.body, .medium))
@@ -171,7 +171,7 @@ struct TodayView: View {
                 if SmartAssist.availability.isAvailable {
                     Button {
                         W2ShellTips.askJournalUsed()
-                        W2ShellCommandRouting.post(.showAskJournal, to: vm)
+                        vm.windowRequests.send(.askJournal)
                     } label: {
                         Label("Ask…", systemImage: "sparkles")
                             .font(OmegaTheme.font(.body, .medium))

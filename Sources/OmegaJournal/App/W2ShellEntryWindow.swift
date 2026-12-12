@@ -95,26 +95,10 @@ struct W2ShellEntryWindowContent: View {
         }
         .modifier(W2ShellCommandPublishing(vm: vm, commands: commands, entryId: entryId))
         .modifier(W2ShellWindowRegistration(vm: vm, kind: .entry, commands: commands))
-        .modifier(W2ShellHiddenRelock(vm: vm))
     }
 
     static func dateLine(_ date: Date) -> String {
         date.formatted(date: .long, time: .omitted)
-    }
-}
-
-// MARK: - Hidden entries re-lock in every window
-
-/// `lockHiddenEntries()` closes the hidden editor only in the window that
-/// ran it; the shared session lock is app-wide. When the session locks,
-/// every window closes a hidden entry's editor (after flushing it).
-struct W2ShellHiddenRelock: ViewModifier {
-    let vm: JournalViewModel
-
-    func body(content: Content) -> some View {
-        content.onChange(of: BiometricAuth.shared.isAuthenticated) { _, unlocked in
-            if !unlocked { W2ShellWindowRegistry.closeHiddenEditor(vm) }
-        }
     }
 }
 

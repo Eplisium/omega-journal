@@ -105,7 +105,6 @@ struct ContentView: View {
         .modifier(W2ShellCommandPublishing(vm: vm, commands: commands, selection: $sidebarSelection,
                                            showTemplatePicker: $showTemplatePicker))
         .modifier(W2ShellWindowRegistration(vm: vm, commands: commands))
-        .modifier(W2ShellHiddenRelock(vm: vm))
         .modifier(W2ShellMainWindowTitle(vm: vm, selection: sidebarSelection))
         .modifier(ShellEntryCommands(vm: vm, selection: $sidebarSelection))
         .modifier(AskJournalPresenter(vm: vm, selection: $sidebarSelection))
@@ -226,19 +225,6 @@ struct JournalColumnsView: View {
     }
 }
 
-// MARK: - Notification Names
-
-extension Notification.Name {
-    static let newEntry = Notification.Name("OmegaJournal.newEntry")
-    static let newFromTemplate = Notification.Name("OmegaJournal.newFromTemplate")
-    static let focusSearch = Notification.Name("OmegaJournal.focusSearch")
-    static let lockHiddenEntries = Notification.Name("OmegaJournal.lockHiddenEntries")
-    static let selectNextEntry = Notification.Name("OmegaJournal.selectNextEntry")
-    static let selectPreviousEntry = Notification.Name("OmegaJournal.selectPreviousEntry")
-    static let showShortcuts = Notification.Name("OmegaJournal.showShortcuts")
-    static let quitTimeSave = Notification.Name("OmegaJournal.quitTimeSave")
-}
-
 // MARK: - Drop import filter
 
 enum ShellImportFilter {
@@ -281,10 +267,8 @@ struct ShellEntryCommands: ViewModifier {
                 vm.importMarkdown(from: markdown)
                 return true
             }
-            .onReceive(NotificationCenter.default.publisher(for: .quickCapture)) { _ in
-                vm.drainQuickCaptureInbox()
-            }
-            // Captures made before this window existed (launch gate) are queued.
+            // Captures made before this window existed (launch gate) are queued;
+            // later ones are delivered to the window in front (`W2ShellQuickCaptureKeeper`).
             .onAppear { vm.drainQuickCaptureInbox() }
     }
 }
@@ -316,29 +300,19 @@ struct ShellLifecycle: ViewModifier {
             vm.flushPendingSave()
             vm.stopEditing()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .newEntry)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            selection = .all
-            vm.createEntry()
+        // Quick actions in this window's views (Today, Insights, palette).
+        .onChange(of: vm.windowRequests.latest) { _, _ in
+            if vm.windowRequests.take(.newEntry) {
+                selection = .all
+                vm.createEntry()
+            } else if vm.windowRequests.take(.templatePicker) {
+                selection = .all
+                showTemplatePicker = true
+            }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .newFromTemplate)) { note in
-            guard W2ShellCommandRouting.accepts(note, vm: vm) else { return }
-            selection = .all
-            showTemplatePicker = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .lockHiddenEntries)) { _ in
-            // Every window obeys: the first locks the shared session, the
-            // others close a hidden entry's editor (W2ShellHiddenRelock).
-            W2ShellWindowRegistry.closeHiddenEditor(vm)
-            vm.lockHiddenEntries()
-        }
-
-        .onReceive(NotificationCenter.default.publisher(for: .quitTimeSave)) { _ in
-            // Quit is in progress and this call runs synchronously — flush
-            // regardless of the `isEditing` guard used for workspace switches,
-            // otherwise the final keystrokes of an edit session are lost.
-            vm.flushPendingSave()
-        }
+        // Hidden entries lock through `W2ShellWindowRegistry.lockHiddenEntriesEverywhere`
+        // and every model reacts in `sessionDidChange`; quit flushes every
+        // window through `W2ShellWindowRegistry.flushAll` (`W2ShellQuitWork`).
     }
 }
 

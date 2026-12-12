@@ -148,7 +148,8 @@ struct SidebarView: View {
             NotebookEditor(vm: vm, journal: draft.journal)
         }
         // Opens the native Settings window (one per app, not per window) on About.
-        .onReceive(NotificationCenter.default.publisher(for: .showShortcuts)) { _ in
+        .onChange(of: vm.windowRequests.latest) { _, _ in
+            guard vm.windowRequests.take(.showShortcuts) else { return }
             SettingsNavigation.shared.section = .about
             openSettings()
         }

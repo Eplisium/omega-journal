@@ -10,8 +10,8 @@ import OmegaJournalCore
 // two windows, closing the newer one left the quit guard pointing at nothing
 // (quit stopped asking about unsaved text) and database errors were swallowed.
 // Every journal window (and every one-entry window) registers here instead;
-// quit asks all of them, errors go to the window in front, and broadcast
-// notifications are obeyed by one window only (`isCommandTarget`).
+// quit asks all of them, errors go to the window in front, and app-wide
+// requests go to one window only (`commandTarget`).
 
 @MainActor
 final class W2ShellWindowRegistry {
@@ -120,7 +120,7 @@ final class W2ShellWindowRegistry {
     func isRegistered(_ vm: JournalViewModel) -> Bool { slots.contains { $0.vm === vm } }
 
     /// The journal window that obeys app-wide requests (menu commands with no
-    /// focused window, the Dock menu, the global hotkey, broadcasts from views):
+    /// focused window, the Dock menu, the global hotkey, Quick Capture):
     /// the key window, else the main window, else the most recently used one.
     func commandTarget(kind: Kind = .journal) -> JournalViewModel? {
         prune()
@@ -133,15 +133,6 @@ final class W2ShellWindowRegistry {
     func commands(for vm: JournalViewModel?) -> W2ShellWindowCommands? {
         guard let vm else { return nil }
         return slots.first { $0.vm === vm }?.commands
-    }
-
-    /// Whether `vm`'s window should act on a broadcast notification. A model
-    /// that never registered (tests, a window still appearing) keeps the old
-    /// behaviour and acts.
-    func isCommandTarget(_ vm: JournalViewModel) -> Bool {
-        guard let slot = slots.first(where: { $0.vm === vm }) else { return true }
-        guard let target = commandTarget(kind: slot.kind) else { return true }
-        return target === vm
     }
 
     func window(for vm: JournalViewModel) -> NSWindow? { slots.first { $0.vm === vm }?.window }
@@ -197,19 +188,15 @@ final class W2ShellWindowRegistry {
         target?.showToast(message, isError: true)
     }
 
-    /// Re-masks hidden entries in every window. `lockHiddenEntries()` returns
-    /// early once the shared session is locked, so the other windows' open
-    /// hidden editors are closed here first.
+    /// The one way to lock hidden entries app-wide (Lock Hidden Entries menu
+    /// command, resigning active, the idle relock, App Lock). The window in
+    /// front locks the shared session (it saves and closes its own hidden
+    /// editor, and shows the toast); every model then reacts once to the
+    /// session change (`JournalViewModel.hiddenSessionDidLock`). With no
+    /// window open nothing is locked here, as before.
     func lockHiddenEntriesEverywhere(in models: [JournalViewModel]? = nil) {
         let all = models ?? liveModels()
-        for vm in all { Self.closeHiddenEditor(vm) }
         (commandTarget(kind: .journal) ?? all.last)?.lockHiddenEntries()
-    }
-
-    static func closeHiddenEditor(_ vm: JournalViewModel) {
-        guard let editing = vm.editingEntry, editing.isHidden else { return }
-        vm.flushPendingSave()
-        vm.stopEditing()
     }
 }
 
@@ -279,7 +266,6 @@ enum W2ShellLaunchState {
         // Services that read the database (App Lock settings) start only now.
         guard !BiometricAuth.isTestRunnerProcess else { return }
         W2ShellActivityMonitor.install()
-        W2ShellQuickCaptureKeeper.install()
     }
 
     #if DEBUG
@@ -305,8 +291,6 @@ enum W2ShellQuitWork {
                     }) -> Bool {
         guard W2ShellLifecyclePolicy.touchesDatabaseAtQuit(launchGatePassed: gatePassed) else { return false }
         registry.flushAll()
-        // Kept for views that still listen for it (harmless second flush).
-        NotificationCenter.default.post(name: .quitTimeSave, object: nil)
         if QuickCaptureInbox.pendingCount > 0 { drainQuickCaptures() }
         finishDatabase()
         return true
@@ -315,18 +299,20 @@ enum W2ShellQuitWork {
 
 // MARK: - Quick Capture with no window open
 
-/// With the menu bar item on, the app stays running after its last window
-/// closes. A capture made then has no window to save it, so a short-lived
-/// model saves it (the key is already adopted — a window existed before).
+/// Where a capture goes once it is queued (`QuickCaptureInbox.submit`): the
+/// command-target journal window saves it. With the menu bar item on, the app
+/// stays running after its last window closes; a capture made then has no
+/// window to save it, so a short-lived model saves it (the key is already
+/// adopted — a window existed before). Before the launch gate it stays
+/// queued; the first journal window drains it when it appears.
 @MainActor
 enum W2ShellQuickCaptureKeeper {
-    private static var observer: NSObjectProtocol?
-
-    static func install() {
-        guard observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: .quickCapture, object: nil, queue: .main) { _ in
-            // Let any live window's own receiver drain first.
-            DispatchQueue.main.async { MainActor.assumeIsolated { drainIfNoWindow() } }
+    static func deliver(registry: W2ShellWindowRegistry = .shared,
+                        gatePassed: Bool = W2ShellLaunchState.gatePassed) {
+        if let vm = registry.commandTarget(kind: .journal) {
+            vm.drainQuickCaptureInbox()
+        } else {
+            drainIfNoWindow(registry: registry, gatePassed: gatePassed)
         }
     }
 

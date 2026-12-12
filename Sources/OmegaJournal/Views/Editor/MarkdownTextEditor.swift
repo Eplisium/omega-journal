@@ -131,7 +131,7 @@ final class MarkdownEditorController {
         tv.applyMarkdownCommand(command)
     }
 
-    /// A Format-menu shortcut (posted app-wide as `.formatCommand`). Applied
+    /// A Format-menu shortcut (sent to one window as `WindowRequest.format`). Applied
     /// only when it is meant for the body: ⌘B while typing in the Title, tag
     /// or find field must not edit the body out of sight.
     func applyMenuCommand(_ command: MarkdownCommand) {
