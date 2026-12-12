@@ -110,7 +110,7 @@ enum AskJournalCorpus {
         records(of: vm.entries + vm.archivedEntries)
     }
 
-    static func records(from vm: JournalViewModel, scope: W2EditAskScope) -> [SearchQuery.Record] {
+    static func records(from vm: JournalViewModel, scope: AskScope) -> [SearchQuery.Record] {
         guard scope == .allNotebooks, !(vm.activeJournalId ?? "").isEmpty else { return records(from: vm) }
         // The lists are scoped to the selected notebook; read every notebook
         // (unsaved edits on screen win over storage).
@@ -138,8 +138,8 @@ struct AskJournalView: View {
     /// The hidden-entries opt-in, refreshed on appear and on every Smart
     /// Assist setting change (never read from SQLite in `body`).
     @State private var includesHidden = false
-    @AppStorage(W2EditAskScope.storageKey) private var scopeRaw = W2EditAskScope.thisNotebook.rawValue
-    private var scope: W2EditAskScope { W2EditAskScope(rawValue: scopeRaw) ?? .thisNotebook }
+    @AppStorage(AskScope.storageKey) private var scopeRaw = AskScope.thisNotebook.rawValue
+    private var scope: AskScope { AskScope(rawValue: scopeRaw) ?? .thisNotebook }
     @FocusState private var questionFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let theme = ThemeManager.shared
@@ -191,13 +191,13 @@ struct AskJournalView: View {
                     .foregroundStyle(theme.titleTextColor)
                     .accessibilityAddTraits(.isHeader)
             }
-            Label(W2EditAskScope.privacyLine(includesHidden: includesHidden), systemImage: "lock.fill")
+            Label(AskScope.privacyLine(includesHidden: includesHidden), systemImage: "lock.fill")
                 .font(OmegaTheme.font(.meta))
                 .foregroundStyle(theme.secondaryTextColor)
             if let notebook = vm.activeJournalId.flatMap({ id in vm.journals.first { $0.id == id } }) {
                 Picker("Search", selection: $scopeRaw) {
-                    Text("This notebook (\(notebook.name))").tag(W2EditAskScope.thisNotebook.rawValue)
-                    Text("All notebooks").tag(W2EditAskScope.allNotebooks.rawValue)
+                    Text("This notebook (\(notebook.name))").tag(AskScope.thisNotebook.rawValue)
+                    Text("All notebooks").tag(AskScope.allNotebooks.rawValue)
                 }
                 .pickerStyle(.segmented)
                 .fixedSize()

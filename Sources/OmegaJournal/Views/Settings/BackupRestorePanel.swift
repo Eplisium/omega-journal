@@ -71,7 +71,7 @@ struct BackupPanel: View {
 
     var body: some View {
         PanelCard(card: .backups,
-                  footnote: W2DataBackupCopy.backupsFootnote + " A copy of each backup also goes to the folder you choose — iCloud Drive or an external disk both work. Restoring first snapshots your current journal.") {
+                  footnote: PortableBackupCopy.backupsFootnote + " A copy of each backup also goes to the folder you choose — iCloud Drive or an external disk both work. Restoring first snapshots your current journal.") {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folderCopy.title).font(OmegaTheme.font(.caption, .medium))
@@ -101,7 +101,7 @@ struct BackupPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             SettingsRowDivider()
-            W2DataPortableBackupSection(vm: vm, report: { report($0, error: $1) }, didRestore: refresh)
+            PortableBackupSection(vm: vm, report: { report($0, error: $1) }, didRestore: refresh)
             SettingsRowDivider()
             if backups.isEmpty {
                 Text("No backups yet.").font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)

@@ -15,7 +15,7 @@ struct MarkdownBodyView: View {
     var isHidden: Bool = false
     /// (source line, new width) — nil disables the resize menu (e.g. trash).
     var onResizeImage: ((Int, Int?) -> Void)? = nil
-    /// Generation of `style.resolvedLinkTitles` (`W2EditReaderCache`). Non-nil
+    /// Generation of `style.resolvedLinkTitles` (`ReaderCache`). Non-nil
     /// turns on the render cache: the same text + styling is parsed once.
     var titlesGeneration: Int? = nil
 
@@ -44,7 +44,7 @@ struct MarkdownBodyView: View {
         guard let titlesGeneration else {
             return MarkdownRenderer.renderSegments(text, style: style, lineOffset: lineOffset)
         }
-        return W2EditReaderCache.renderSegments(text, style: style, lineOffset: lineOffset,
+        return ReaderCache.renderSegments(text, style: style, lineOffset: lineOffset,
                                                 titlesGeneration: titlesGeneration)
     }
 

@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// Accessibility: a labelled group of buttons; the selected one carries
 /// `.isSelected`, so VoiceOver reads "30 days, selected, button".
-struct W2BrowseSegmentedControl<Value: Hashable>: View {
+struct OmegaSegmentedControl<Value: Hashable>: View {
     let label: String
     let options: [Value]
     @Binding var selection: Value
@@ -34,7 +34,7 @@ struct W2BrowseSegmentedControl<Value: Hashable>: View {
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, OmegaTheme.Spacing.m)
-                        .frame(height: OmegaTheme.scaled(W2BrowseCalendarHeader.controlHeight) - 4)
+                        .frame(height: OmegaTheme.scaled(CalendarHeader.controlHeight) - 4)
                         .background {
                             if isOn {
                                 Capsule()

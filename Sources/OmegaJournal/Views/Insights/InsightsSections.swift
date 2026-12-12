@@ -47,7 +47,7 @@ struct InsightsHeaderSection: View, Equatable {
     }
 
     private var periodSelector: some View {
-        W2BrowseSegmentedControl(label: "Insight period", options: AnalyticsPeriod.allCases,
+        OmegaSegmentedControl(label: "Insight period", options: AnalyticsPeriod.allCases,
                                  selection: Binding(get: { period }, set: { onSelect($0) }), title: \.label)
     }
 }

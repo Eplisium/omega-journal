@@ -26,8 +26,8 @@ import SwiftUI
 ///   `@Sendable` data source (the seam tests use).
 /// - `purge()` — drop everything (also runs on lock changes).
 @MainActor
-final class W2BrowseThumbnailCache {
-    static let shared = W2BrowseThumbnailCache()
+final class ThumbnailCache {
+    static let shared = ThumbnailCache()
 
     /// Default limits: ~48 MB of decoded pixels, 600 thumbnails.
     init(totalCostLimit: Int = 48 * 1024 * 1024, countLimit: Int = 600, observeLock: Bool = true) {
@@ -39,7 +39,7 @@ final class W2BrowseThumbnailCache {
     }
 
     private let cache = NSCache<NSString, NSImage>()
-    private var inFlight: [String: Task<W2BrowseDecodedThumbnail?, Never>] = [:]
+    private var inFlight: [String: Task<DecodedThumbnail?, Never>] = [:]
     private var failures: Set<String> = []
     /// Bumped by `purge()`; a load started under an older generation is dropped.
     private(set) var generation = 0
@@ -82,13 +82,13 @@ final class W2BrowseThumbnailCache {
         guard maxPixel > 0, !failures.contains(key) else { return nil }
         let startGeneration = generation
 
-        let task: Task<W2BrowseDecodedThumbnail?, Never>
+        let task: Task<DecodedThumbnail?, Never>
         if let running = inFlight[key] {
             task = running
         } else {
             task = Task.detached(priority: .utility) {
                 guard !Task.isCancelled, let data = try? read() else { return nil }
-                return W2BrowseDecodedThumbnail.make(from: data, maxPixel: maxPixel)
+                return DecodedThumbnail.make(from: data, maxPixel: maxPixel)
             }
             inFlight[key] = task
         }
@@ -119,7 +119,7 @@ final class W2BrowseThumbnailCache {
 
 /// A decoded, downsampled CGImage handed from the worker back to the main
 /// actor. `CGImage` is immutable once created, so crossing actors is safe.
-nonisolated struct W2BrowseDecodedThumbnail: @unchecked Sendable {
+nonisolated struct DecodedThumbnail: @unchecked Sendable {
     let cgImage: CGImage
 
     var pixelWidth: Int { cgImage.width }
@@ -135,7 +135,7 @@ nonisolated struct W2BrowseDecodedThumbnail: @unchecked Sendable {
 
     /// Downsamples `data` so its longest side is at most `maxPixel` (never
     /// upscales, honours EXIF orientation). Nil for non-image data.
-    static func make(from data: Data, maxPixel: Int) -> W2BrowseDecodedThumbnail? {
+    static func make(from data: Data, maxPixel: Int) -> DecodedThumbnail? {
         guard maxPixel > 0,
               let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               CGImageSourceGetCount(source) > 0 else { return nil }
@@ -146,16 +146,16 @@ nonisolated struct W2BrowseDecodedThumbnail: @unchecked Sendable {
             kCGImageSourceThumbnailMaxPixelSize: maxPixel,
         ]
         guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return W2BrowseDecodedThumbnail(cgImage: cg)
+        return DecodedThumbnail(cgImage: cg)
     }
 }
 
 // MARK: - Row thumbnail view
 
 /// A fixed-size attachment thumbnail that loads asynchronously through
-/// `W2BrowseThumbnailCache`. The frame is reserved up front (no row jump when
+/// `ThumbnailCache`. The frame is reserved up front (no row jump when
 /// the picture arrives); a soft placeholder shows until then.
-struct W2BrowseAttachmentThumbnail: View {
+struct AttachmentThumbnail: View {
     let attachment: Attachment
     let db: DatabaseManager
     let side: CGFloat
@@ -169,7 +169,7 @@ struct W2BrowseAttachmentThumbnail: View {
     private var maxPixel: Int { Int((side * max(displayScale, 1)).rounded(.up)) }
 
     var body: some View {
-        let cached = loaded ?? W2BrowseThumbnailCache.shared.cached(id: attachment.id, maxPixel: maxPixel)
+        let cached = loaded ?? ThumbnailCache.shared.cached(id: attachment.id, maxPixel: maxPixel)
         ZStack {
             if let cached {
                 Image(nsImage: cached)
@@ -182,9 +182,9 @@ struct W2BrowseAttachmentThumbnail: View {
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .accessibilityHidden(true)
-        .task(id: W2BrowseThumbnailCache.cacheKey(id: attachment.id, maxPixel: maxPixel)) {
+        .task(id: ThumbnailCache.cacheKey(id: attachment.id, maxPixel: maxPixel)) {
             guard cached == nil else { return }
-            loaded = await W2BrowseThumbnailCache.shared.thumbnail(
+            loaded = await ThumbnailCache.shared.thumbnail(
                 for: attachment, in: db, maxPixel: maxPixel, isHidden: isHidden)
         }
     }

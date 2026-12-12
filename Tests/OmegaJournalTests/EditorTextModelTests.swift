@@ -105,7 +105,7 @@ struct EditorTextModelTests {
         #expect(model.previewText == "a", "the preview waits for the debounce")
         #expect(await TestWait.until(timeout: .seconds(5)) { model.previewText == "a b" })
 
-        let long = String(repeating: "word ", count: W2EditEditorSeed.liveCountLimit / 5 + 10)
+        let long = String(repeating: "word ", count: EditorSeed.liveCountLimit / 5 + 10)
         model.replace(long)
         #expect(model.wordCount == 2, "a long entry is not counted per keystroke")
         model.catchUpNow()
@@ -243,7 +243,7 @@ struct EditorTextModelTests {
         vm.autosaveDelay = .seconds(60)
         let draft = vm.createEntry()
         #expect(vm.newDraftId == draft.id)
-        let seed = W2EditEditorSeed.seed(id: draft.id, body: draft.body)
+        let seed = EditorSeed.seed(id: draft.id, body: draft.body)
         let model = EditorTextModel(seed: seed)
         defer { model.cancelPendingWork() }
         // What addAutomaticContextIfWanted does with a gathered snapshot.

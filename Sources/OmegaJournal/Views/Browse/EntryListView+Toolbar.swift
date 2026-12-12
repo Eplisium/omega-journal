@@ -72,9 +72,9 @@ extension EntryListView {
                 }
                 .pickerStyle(.inline)
             } label: {
-                W2BrowseToolbarLabel(icon: density.icon, title: density.label, labeled: labeled)
+                ListToolbarLabel(icon: density.icon, title: density.label, labeled: labeled)
             }
-            .w2BrowsePlainMenu()
+            .plainToolbarMenu()
             .omegaTooltip("List density: \(density.label)")
             .accessibilityLabel("List density")
             .accessibilityValue(density.label)
@@ -82,7 +82,7 @@ extension EntryListView {
             Button {
                 withAnimation(reduceMotion ? nil : .default) { showFilters.toggle() }
             } label: {
-                W2BrowseToolbarLabel(icon: "line.3.horizontal.decrease.circle\(vm.filter.isActive ? ".fill" : "")",
+                ListToolbarLabel(icon: "line.3.horizontal.decrease.circle\(vm.filter.isActive ? ".fill" : "")",
                                      title: vm.filter.activeCount > 0 ? "Filters \(vm.filter.activeCount)" : "Filters",
                                      labeled: labeled, isActive: vm.filter.isActive || showFilters)
             }
@@ -98,7 +98,7 @@ extension EntryListView {
                     if !vm.isBulkSelecting { vm.clearBulkSelection() }
                 }
             } label: {
-                W2BrowseToolbarLabel(icon: vm.isBulkSelecting ? "checkmark.circle.fill" : "checkmark.circle",
+                ListToolbarLabel(icon: vm.isBulkSelecting ? "checkmark.circle.fill" : "checkmark.circle",
                                      title: "Select", labeled: labeled, isActive: vm.isBulkSelecting)
             }
             .buttonStyle(.plain)
@@ -112,7 +112,7 @@ extension EntryListView {
                     showSaveSearch = true
                     vm.recordRecentSearch(vm.searchText)
                 } label: {
-                    W2BrowseToolbarLabel(icon: "bookmark", title: "Save", labeled: labeled)
+                    ListToolbarLabel(icon: "bookmark", title: "Save", labeled: labeled)
                 }
                 .buttonStyle(.plain)
                 .omegaTooltip("Save this search as a smart folder")
@@ -123,7 +123,7 @@ extension EntryListView {
                 Button {
                     vm.lockHiddenEntries()
                 } label: {
-                    W2BrowseToolbarLabel(icon: "lock.fill", title: "Lock", labeled: labeled)
+                    ListToolbarLabel(icon: "lock.fill", title: "Lock", labeled: labeled)
                 }
                 .buttonStyle(.plain)
                 .omegaTooltip("Lock hidden entries (⌘L)")
@@ -143,9 +143,9 @@ extension EntryListView {
             }
             .pickerStyle(.inline)
         } label: {
-            W2BrowseToolbarLabel(icon: "arrow.up.arrow.down", title: vm.sortOrder.shortLabel, labeled: labeled)
+            ListToolbarLabel(icon: "arrow.up.arrow.down", title: vm.sortOrder.shortLabel, labeled: labeled)
         }
-        .w2BrowsePlainMenu()
+        .plainToolbarMenu()
         .omegaTooltip("Sort: \(vm.sortOrder.rawValue)")
         .accessibilityLabel("Sort entries")
         .accessibilityValue(vm.sortOrder.rawValue)

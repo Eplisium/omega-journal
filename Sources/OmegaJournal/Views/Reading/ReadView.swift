@@ -24,7 +24,7 @@ struct ReadView: View {
     @AppStorage(ReadingPreferences.textFamilyKey) private var textFamilyRaw = ""
     @AppStorage(ReadingPreferences.lineWidthKey) private var lineWidthRaw = ""
     @AppStorage(ReadingPreferences.editorLineHeightKey) private var lineHeight = WritingFocusLogic.defaultLineHeight
-    @State private var cover = W2EditCoverLoader()
+    @State private var cover = ReaderCoverLoader()
 
     /// Reader column width from Settings › Reading › Maximum width, clamped
     /// to the supported range (bad/zero stored values → the default), or the
@@ -66,7 +66,7 @@ struct ReadView: View {
                             .foregroundStyle(theme.secondaryTextColor)
                             .italic()
                     } else {
-                        let link = W2EditReaderCache.linkableTitles(vm)
+                        let link = ReaderCache.linkableTitles(vm)
                         MarkdownBodyView(markdown: parts.rest, style: renderStyle(titles: link.titles),
                                          textColor: theme.bodyTextColor, lineSpacing: bodyLineSpacing,
                                          attachments: entry.attachments, db: vm.db, isHidden: entry.isHidden,
@@ -165,7 +165,7 @@ struct ReadView: View {
     }
 
     /// The attachment the cover shows (nil when off or locked); decoded off
-    /// the main thread through the shared thumbnail cache (`W2EditCoverLoader`).
+    /// the main thread through the shared thumbnail cache (`ReaderCoverLoader`).
     private var coverAttachment: Attachment? {
         guard showCover, !isContentLocked else { return nil }
         return entry.attachments.first(where: \.isImage)
@@ -175,7 +175,7 @@ struct ReadView: View {
 
     private var isContentLocked: Bool { entry.isHidden && !biometricAuth.isAuthenticated }
 
-    private var outline: [OutlineHeading] { W2EditReaderCache.outline(of: entry.body).headings }
+    private var outline: [OutlineHeading] { ReaderCache.outline(of: entry.body).headings }
 
     private var showsOutlineToggle: Bool {
         !isContentLocked && MarkdownOutline.shouldShow(headings: outline, wordCount: entry.wordCount)
@@ -184,7 +184,7 @@ struct ReadView: View {
     /// Jumps proportionally to where the heading sits in the text. The renderer emits one text run per
     /// block, so an exact per-heading anchor isn't available; this lands within a screen of the heading.
     private func outlineList(_ proxy: ScrollViewProxy) -> some View {
-        let lines = W2EditReaderCache.outline(of: entry.body).lines
+        let lines = ReaderCache.outline(of: entry.body).lines
         return VStack(alignment: .leading, spacing: 2) {
             Text("CONTENTS").font(OmegaTheme.font(.meta, .semibold)).tracking(0.7).foregroundStyle(theme.secondaryTextColor)
                 .accessibilityAddTraits(.isHeader)
@@ -214,7 +214,7 @@ struct ReadView: View {
 
     /// Body without the optional trailing place/weather stamp comment
     /// (memoised: the stamp regex used to run several times per render).
-    private var bodyParts: (stamp: EntryStamp?, rest: String) { W2EditReaderCache.bodyParts(of: entry.body) }
+    private var bodyParts: (stamp: EntryStamp?, rest: String) { ReaderCache.bodyParts(of: entry.body) }
 
     private func resizeImage(atLine line: Int, width: Int?) {
         guard !isTrash, let newBody = ImageRefs.resizing(body: bodyParts.rest, lineIndex: line, width: width) else { return }

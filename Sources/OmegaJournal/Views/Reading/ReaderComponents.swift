@@ -424,8 +424,8 @@ struct ReaderAttachments: View {
     @ViewBuilder
     private func thumbnail(_ attachment: Attachment) -> some View {
         let maxPixel = Int((Self.thumbnailSide * max(displayScale, 1)).rounded(.up))
-        if attachment.isImage, !W2BrowseThumbnailCache.shared.hasFailed(id: attachment.id, maxPixel: maxPixel) {
-            W2BrowseAttachmentThumbnail(attachment: attachment, db: vm.db, side: Self.thumbnailSide,
+        if attachment.isImage, !ThumbnailCache.shared.hasFailed(id: attachment.id, maxPixel: maxPixel) {
+            AttachmentThumbnail(attachment: attachment, db: vm.db, side: Self.thumbnailSide,
                                         isHidden: isHidden, cornerRadius: 6)
         } else {
             fileIcon

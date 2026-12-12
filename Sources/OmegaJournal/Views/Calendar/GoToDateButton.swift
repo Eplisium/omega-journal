@@ -6,7 +6,7 @@ import SwiftUI
 /// Today pill that opens a graphical date picker in a popover. Replaces the
 /// bare compact `DatePicker` ("11/29/2026" + stepper) that matched no other
 /// control in the header.
-struct W2BrowseGoToDateButton: View {
+struct GoToDateButton: View {
     @Binding var selection: Date
 
     @State private var isPresented = false
@@ -26,7 +26,7 @@ struct W2BrowseGoToDateButton: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, OmegaTheme.Spacing.ml)
-                .frame(height: OmegaTheme.scaled(W2BrowseCalendarHeader.controlHeight))
+                .frame(height: OmegaTheme.scaled(CalendarHeader.controlHeight))
                 .ojGlass(.toolbarControl, in: Capsule(), interactive: true) {
                     $0.background(Capsule().fill(theme.accentColor.opacity(isHovered ? 0.22 : 0.14)))
                 }
@@ -59,6 +59,6 @@ struct W2BrowseGoToDateButton: View {
 
 /// Shared geometry for the Calendar header controls (segmented picker,
 /// month stepper, Today, Go to date) so they line up at one height.
-enum W2BrowseCalendarHeader {
+enum CalendarHeader {
     static let controlHeight: CGFloat = 30
 }

@@ -10,7 +10,7 @@ import OmegaJournalCore
 /// These small memo tables keep the last results keyed by exactly what they
 /// depend on, so a re-render with the same body and styling is free.
 @MainActor
-enum W2EditReaderCache {
+enum ReaderCache {
     /// A key for render styling (all its inputs are Hashable).
     struct StyleKey: Hashable {
         let link: Color, code: Color, muted: Color
@@ -126,12 +126,12 @@ enum W2EditReaderCache {
 // MARK: - Cover image (decoded off the main thread)
 
 /// The reader's cover. Decrypt + downsample run off the main actor in the
-/// app's one thumbnail cache (`W2BrowseThumbnailCache`, shared with list
+/// app's one thumbnail cache (`ThumbnailCache`, shared with list
 /// rows): bounded, purged when hidden entries lock, and it never stores a
 /// locked hidden entry's image. This only holds what the reader shows.
 @MainActor
 @Observable
-final class W2EditCoverLoader {
+final class ReaderCoverLoader {
     /// Longest side of the decoded cover, in pixels.
     static let maxPixel = 1400
     private(set) var image: NSImage?
@@ -139,7 +139,7 @@ final class W2EditCoverLoader {
     @ObservationIgnored private var task: Task<Void, Never>?
 
     func load(_ attachment: Attachment?, db: DatabaseManager, isHidden: Bool,
-              cache: W2BrowseThumbnailCache = .shared) {
+              cache: ThumbnailCache = .shared) {
         guard let attachment else {
             task?.cancel(); task = nil
             if image != nil { image = nil }

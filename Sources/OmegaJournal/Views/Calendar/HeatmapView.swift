@@ -18,21 +18,21 @@ struct HeatmapView: View {
     /// Hover + selection live in a small observable that ONLY the highlight
     /// overlay and the detail strip read. `body` and the ~180 cells never
     /// read it, so a mouse move redraws two small views instead of the grid.
-    @State private var focus: W2BrowseHeatmapFocus
+    @State private var focus: HeatmapFocus
 
 
     init(
         info: [Date: JournalViewModel.DayInfo],
         habitCompletion: [Date: Double] = [:],
         periodStart: Date? = nil,
-        focus: W2BrowseHeatmapFocus? = nil,
+        focus: HeatmapFocus? = nil,
         onOpenDate: ((Date) -> Void)? = nil
     ) {
         self.info = info
         self.habitCompletion = habitCompletion
         self.periodStart = periodStart
         self.onOpenDate = onOpenDate
-        _focus = State(initialValue: focus ?? W2BrowseHeatmapFocus())
+        _focus = State(initialValue: focus ?? HeatmapFocus())
     }
 
     private static let cal = Calendar.current
@@ -187,10 +187,10 @@ struct HeatmapView: View {
         let today = Self.cal.startOfDay(for: Date())
         let weeks = Self.gridWeeks(today: today, calendar: Self.cal)
         let stats = currentStats(today: today)
-        let slots = W2BrowseHeatmapLayout.slots(weeks.map(\.days))
+        let slots = HeatmapLayout.slots(weeks.map(\.days))
         return VStack(alignment: .leading, spacing: 14) {
             statsRow(stats, weekCount: weeks.count)
-            W2BrowseFocusReader(focus: focus) { focus in dayDetailStrip(focus) }
+            HeatmapFocusReader(focus: focus) { focus in dayDetailStrip(focus) }
 
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -215,7 +215,7 @@ struct HeatmapView: View {
                             }
                         }
                         .overlay(alignment: .topLeading) {
-                            W2BrowseFocusReader(focus: focus) { focus in
+                            HeatmapFocusReader(focus: focus) { focus in
                                 highlightLayer(focus, slots: slots)
                             }
                             .allowsHitTesting(false)
@@ -243,7 +243,7 @@ struct HeatmapView: View {
     /// The hovered (else selected) day drawn ABOVE the resting grid: one
     /// enlarged cell with a ring and glow, plus the selected day's ring.
     @ViewBuilder
-    private func highlightLayer(_ focus: W2BrowseHeatmapFocus, slots: [Date: W2BrowseHeatmapLayout.Slot]) -> some View {
+    private func highlightLayer(_ focus: HeatmapFocus, slots: [Date: HeatmapLayout.Slot]) -> some View {
         let pitch = cellSize + cellSpacing
         ZStack(alignment: .topLeading) {
             ForEach(focus.highlighted, id: \.date) { item in
@@ -271,7 +271,7 @@ struct HeatmapView: View {
 
     /// Fixed hover detail strip — same chrome as action-button tooltips, no clipping.
     @ViewBuilder
-    private func dayDetailStrip(_ focus: W2BrowseHeatmapFocus) -> some View {
+    private func dayDetailStrip(_ focus: HeatmapFocus) -> some View {
         let date = focus.shown
         let dayInfo = date.flatMap { info[$0] }
         let count = dayInfo?.count ?? 0

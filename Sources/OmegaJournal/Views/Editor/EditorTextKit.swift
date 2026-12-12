@@ -8,7 +8,7 @@ import AppKit
 /// that one read permanently swaps the view to TextKit 1 (contiguous
 /// layout of the whole document).
 @MainActor
-enum W2EditTextKit {
+enum EditorTextKit {
     static func textRange(_ range: NSRange, in tlm: NSTextLayoutManager) -> NSTextRange? {
         guard let tcm = tlm.textContentManager else { return nil }
         let start = tcm.documentRange.location

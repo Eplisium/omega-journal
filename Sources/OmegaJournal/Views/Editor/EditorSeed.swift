@@ -9,7 +9,7 @@ import OmegaJournalCore
 /// the split and the counts are memoized on (entry id, body) instead of
 /// being recomputed (a full parse of the body) each time.
 @MainActor
-enum W2EditEditorSeed {
+enum EditorSeed {
     struct Seed {
         let rest: String
         let stamp: EntryStamp?

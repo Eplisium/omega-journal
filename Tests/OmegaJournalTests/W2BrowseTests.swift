@@ -66,18 +66,18 @@ struct W2BrowseThumbnailCacheTests {
 
     @Test("downsamples to the requested pixel size, keeping aspect ratio")
     func downsamples() throws {
-        let decoded = try #require(W2BrowseDecodedThumbnail.make(from: Self.png(width: 1200, height: 600), maxPixel: 88))
+        let decoded = try #require(DecodedThumbnail.make(from: Self.png(width: 1200, height: 600), maxPixel: 88))
         #expect(decoded.pixelWidth == 88)
         #expect(decoded.pixelHeight == 44)
         // Never upscales a small source.
-        let small = try #require(W2BrowseDecodedThumbnail.make(from: Self.png(width: 20, height: 10), maxPixel: 88))
+        let small = try #require(DecodedThumbnail.make(from: Self.png(width: 20, height: 10), maxPixel: 88))
         #expect(small.pixelWidth == 20)
-        #expect(W2BrowseDecodedThumbnail.make(from: Data("not an image".utf8), maxPixel: 88) == nil)
+        #expect(DecodedThumbnail.make(from: Data("not an image".utf8), maxPixel: 88) == nil)
     }
 
     @Test("keyed by id + pixel size; a hit doesn't read again")
     func cachesByKey() async {
-        let cache = W2BrowseThumbnailCache(observeLock: false)
+        let cache = ThumbnailCache(observeLock: false)
         let reads = Reads()
         let data = Self.png(width: 400, height: 400)
         let first = await cache.thumbnail(key: "a", maxPixel: 64) { reads.hit(); return data }
@@ -89,12 +89,12 @@ struct W2BrowseThumbnailCacheTests {
         #expect(cache.cached(id: "a", maxPixel: 128) == nil)
         _ = await cache.thumbnail(key: "a", maxPixel: 128) { reads.hit(); return data }
         #expect(reads.count == 2)
-        #expect(W2BrowseThumbnailCache.cacheKey(id: "a", maxPixel: 64) != W2BrowseThumbnailCache.cacheKey(id: "a", maxPixel: 128))
+        #expect(ThumbnailCache.cacheKey(id: "a", maxPixel: 64) != ThumbnailCache.cacheKey(id: "a", maxPixel: 128))
     }
 
     @Test("concurrent requests for one key share one read")
     func coalesces() async {
-        let cache = W2BrowseThumbnailCache(observeLock: false)
+        let cache = ThumbnailCache(observeLock: false)
         let reads = Reads()
         let data = Self.png(width: 300, height: 300)
         async let a = cache.thumbnail(key: "x", maxPixel: 50) { reads.hit(); Thread.sleep(forTimeInterval: 0.05); return data }
@@ -106,7 +106,7 @@ struct W2BrowseThumbnailCacheTests {
 
     @Test("failures are remembered (no re-decoding a broken file every render)")
     func remembersFailures() async {
-        let cache = W2BrowseThumbnailCache(observeLock: false)
+        let cache = ThumbnailCache(observeLock: false)
         let reads = Reads()
         #expect(await cache.thumbnail(key: "bad", maxPixel: 40) { reads.hit(); return Data("nope".utf8) } == nil)
         #expect(cache.hasFailed(id: "bad", maxPixel: 40))
@@ -116,7 +116,7 @@ struct W2BrowseThumbnailCacheTests {
 
     @Test("purge (hidden lock) drops everything, including loads in flight")
     func purgeDropsInFlight() async {
-        let cache = W2BrowseThumbnailCache(observeLock: false)
+        let cache = ThumbnailCache(observeLock: false)
         let data = Self.png(width: 300, height: 300)
         _ = await cache.thumbnail(key: "kept", maxPixel: 40) { data }
         #expect(cache.cached(id: "kept", maxPixel: 40) != nil)
@@ -137,7 +137,7 @@ struct W2BrowseThumbnailCacheTests {
 
     @Test("a locked hidden entry's thumbnail is not stored")
     func respectsAllowStore() async {
-        let cache = W2BrowseThumbnailCache(observeLock: false)
+        let cache = ThumbnailCache(observeLock: false)
         let data = Self.png(width: 100, height: 100)
         let image = await cache.thumbnail(key: "hidden", maxPixel: 40, allowStore: { false }) { data }
         #expect(image == nil)
@@ -165,7 +165,7 @@ struct W2BrowsePerfTests {
     @Test("heatmap hover doesn't re-run the grid body")
     func heatmapHoverIsolated() async throws {
         TestHost.prepare()
-        let focus = W2BrowseHeatmapFocus()
+        let focus = HeatmapFocus()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 300),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -188,7 +188,7 @@ struct W2BrowsePerfTests {
 
     @Test("the memo rebuilds only when its key changes")
     func memo() {
-        let memo = W2BrowseMemo<String, [Int]>()
+        let memo = SingleSlotMemo<String, [Int]>()
         var builds = 0
         let a = memo.value(for: "q") { builds += 1; return [1, 2] }
         // Highlight moves: same key → cached results, no rebuild.
@@ -329,9 +329,9 @@ struct W2BrowseTokenTests {
 
     @Test("sidebar material: solid theme colour under Reduce Transparency / Increase Contrast")
     func sidebarMaterial() {
-        #expect(W2BrowseSidebarBackground.tintOpacity(reduceTransparency: true, increasedContrast: false) == 1)
-        #expect(W2BrowseSidebarBackground.tintOpacity(reduceTransparency: false, increasedContrast: true) == 1)
-        #expect(W2BrowseSidebarBackground.tintOpacity(reduceTransparency: false, increasedContrast: false) < 1)
+        #expect(SidebarBackground.tintOpacity(reduceTransparency: true, increasedContrast: false) == 1)
+        #expect(SidebarBackground.tintOpacity(reduceTransparency: false, increasedContrast: true) == 1)
+        #expect(SidebarBackground.tintOpacity(reduceTransparency: false, increasedContrast: false) < 1)
     }
 
     @Test("prominent buttons go opaque in an inactive window, only when prominent")

@@ -593,10 +593,10 @@ struct W2DataMaintenanceTests {
 
     @Test("portable backup copy: passphrase rules and summaries")
     func copy() {
-        #expect(W2DataBackupCopy.createProblem(passphrase: "short", confirm: "short") != nil)
-        #expect(W2DataBackupCopy.createProblem(passphrase: "long enough", confirm: "different") == "Passphrases don't match")
-        #expect(W2DataBackupCopy.createProblem(passphrase: "long enough", confirm: "long enough") == nil)
-        #expect(W2DataBackupCopy.defaultFileName().hasSuffix(".ojbackup"))
+        #expect(PortableBackupCopy.createProblem(passphrase: "short", confirm: "short") != nil)
+        #expect(PortableBackupCopy.createProblem(passphrase: "long enough", confirm: "different") == "Passphrases don't match")
+        #expect(PortableBackupCopy.createProblem(passphrase: "long enough", confirm: "long enough") == nil)
+        #expect(PortableBackupCopy.defaultFileName().hasSuffix(".ojbackup"))
         var r = PortableRestoreReport()
         r.entries = 3; r.attachmentsRestored = 2; r.attachmentsFailed = 1
         #expect(r.summary == "Restored 3 entries and 2 attachments — 1 attachment was missing or unreadable")

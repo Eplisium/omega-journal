@@ -33,7 +33,7 @@ final class JournalViewModel {
     }
     /// Bumped whenever an id, title or hidden flag in `entries`,
     /// `archivedEntries` or `hiddenEntries` changes, and on every lock-state
-    /// change: the `[[link]]` title set keys on it (`W2EditReaderCache`)
+    /// change: the `[[link]]` title set keys on it (`ReaderCache`)
     /// instead of hashing every entry on each reader render. Body edits
     /// don't move it. Each bump takes a fresh process-wide value, so two
     /// windows (different title sets) never share a generation in the

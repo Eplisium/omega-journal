@@ -12,7 +12,7 @@ import OmegaJournalCore
 /// - `revision`: every change (typing or `replace`); the save hook keys on it.
 /// - `externalRevision`: `replace(_:)` only — the text view must take the
 ///   new text, through its undo-aware replace (`MarkdownTextEditor.updateNSView`).
-/// - `wordCount` / `charCount`: live up to `W2EditEditorSeed.liveCountLimit`,
+/// - `wordCount` / `charCount`: live up to `EditorSeed.liveCountLimit`,
 ///   on the preview debounce above it.
 /// - `isEmpty` / `hasText`: change only on the empty ↔ non-empty edge.
 /// - `previewText`: the debounced copy the preview pane renders.
@@ -50,7 +50,7 @@ final class EditorTextModel {
     }
 
     /// Seeded from the memoized split of an entry body.
-    convenience init(seed: W2EditEditorSeed.Seed) {
+    convenience init(seed: EditorSeed.Seed) {
         self.init(text: seed.rest, stamp: seed.stamp ?? EntryStamp(), words: seed.words, characters: seed.characters)
     }
 
@@ -98,7 +98,7 @@ final class EditorTextModel {
         let has = Self.hasText(new)
         if has != hasText { hasText = has }
         // Long entries count on the debounce below, not per keystroke.
-        if new.utf16.count <= W2EditEditorSeed.liveCountLimit { updateCounts() }
+        if new.utf16.count <= EditorSeed.liveCountLimit { updateCounts() }
         scheduleCatchUp()
     }
 
@@ -121,7 +121,7 @@ final class EditorTextModel {
         guard caughtUpRevision != revision else { return }
         caughtUpRevision = revision
         if previewText != text { previewText = text }
-        if text.utf16.count > W2EditEditorSeed.liveCountLimit { updateCounts() }
+        if text.utf16.count > EditorSeed.liveCountLimit { updateCounts() }
     }
 
     /// Stops the debounce (the editor went away).

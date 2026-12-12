@@ -14,7 +14,7 @@ struct CommandPaletteView: View {
     @State private var highlighted = 0
     /// Results for the current query + library state. ↑/↓ only move the
     /// highlight; they no longer rebuild every command and re-run body search.
-    @State private var resultsMemo = W2BrowseMemo<ResultsKey, [Command]>()
+    @State private var resultsMemo = SingleSlotMemo<ResultsKey, [Command]>()
 
     /// Everything `results` depends on besides the static command list.
     struct ResultsKey: Equatable {

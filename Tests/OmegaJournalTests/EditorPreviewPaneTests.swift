@@ -37,11 +37,11 @@ struct EditorPreviewPaneTests {
         #expect(preview.resolvedLinkTitles == titles)
         #expect(reader.interactiveTasks && !preview.interactiveTasks)
         // Same cache key shape: an identical style is one render for both panes.
-        W2EditReaderCache.reset()
-        let before = W2EditReaderCache.renderCount
-        _ = W2EditReaderCache.renderSegments("Hi [[alpha]]", style: preview, lineOffset: 0, titlesGeneration: 7)
-        _ = W2EditReaderCache.renderSegments("Hi [[alpha]]", style: preview, lineOffset: 0, titlesGeneration: 7)
-        #expect(W2EditReaderCache.renderCount == before + 1)
+        ReaderCache.reset()
+        let before = ReaderCache.renderCount
+        _ = ReaderCache.renderSegments("Hi [[alpha]]", style: preview, lineOffset: 0, titlesGeneration: 7)
+        _ = ReaderCache.renderSegments("Hi [[alpha]]", style: preview, lineOffset: 0, titlesGeneration: 7)
+        #expect(ReaderCache.renderCount == before + 1)
     }
 
     @Test("the image split is memoised per body")

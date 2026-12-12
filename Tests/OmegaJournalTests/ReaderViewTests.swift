@@ -12,17 +12,17 @@ struct ReaderViewTests {
 
     @Test("the stamp split is memoised per body")
     func bodyPartsMemoised() {
-        W2EditReaderCache.reset()
+        ReaderCache.reset()
         let body = EntryStampCodec.join(stamp: EntryStamp(location: "Lisbon"), rest: "Hello there")
-        func splits(_ b: String) -> Int { W2EditReaderCache.bodyPartsSplits[b.hashValue] ?? 0 }
+        func splits(_ b: String) -> Int { ReaderCache.bodyPartsSplits[b.hashValue] ?? 0 }
         let before = splits(body)
-        let a = W2EditReaderCache.bodyParts(of: body)
-        let b = W2EditReaderCache.bodyParts(of: body)
+        let a = ReaderCache.bodyParts(of: body)
+        let b = ReaderCache.bodyParts(of: body)
         #expect(splits(body) == before + 1)
         #expect(a.rest == "Hello there" && b.rest == a.rest && a.stamp == b.stamp)
         #expect(a.stamp?.location == "Lisbon")
         let otherBefore = splits("Other")
-        _ = W2EditReaderCache.bodyParts(of: "Other")
+        _ = ReaderCache.bodyParts(of: "Other")
         #expect(splits("Other") == otherBefore + 1)
     }
 
@@ -65,7 +65,7 @@ struct ReaderViewTests {
         window.contentView = hosting
         defer { window.contentView = nil; window.close() }
         func scansNow() -> Int { BacklinksPanel.backlinkScans[target.id] ?? 0 }
-        func splitsNow() -> Int { W2EditReaderCache.bodyPartsSplits[current.body.hashValue] ?? 0 }
+        func splitsNow() -> Int { ReaderCache.bodyPartsSplits[current.body.hashValue] ?? 0 }
         #expect(await TestWait.until(timeout: .seconds(5)) { TestHost.settle(window, hosting); return scansNow() > 0 })
         await TestHost.drain(window, hosting)
         // Counters keyed by this entry / body: other suites may render readers

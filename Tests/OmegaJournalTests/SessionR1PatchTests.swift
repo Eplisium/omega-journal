@@ -32,17 +32,17 @@ struct SessionR1PatchTests {
         defer { W2EditEditorTests.tearDown(vm, root) }
         _ = vm.createEntry(title: "Alpha", body: "one")
         vm.stopEditing()
-        let gen = W2EditReaderCache.titleGeneration(vm)
+        let gen = ReaderCache.titleGeneration(vm)
         var edited = try #require(vm.entries.first)
         edited.body = "a different body"
         // A body-only list change: the old per-render hash read `vm.entries`
         // (every id and title), so this observation fired and the reader
         // re-hashed the whole library on its next render.
-        let fired = Self.fires({ _ = W2EditReaderCache.titleGeneration(vm) },
+        let fired = Self.fires({ _ = ReaderCache.titleGeneration(vm) },
                                after: { vm.updateEntry(edited) })
         #expect(!fired, "titleGeneration must not observe the entry lists")
         #expect(vm.entries.first?.body == "a different body")
-        #expect(W2EditReaderCache.titleGeneration(vm) == gen)
+        #expect(ReaderCache.titleGeneration(vm) == gen)
     }
 
     @Test("a title, hidden-flag or lock change still moves the generation and rebuilds the title set")
@@ -51,25 +51,25 @@ struct SessionR1PatchTests {
         defer { W2EditEditorTests.tearDown(vm, root) }
         _ = vm.createEntry(title: "Alpha", body: "one")
         vm.stopEditing()
-        let start = W2EditReaderCache.linkableTitles(vm)
+        let start = ReaderCache.linkableTitles(vm)
         #expect(start.titles.contains("alpha"))
 
         var renamed = try #require(vm.entries.first)
         renamed.title = "Beta"
-        #expect(Self.fires({ _ = W2EditReaderCache.titleGeneration(vm) }, after: { vm.updateEntry(renamed) }))
-        let afterRename = W2EditReaderCache.linkableTitles(vm)
+        #expect(Self.fires({ _ = ReaderCache.titleGeneration(vm) }, after: { vm.updateEntry(renamed) }))
+        let afterRename = ReaderCache.linkableTitles(vm)
         #expect(afterRename.generation != start.generation)
         #expect(afterRename.titles.contains("beta"))
 
         var hidden = renamed
         hidden.isHidden = true
         vm.updateEntry(hidden)
-        #expect(W2EditReaderCache.titleGeneration(vm) != afterRename.generation)
+        #expect(ReaderCache.titleGeneration(vm) != afterRename.generation)
 
         // A lock-state change re-keys the set (masking differs while locked).
-        let beforeLock = W2EditReaderCache.titleGeneration(vm)
+        let beforeLock = ReaderCache.titleGeneration(vm)
         vm.sessionDidChange()
-        #expect(W2EditReaderCache.titleGeneration(vm) != beforeLock)
+        #expect(ReaderCache.titleGeneration(vm) != beforeLock)
     }
 
     @Test("two windows never share a title generation")

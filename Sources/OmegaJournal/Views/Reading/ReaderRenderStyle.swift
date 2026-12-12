@@ -7,7 +7,7 @@ extension MarkdownRenderStyle {
     /// The reader's markdown styling: theme colours, the shared font family
     /// and the editor's text size. The editor's Split/Preview pane uses the
     /// same factory, so the preview looks like the reader and both hit
-    /// `W2EditReaderCache` with the same key shape.
+    /// `ReaderCache` with the same key shape.
     @MainActor
     static func reader(interactiveTasks: Bool, resolvedLinkTitles: Set<String>?, editorFontSize: Double,
                        textFamily: String, legacyFontDesign: String,

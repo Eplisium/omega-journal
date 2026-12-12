@@ -401,7 +401,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         // TextKit 2 explicitly: viewport-based (non-contiguous) layout, so a
         // long entry is never laid out end to end on open or per keystroke.
         // Nothing below may touch `layoutManager` — that silently swaps the
-        // view back to TextKit 1 (see `W2EditTextKit`).
+        // view back to TextKit 1 (see `EditorTextKit`).
         let textView = OmegaTextView(usingTextLayoutManager: true)
         textView.frame = NSRect(origin: .zero, size: contentSize)
         textView.installTextKit1FallbackHook()
@@ -797,7 +797,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
             let length = tv.nsText.length
             let ch = min(max(caret - 1, 0), max(length - 1, 0))
             var rect = CGRect.zero
-            if length > 0, let r = W2EditTextKit.boundingRect(in: tv, characterRange: NSRange(location: ch, length: 1)) {
+            if length > 0, let r = EditorTextKit.boundingRect(in: tv, characterRange: NSRange(location: ch, length: 1)) {
                 rect = r
                 rect.origin.x = caret == 0 ? rect.minX : rect.maxX
             }
@@ -829,7 +829,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
             let ns = tv.nsText
             guard parent.isFocusMode, ns.length > 0 else {
                 if dimmed != nil {
-                    W2EditTextKit.clearDimming(in: tv)
+                    EditorTextKit.clearDimming(in: tv)
                     dimmed = nil
                     focusSweepCount += 1
                 }
@@ -838,9 +838,9 @@ struct MarkdownTextEditor: NSViewRepresentable {
             let active = WritingFocusLogic.paragraphRange(in: ns, caret: tv.selectedRange().location)
             if let dimmed, dimmed.active == active, dimmed.length == ns.length { return }
             focusSweepCount += 1
-            W2EditTextKit.clearDimming(in: tv)
+            EditorTextKit.clearDimming(in: tv)
             let dim = parent.palette.text.withAlphaComponent(0.3)
-            W2EditTextKit.dim(WritingFocusLogic.dimRanges(textLength: ns.length, active: active).filter { $0.length > 0 },
+            EditorTextKit.dim(WritingFocusLogic.dimRanges(textLength: ns.length, active: active).filter { $0.length > 0 },
                               color: dim, in: tv)
             dimmed = (active, ns.length)
         }
@@ -954,7 +954,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         /// Keeps the caret vertically centred (typewriter scrolling).
         func centerCaret(in textView: NSTextView, scrollView: NSScrollView) {
             let caret = textView.selectedRange()
-            guard let rect = W2EditTextKit.boundingRect(in: textView, characterRange: caret) else { return }
+            guard let rect = EditorTextKit.boundingRect(in: textView, characterRange: caret) else { return }
             let clamped = WritingFocusLogic.typewriterOffset(
                 caretMidY: Double(rect.midY + textView.textContainerOrigin.y),
                 viewportHeight: Double(scrollView.contentView.bounds.height),

@@ -3,7 +3,7 @@ import Foundation
 /// Which entries Ask your journal reads. The lists on screen are scoped to
 /// the selected notebook; the panel says so and lets the user widen it
 /// instead of silently answering from one notebook only.
-enum W2EditAskScope: String, CaseIterable, Sendable {
+enum AskScope: String, CaseIterable, Sendable {
     case thisNotebook, allNotebooks
 
     static let storageKey = "askJournal.scope"

@@ -76,7 +76,7 @@ struct EditorView: View {
         self.vm = vm
         self.entry = entry
         // Memoized: SwiftUI runs this init on every parent render.
-        let seed = W2EditEditorSeed.seed(id: entry.id, body: entry.body)
+        let seed = EditorSeed.seed(id: entry.id, body: entry.body)
         _title = State(initialValue: entry.title)
         _textModel = LazyState(wrappedValue: EditorTextModel(seed: seed))
         _mood = State(initialValue: entry.mood)

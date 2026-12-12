@@ -6,7 +6,7 @@ import OmegaJournalCore
 // MARK: - Portable backup controls (Settings › Data & Backups › Backups)
 
 /// User-facing copy for portable backups (pure, tested).
-enum W2DataBackupCopy {
+enum PortableBackupCopy {
     static let portableTitle = "Portable backup"
     static let portableSubtitle = "One file with every entry, attachment, notebook, check-in and setting, locked with a passphrase you choose. Restore it on this or any other Mac."
     static let createTitle = "Create Portable Backup"
@@ -37,7 +37,7 @@ enum W2DataBackupCopy {
     }
 }
 
-struct W2DataPortableBackupSection: View {
+struct PortableBackupSection: View {
     var vm: JournalViewModel
     /// Shows the outcome in the Backups card's status line; `true` = error.
     var report: (String, Bool) -> Void
@@ -56,7 +56,7 @@ struct W2DataPortableBackupSection: View {
     @State private var working = false
 
     var body: some View {
-        SettingsRow(title: W2DataBackupCopy.portableTitle, subtitle: W2DataBackupCopy.portableSubtitle) {
+        SettingsRow(title: PortableBackupCopy.portableTitle, subtitle: PortableBackupCopy.portableSubtitle) {
             HStack(spacing: 8) {
                 Button("Create…") { mode = .create }
                 Button("Restore…") { chooseRestoreFile() }
@@ -79,7 +79,7 @@ struct W2DataPortableBackupSection: View {
 
     private func chooseRestoreFile() {
         let panel = NSOpenPanel()
-        panel.title = W2DataBackupCopy.restoreTitle
+        panel.title = PortableBackupCopy.restoreTitle
         panel.message = "Choose an Omega Journal portable backup (.\(PortableBackup.fileExtension))."
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -90,8 +90,8 @@ struct W2DataPortableBackupSection: View {
 
     private func create(passphrase: String) {
         let panel = NSSavePanel()
-        panel.title = W2DataBackupCopy.createTitle
-        panel.nameFieldStringValue = W2DataBackupCopy.defaultFileName()
+        panel.title = PortableBackupCopy.createTitle
+        panel.nameFieldStringValue = PortableBackupCopy.defaultFileName()
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -102,7 +102,7 @@ struct W2DataPortableBackupSection: View {
             defer { working = false }
             do {
                 let manifest = try await vm.db.createPortableBackup(to: url, passphrase: passphrase)
-                report(W2DataBackupCopy.created(manifest, file: url.lastPathComponent), manifest.missingAttachments > 0)
+                report(PortableBackupCopy.created(manifest, file: url.lastPathComponent), manifest.missingAttachments > 0)
             } catch {
                 report("Portable backup failed: \(error.localizedDescription)", true)
             }
@@ -138,20 +138,20 @@ private struct PassphraseSheet: View {
     @State private var confirm = ""
 
     private var problem: String? {
-        isCreate ? W2DataBackupCopy.createProblem(passphrase: passphrase, confirm: confirm)
+        isCreate ? PortableBackupCopy.createProblem(passphrase: passphrase, confirm: confirm)
                  : (passphrase.isEmpty ? "Enter the backup's passphrase" : nil)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(isCreate ? W2DataBackupCopy.createTitle : W2DataBackupCopy.restoreTitle).font(.headline)
+            Text(isCreate ? PortableBackupCopy.createTitle : PortableBackupCopy.restoreTitle).font(.headline)
             if let fileName { Text(fileName).font(.callout).foregroundStyle(theme.secondaryTextColor) }
             Form {
                 SecureField("Passphrase", text: $passphrase)
                 if isCreate { SecureField("Repeat passphrase", text: $confirm) }
             }
             .formStyle(.columns)
-            Text(isCreate ? W2DataBackupCopy.createFootnote : W2DataBackupCopy.restoreFootnote)
+            Text(isCreate ? PortableBackupCopy.createFootnote : PortableBackupCopy.restoreFootnote)
                 .font(.caption).foregroundStyle(theme.secondaryTextColor)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

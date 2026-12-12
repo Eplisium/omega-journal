@@ -3,7 +3,7 @@ import AppKit
 import OmegaJournalCore
 
 /// Inline image for a `![](omega-attachment://file#w=N)` line: decrypted and
-/// downsampled off the main actor through `W2BrowseThumbnailCache` (capped at
+/// downsampled off the main actor through `ThumbnailCache` (capped at
 /// `maxPixel`, purged when hidden entries lock), never the full-size photo.
 struct InlineAttachmentImage: View {
     let attachment: Attachment?
@@ -25,7 +25,7 @@ struct InlineAttachmentImage: View {
 
     var body: some View {
         // A cached image draws on the first frame (no placeholder, no jump).
-        let image = loaded ?? attachment.flatMap { W2BrowseThumbnailCache.shared.cached(id: $0.id, maxPixel: Self.maxPixel) }
+        let image = loaded ?? attachment.flatMap { ThumbnailCache.shared.cached(id: $0.id, maxPixel: Self.maxPixel) }
         Group {
             if let image {
                 GeometryReader { geo in
@@ -75,7 +75,7 @@ struct InlineAttachmentImage: View {
 
     private func load() async {
         guard let attachment else { return }
-        let cache = W2BrowseThumbnailCache.shared
+        let cache = ThumbnailCache.shared
         if let hit = cache.cached(id: attachment.id, maxPixel: Self.maxPixel) { loaded = hit; return }
         failed = false
         let image = await cache.thumbnail(for: attachment, in: db, maxPixel: Self.maxPixel, isHidden: isHidden)

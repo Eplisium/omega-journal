@@ -133,7 +133,7 @@ struct SidebarView: View {
             Divider().opacity(0.25)
             SidebarFooter(vm: vm, selection: $selection)
         }
-        .background(W2BrowseSidebarBackground(tint: theme.sidebarColor))
+        .background(SidebarBackground(tint: theme.sidebarColor))
         .sheet(item: $smartFolderDraft) { draft in
             SmartFolderEditor(vm: vm, folder: draft) { saved in
                 if let saved { selection = .smartFolder(saved.id) }

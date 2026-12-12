@@ -7,7 +7,7 @@ import SwiftUI
 /// theme tint, so the hand-drawn sidebar picks up the desktop like a native
 /// `List(.sidebar)` while keeping each theme's colour. Reduce Transparency
 /// (or Increase Contrast) gets the solid theme colour, as before.
-struct W2BrowseSidebarBackground: View {
+struct SidebarBackground: View {
     let tint: Color
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -22,7 +22,7 @@ struct W2BrowseSidebarBackground: View {
         let opacity = Self.tintOpacity(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
         ZStack {
             if opacity < 1 {
-                W2BrowseVisualEffect(material: .sidebar)
+                SidebarVisualEffect(material: .sidebar)
             }
             tint.opacity(opacity)
         }
@@ -32,7 +32,7 @@ struct W2BrowseSidebarBackground: View {
 }
 
 /// `NSVisualEffectView` blending behind the window.
-struct W2BrowseVisualEffect: NSViewRepresentable {
+struct SidebarVisualEffect: NSViewRepresentable {
     let material: NSVisualEffectView.Material
 
     func makeNSView(context: Context) -> NSVisualEffectView {

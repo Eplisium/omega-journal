@@ -78,9 +78,9 @@ struct W2EditPrivacyReaderTests {
 
     @Test("the Ask panel says which notebooks it searches", .lockState)
     func askScopeCopy() {
-        #expect(W2EditAskScope.privacyLine(includesHidden: false).contains("never"))
-        #expect(W2EditAskScope.privacyLine(includesHidden: true).contains("unlocked"))
-        #expect(W2EditAskScope(rawValue: "allNotebooks") == .allNotebooks)
+        #expect(AskScope.privacyLine(includesHidden: false).contains("never"))
+        #expect(AskScope.privacyLine(includesHidden: true).contains("unlocked"))
+        #expect(AskScope(rawValue: "allNotebooks") == .allNotebooks)
     }
 
     @Test("All notebooks reads every notebook even when the lists are scoped to one")
@@ -142,17 +142,17 @@ struct W2EditPrivacyReaderTests {
 
     @Test("re-rendering the same body reuses the parsed segments")
     func readerRenderCache() {
-        W2EditReaderCache.reset()
+        ReaderCache.reset()
         let style = MarkdownRenderStyle(resolvedLinkTitles: ["a"])
-        let before = W2EditReaderCache.renderCount
+        let before = ReaderCache.renderCount
         let text = "# Title\n\nSome *text* and [[a]].\n\n- one\n- two"
-        let first = W2EditReaderCache.renderSegments(text, style: style, lineOffset: 0, titlesGeneration: 1)
-        for _ in 0..<10 { _ = W2EditReaderCache.renderSegments(text, style: style, lineOffset: 0, titlesGeneration: 1) }
-        #expect(W2EditReaderCache.renderCount == before + 1)
+        let first = ReaderCache.renderSegments(text, style: style, lineOffset: 0, titlesGeneration: 1)
+        for _ in 0..<10 { _ = ReaderCache.renderSegments(text, style: style, lineOffset: 0, titlesGeneration: 1) }
+        #expect(ReaderCache.renderCount == before + 1)
         #expect(first.count == MarkdownRenderer.renderSegments(text, style: style).count)
-        _ = W2EditReaderCache.renderSegments(text, style: style, lineOffset: 0, titlesGeneration: 2)
-        _ = W2EditReaderCache.renderSegments(text + "!", style: style, lineOffset: 0, titlesGeneration: 2)
-        #expect(W2EditReaderCache.renderCount == before + 3)
+        _ = ReaderCache.renderSegments(text, style: style, lineOffset: 0, titlesGeneration: 2)
+        _ = ReaderCache.renderSegments(text + "!", style: style, lineOffset: 0, titlesGeneration: 2)
+        #expect(ReaderCache.renderCount == before + 3)
     }
 
     @Test("the link-title set is rebuilt only when titles change, not when bodies do")
@@ -161,29 +161,29 @@ struct W2EditPrivacyReaderTests {
         defer { W2EditEditorTests.tearDown(vm, root) }
         _ = vm.createEntry(title: "Linked", body: "x")
         vm.flushPendingSave()
-        let builds = W2EditReaderCache.titleBuildCount
-        let first = W2EditReaderCache.linkableTitles(vm)
+        let builds = ReaderCache.titleBuildCount
+        let first = ReaderCache.linkableTitles(vm)
         #expect(first.titles.contains("linked"))
         var e = try #require(vm.editingEntry)
         e.body = "changed body"
         vm.autoSave(e)
         vm.flushPendingSave()
-        #expect(W2EditReaderCache.linkableTitles(vm).generation == first.generation)
-        #expect(W2EditReaderCache.titleBuildCount == builds + 1)
+        #expect(ReaderCache.linkableTitles(vm).generation == first.generation)
+        #expect(ReaderCache.titleBuildCount == builds + 1)
         e.title = "Renamed"
         vm.autoSave(e)
         vm.flushPendingSave()
-        #expect(W2EditReaderCache.linkableTitles(vm).titles.contains("renamed"))
-        #expect(W2EditReaderCache.titleBuildCount == builds + 2)
+        #expect(ReaderCache.linkableTitles(vm).titles.contains("renamed"))
+        #expect(ReaderCache.titleBuildCount == builds + 2)
     }
 
     @Test("the editor seed (split + counts) is memoized per entry body")
     func editorSeedMemo() {
         let body = "one two three"
-        let before = W2EditEditorSeed.computeCount
-        let a = W2EditEditorSeed.seed(id: "w2-seed", body: body)
-        for _ in 0..<5 { _ = W2EditEditorSeed.seed(id: "w2-seed", body: body) }
-        #expect(W2EditEditorSeed.computeCount == before + 1)
+        let before = EditorSeed.computeCount
+        let a = EditorSeed.seed(id: "w2-seed", body: body)
+        for _ in 0..<5 { _ = EditorSeed.seed(id: "w2-seed", body: body) }
+        #expect(EditorSeed.computeCount == before + 1)
         #expect(a.words == 3 && a.characters == 13 && a.rest == body)
     }
 
@@ -239,12 +239,12 @@ struct W2EditPrivacyReaderTests {
                                         controller: MarkdownEditorController())
         let (_, tv) = MarkdownTextEditor.makeScrollableTextView()
         tv.string = "# Hi\n\nSome text."
-        #expect(W2EditTextKit.usesTextKit2(tv))
+        #expect(EditorTextKit.usesTextKit2(tv))
         let c = MarkdownTextEditor.Coordinator(editor)
         if let storage = tv.textStorage { c.highlightNow(storage) }
         c.applyFocusDimming(to: tv)
-        _ = W2EditTextKit.boundingRect(in: tv, characterRange: NSRange(location: 2, length: 0))
-        #expect(W2EditTextKit.usesTextKit2(tv), "something read layoutManager and forced TextKit 1")
+        _ = EditorTextKit.boundingRect(in: tv, characterRange: NSRange(location: 2, length: 0))
+        #expect(EditorTextKit.usesTextKit2(tv), "something read layoutManager and forced TextKit 1")
     }
 
     @Test("a keystroke in a 50,000-word entry restyles one paragraph, fast, with no fence scan")

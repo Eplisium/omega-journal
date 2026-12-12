@@ -9,7 +9,7 @@ import Observation
 /// re-ran its body and every one of ~180 cells on each mouse move.
 @MainActor
 @Observable
-final class W2BrowseHeatmapFocus {
+final class HeatmapFocus {
     var hovered: Date?
     var selected: Date?
     /// Perf seam: how often the heatmap grid's `body` ran. Not observed, so
@@ -51,7 +51,7 @@ final class W2BrowseHeatmapFocus {
 }
 
 /// Grid coordinates of each day cell (week column, weekday row).
-enum W2BrowseHeatmapLayout {
+enum HeatmapLayout {
     struct Slot: Equatable {
         let week: Int
         let day: Int
@@ -70,9 +70,9 @@ enum W2BrowseHeatmapLayout {
 
 /// Reads an observable in ITS OWN body, so changes re-render only this
 /// wrapper's content — not the parent that built it.
-struct W2BrowseFocusReader<Content: View>: View {
-    let focus: W2BrowseHeatmapFocus
-    @ViewBuilder let content: (W2BrowseHeatmapFocus) -> Content
+struct HeatmapFocusReader<Content: View>: View {
+    let focus: HeatmapFocus
+    @ViewBuilder let content: (HeatmapFocus) -> Content
 
     var body: some View { content(focus) }
 }

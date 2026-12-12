@@ -176,7 +176,7 @@ struct CalendarView: View {
     private var workspaceControls: some View {
         OJGlassGroup(spacing: 12) {
         HStack(spacing: 12) {
-            W2BrowseSegmentedControl(label: "Calendar display", options: DisplayMode.allCases,
+            OmegaSegmentedControl(label: "Calendar display", options: DisplayMode.allCases,
                                      selection: $displayMode, title: \.rawValue)
 
             monthNavigator
@@ -185,7 +185,7 @@ struct CalendarView: View {
 
             // A labelled button + graphical picker instead of the raw
             // "11/29/2026" stepper field that matched nothing around it.
-            W2BrowseGoToDateButton(selection: dayJumpBinding)
+            GoToDateButton(selection: dayJumpBinding)
         }
         }
         // Never let the controls squeeze: with the labels locked to their ideal

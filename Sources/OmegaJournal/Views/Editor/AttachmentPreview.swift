@@ -2,7 +2,7 @@ import Foundation
 
 /// Opening attachments without holding plaintext longer than needed: delayed
 /// removal of the decrypted temp copies handed to external apps. (Thumbnails
-/// go through `W2BrowseThumbnailCache`: off the main actor, purged on lock.)
+/// go through `ThumbnailCache`: off the main actor, purged on lock.)
 enum AttachmentPreview {
 
     // MARK: Temp copies

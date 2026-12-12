@@ -68,7 +68,7 @@ struct EntryRow: View {
                 if density != .compact, let att = thumbnailAttachment {
                     // Async + downsampled + cached off the main actor (was a
                     // full decrypt/decode in body on every redraw).
-                    W2BrowseAttachmentThumbnail(attachment: att, db: vm.db,
+                    AttachmentThumbnail(attachment: att, db: vm.db,
                                                 side: OmegaTheme.scaled(density == .cards ? 64 : 44),
                                                 isHidden: entry.isHidden)
                 }

@@ -20,7 +20,7 @@ struct MonthChevronButton: View {
             Image(systemName: systemName)
                 .font(OmegaTheme.font(.caption, .semibold))
                 .foregroundStyle(theme.accentColor)
-                .frame(width: OmegaTheme.scaled(36), height: OmegaTheme.scaled(W2BrowseCalendarHeader.controlHeight))
+                .frame(width: OmegaTheme.scaled(36), height: OmegaTheme.scaled(CalendarHeader.controlHeight))
                 .background(
                     Circle()
                         .fill(theme.accentColor.opacity(isHovered ? 0.16 : 0))
@@ -55,7 +55,7 @@ struct PillActionButton: View {
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, OmegaTheme.Spacing.l)
-                .frame(height: OmegaTheme.scaled(W2BrowseCalendarHeader.controlHeight))
+                .frame(height: OmegaTheme.scaled(CalendarHeader.controlHeight))
                 .ojGlass(.toolbarControl, in: Capsule(), interactive: true) {
                     $0.background(Capsule().fill(theme.accentColor.opacity(isHovered ? 0.22 : 0.14)))
                 }

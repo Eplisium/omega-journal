@@ -12,8 +12,8 @@ import Foundation
 /// A generic struct over a NON-generic box on purpose: Swift 6.3.3's optimizer
 /// (Xcode 26.6) segfaults in EarlyPerfInliner on the deinit of a generic class
 /// holding `Key?`/`Value?`, which broke the release build in CI.
-struct W2BrowseMemo<Key: Equatable, Value> {
-    private let box = W2BrowseMemoBox()
+struct SingleSlotMemo<Key: Equatable, Value> {
+    private let box = SingleSlotMemoBox()
 
     init() {}
 
@@ -37,8 +37,8 @@ struct W2BrowseMemo<Key: Equatable, Value> {
     }
 }
 
-/// Type-erased storage for `W2BrowseMemo`.
-final class W2BrowseMemoBox {
+/// Type-erased storage for `SingleSlotMemo`.
+final class SingleSlotMemoBox {
     var key: Any?
     var value: Any?
     var builds = 0

@@ -43,7 +43,7 @@ struct EditorPreviewPane: View, Equatable {
                         .font(OmegaTheme.font(.body))
                         .foregroundStyle(theme.secondaryTextColor)
                 } else {
-                    let link = W2EditReaderCache.linkableTitles(vm)
+                    let link = ReaderCache.linkableTitles(vm)
                     MarkdownBodyView(markdown: markdown,
                                      style: .reader(interactiveTasks: false, resolvedLinkTitles: link.titles,
                                                     editorFontSize: vm.editorFontSize, textFamily: textFamilyRaw,
