@@ -16,7 +16,7 @@ struct ReflectionWorkspaceView: View {
             case .map:
                 EntryMapView(vm: vm)
             case .insights:
-                InsightsView(vm: vm)
+                InsightsWorkspaceView(vm: vm)
             case .onThisDay:
                 OnThisDayView(
                     vm: vm,

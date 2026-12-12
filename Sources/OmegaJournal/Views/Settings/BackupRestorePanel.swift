@@ -304,9 +304,7 @@ struct ReviewRemindersPanel: View {
     }
 }
 
-/// Settings version of the Today review card, drawn as a regular settings card
-/// (the shared `ReviewCard` uses the large dashboard header, which looked out of
-/// place between settings cards).
+/// One-click weekly / monthly review, drawn as a regular settings card.
 struct PeriodicReviewPanel: View {
     var vm: JournalViewModel
     private let theme = ThemeManager.shared

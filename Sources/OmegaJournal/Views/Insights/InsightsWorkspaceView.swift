@@ -12,7 +12,6 @@ import OmegaJournalCore
 /// open entries directly — all through the shared drill-through sheet.
 struct InsightsWorkspaceView: View {
     var vm: JournalViewModel
-    private let biometricAuth = BiometricAuth.shared
 
     var body: some View {
         // Derive everything once per render; the content reads stored values.
