@@ -19,8 +19,6 @@ final class JournalViewModel {
     /// Bumped on every change to `entries`; a background search compares it
     /// before publishing so it never shows results for an older library.
     @ObservationIgnored var entriesRevision = 0
-    /// Bumped by every search run; only the newest may publish.
-    @ObservationIgnored var searchGeneration = 0
     /// Sidebar badge counts of active entries, computed once per change of
     /// `entries` (and at midnight) instead of filtering the whole library on
     /// every sidebar render; assigned only when a count changed, so an edit
@@ -44,20 +42,24 @@ final class JournalViewModel {
     private static var linkTitlesCounter = 0
     var templates: [EntryTemplate] = []
     var allTags: [(tag: String, count: Int)] = []
-    /// Search results are intentionally separate from the active-library snapshot so
-    /// Calendar, sidebar counts, goals, and Insights never become search-dependent.
-    var searchResults: [JournalEntry]?
 
-    // Selection & editing
-    var selectedEntryId: String?
+    // State clusters (`JournalViewModel+StateClusters`): their members forward
+    // under the old names (`selectedEntryId`, `toast`, `searchText`, …).
+    /// Selection, toast, command palette, bulk selection (this window only).
+    @ObservationIgnored let windowUI = WindowUIState()
+    /// Search text, results, recent searches and stale-result bookkeeping.
+    @ObservationIgnored let searchSession = SearchSession()
+    /// Insights period/visibility and the reflective caches.
+    @ObservationIgnored let reflectionScope = ReflectionScope()
+
+    // Editing
     /// The open editor (entry id, draft markers, Zen, mode, save indicator);
     /// `editingEntryId`, `newDraftId`, `isZenMode`, `editorMode` and
     /// `saveState` forward to it (`JournalViewModel+Editor`). Every path that
     /// closes the editor goes through `editor.close(_:)`.
     @ObservationIgnored let editor: EditorSession
 
-    // Search & filtering
-    var searchText: String = ""
+    // Sorting & filtering
     /// Persisted on every real change once `init` finishes (see
     /// `persistsViewState`); loading the saved value never writes it back.
     var sortOrder: SortOrder = .dateDesc {
@@ -95,7 +97,6 @@ final class JournalViewModel {
     var tagColors: [String: String] = [:]
     var smartFolders: [SmartFolder] = []
     var smartFolderCounts: [String: Int] = [:]
-    var recentSearches: [String] = []
     var journalCounts: [String: Int] = [:]
     var tagTree: [TagNode] = []
     /// Set when part of the journal could not be read (fixed wording, never
@@ -112,7 +113,7 @@ final class JournalViewModel {
     /// before the notification arrives changes nothing on screen.
     @ObservationIgnored var tagCountsDerivedLocked: Bool?
     @ObservationIgnored var organizationDerivedLocked: Bool?
-    @ObservationIgnored var searchDerivedLocked: Bool?
+    // (`searchDerivedLocked` lives on `searchSession`.)
     #if DEBUG
     /// Test seam for `isSessionUnlocked` (nil = follow the injected `auth`).
     /// Like the real session, a change is only applied by `sessionDidChange()`
@@ -120,26 +121,11 @@ final class JournalViewModel {
     @ObservationIgnored var sessionUnlockedOverride: Bool?
     #endif
 
-    // Reflection scope
-    var analyticsPeriod: AnalyticsPeriod = .thirtyDays
-    var analyticsVisibility: AnalyticsVisibility = .visibleOnly
-    /// Recent Insights theme results (see `InsightsThemeCache`). Written from
-    /// a view task, never read by a view body, so it stays untracked.
-    @ObservationIgnored var insightsThemeCache = InsightsThemeCache()
-
-    // UI state
-    var showCommandPalette = false
     /// Requests for this model's window only (menu commands, palette, quick
     /// actions → its views). See `WindowRequests`.
     @ObservationIgnored let windowRequests = WindowRequests()
-    var toast: Toast?
-
-    /// Set of entry ids selected for bulk actions (multi-select mode in the list).
-    var bulkSelection: Set<String> = []
-    var isBulkSelecting = false
 
     let db: DatabaseManager
-    @ObservationIgnored var searchDebounce: Task<Void, Never>?
     /// The autosave state machine (pending snapshot, debounce, failed
     /// snapshots, write path). The members below forward to it under their
     /// historical names so callers and tests are unchanged.
@@ -172,9 +158,6 @@ final class JournalViewModel {
     /// False until `init` finishes, so loading saved view state never
     /// re-persists it (the Combine sinks this replaces used `dropFirst`).
     @ObservationIgnored var persistsViewState = false
-    /// Distinct writing days, cached against a cheap fingerprint so keystroke-driven
-    /// `entries` updates don't redo calendar math (see `writingDays`).
-    @ObservationIgnored var writingDaysCache: (key: [Double], days: Set<Date>)?
 
     typealias EditorMode = EditorSession.EditorMode
 
