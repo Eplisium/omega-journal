@@ -500,7 +500,7 @@ struct DataHardeningKeyMirrorTests {
 // MARK: - DATA-6
 
 @Suite("Data: failed key lookups are remembered briefly (DATA-6)")
-struct DataHardeningKeyFailureCacheTests {
+nonisolated struct DataHardeningKeyFailureCacheTests {
     struct Locked: Error {}
 
     @Test("a failed lookup is not retried on every row, and is retried after the interval")
@@ -515,9 +515,12 @@ struct DataHardeningKeyFailureCacheTests {
             return key
         }
         // Launch with the keychain locked: first row asks, the next 999 don't.
+        // (A plain loop: 1000 #expect(throws:) calls cost seconds of macro overhead.)
+        var lockedRows = 0
         for _ in 0..<1000 {
-            #expect(throws: Locked.self) { try JournalCrypto.resolveKey(failures: &cache, now: 100, load: load) }
+            do { _ = try JournalCrypto.resolveKey(failures: &cache, now: 100, load: load) } catch is Locked { lockedRows += 1 }
         }
+        #expect(lockedRows == 1000)
         #expect(calls == 1)
         // Still within the window a moment later.
         #expect(throws: Locked.self) { try JournalCrypto.resolveKey(failures: &cache, now: 104.9, load: load) }

@@ -10,7 +10,7 @@ import OmegaJournalShared
 /// `.atEnd` with nothing ahead of `now` makes WidgetKit ask again right away,
 /// over and over, for the same "Open the app to sync" card.
 @Suite("Widget timeline reload policy")
-struct WidgetTimelinePolicyTests {
+nonisolated struct WidgetTimelinePolicyTests {
     static let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "America/New_York")!

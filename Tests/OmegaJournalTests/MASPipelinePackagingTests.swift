@@ -8,7 +8,7 @@ import Foundation
 /// one-time sandbox container migration. Pure file parsing: no certificates needed, so it
 /// runs on the GitHub macOS runners.
 @Suite("MAS pipeline packaging files", .tags(.tooling), .skippedUnderThreadSanitizer)
-struct MASPipelinePackagingTests {
+nonisolated struct MASPipelinePackagingTests {
 
     /// Repo root, found from this file's location (Tests/OmegaJournalTests/<file>).
     static let repoRoot = URL(fileURLWithPath: #filePath)

@@ -6,7 +6,7 @@ import Testing
 // Journal's HTML export (Cocoa-written `<p class="p1"><span class="s1">`
 // paragraphs inside `.bodyText`, `.pageHeader`, `.title`, `.assetGrid`).
 
-enum W1IntJournalFixture {
+nonisolated enum W1IntJournalFixture {
     static let style = """
     <style type="text/css">
     p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 17.0px '.AppleSystemUIFont'}
@@ -33,7 +33,7 @@ enum W1IntJournalFixture {
 }
 
 @Suite("W1Int Apple Journal HTML")
-struct W1IntAppleJournalHTMLTests {
+nonisolated struct W1IntAppleJournalHTMLTests {
     @Test func parsesForgivingMarkup() {
         let doc = AppleJournalHTML.parse("<div class=a><p>One<p>Two &amp; <b>three</div><!-- c --><script>if (a < b) {}</script>tail &lt;x&gt; &#x1F600;")
         let ps = doc.descendants { $0.name == "p" }
@@ -102,7 +102,7 @@ struct W1IntAppleJournalHTMLTests {
 }
 
 @Suite("W1Int Apple Journal pages")
-struct W1IntAppleJournalPageTests {
+nonisolated struct W1IntAppleJournalPageTests {
     @Test func parsesHeaderTitleBodyAndAssets() {
         let html = W1IntJournalFixture.page(body: #"<p class="p1"><span class="s1">Hello</span> world</p>"#, assets: """
         <div class="assetGrid">
@@ -185,7 +185,7 @@ struct W1IntAppleJournalPageTests {
 }
 
 @Suite("W1Int Apple Journal records")
-struct W1IntAppleJournalRecordTests {
+nonisolated struct W1IntAppleJournalRecordTests {
     static var utc: Calendar {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
@@ -286,7 +286,7 @@ struct W1IntAppleJournalRecordTests {
 }
 
 @Suite("W1Int Apple Journal zip")
-struct W1IntAppleJournalZipTests {
+nonisolated struct W1IntAppleJournalZipTests {
     @Test func readsBackOurOwnZip() throws {
         var w = EPUBZipWriter()
         let big = Data(String(repeating: "journal ", count: 2_000).utf8)

@@ -3,7 +3,7 @@ import Testing
 @testable import OmegaJournalCore
 
 @Suite("Theme contrast and presets")
-struct ThemeTests {
+nonisolated struct ThemeTests {
     @Test func contrastExtremes() {
         #expect(abs(ContrastChecker.ratio(.black, .white) - 21) < 0.001)
         #expect(abs(ContrastChecker.ratio(.white, .white) - 1) < 0.001)

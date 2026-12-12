@@ -2,7 +2,7 @@ import Testing
 import OmegaJournalCore
 
 @Suite("Markdown plain preview")
-struct MarkdownPlainPreviewTests {
+nonisolated struct MarkdownPlainPreviewTests {
     @Test("headings, bullets, tasks and quotes lose their syntax")
     func blocks() {
         let md = """

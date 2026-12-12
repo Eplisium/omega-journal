@@ -3,7 +3,7 @@ import Foundation
 @testable import OmegaJournalCore
 
 @Suite("Writing: slash commands")
-struct SlashCommandTests {
+nonisolated struct SlashCommandTests {
     @Test func triggersAtLineStartAndAfterSpace() {
         #expect(SlashCommands.context(in: "/", caret: 1)?.query == "")
         #expect(SlashCommands.context(in: "hello /he", caret: 9)?.query == "he")
@@ -52,7 +52,7 @@ struct SlashCommandTests {
 }
 
 @Suite("Writing: wiki completion edit")
-struct WikiCompletionEditTests {
+nonisolated struct WikiCompletionEditTests {
     @Test func consumesAutoPairedClosers() {
         let text = "see [[Tri]] now"
         let ctx = MarkdownLogic.wikiCompletionContext(in: text, caret: 8)!
@@ -71,7 +71,7 @@ struct WikiCompletionEditTests {
 }
 
 @Suite("Writing: focus logic")
-struct WritingFocusTests {
+nonisolated struct WritingFocusTests {
     @Test func clamps() {
         #expect(WritingFocusLogic.clampedLineHeight(0) == WritingFocusLogic.defaultLineHeight)
         #expect(WritingFocusLogic.clampedLineHeight(9) == 2.2)
@@ -104,7 +104,7 @@ struct WritingFocusTests {
 }
 
 @Suite("Writing: session, goal ring, sprint")
-struct WritingSessionTests {
+nonisolated struct WritingSessionTests {
     @Test func sprint() {
         let t0 = Date(timeIntervalSince1970: 1000)
         #expect(WritingSprint(minutes: 15, startedAt: t0, startWords: 0) == nil)
@@ -131,7 +131,7 @@ struct WritingSessionTests {
 }
 
 @Suite("Writing: revision policy")
-struct RevisionPolicyTests {
+nonisolated struct RevisionPolicyTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
 
@@ -182,7 +182,7 @@ struct RevisionPolicyTests {
 }
 
 @Suite("Writing: text diff")
-struct TextDiffTests {
+nonisolated struct TextDiffTests {
     @Test func basics() {
         #expect(TextDiff.lines(old: "a\nb", new: "a\nb").allSatisfy { $0.kind == .same })
         let d = TextDiff.lines(old: "a\nb\nc", new: "a\nB\nc\nd")
@@ -205,7 +205,7 @@ struct TextDiffTests {
 }
 
 @Suite("Writing: template expander")
-struct TemplateExpanderTests {
+nonisolated struct TemplateExpanderTests {
     var ctx: TemplateContext {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
         return TemplateContext(date: Date(timeIntervalSince1970: 1_767_268_800), // 2026-01-01 12:00 UTC (Thursday)
@@ -239,7 +239,7 @@ struct TemplateExpanderTests {
 }
 
 @Suite("Writing: media helpers")
-struct WritingMediaTests {
+nonisolated struct WritingMediaTests {
     @Test func imageRefsRoundTrip() {
         let md = ImageRefs.markdown(alt: "my [pic]", filename: "Pasted image 1.png", width: 480)
         #expect(md == "![my pic](omega-attachment://Pasted%20image%201.png#w=480)")

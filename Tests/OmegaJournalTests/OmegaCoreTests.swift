@@ -7,7 +7,7 @@ import Testing
 // MARK: - FTS sanitization
 
 @Suite("FTS query sanitization")
-struct FTSSanitizationTests {
+nonisolated struct FTSSanitizationTests {
 
     /// The original bug: these all threw `OperationalError` when passed raw to
     /// FTS5 MATCH. They must now produce a valid, quoted expression.
@@ -49,7 +49,7 @@ struct FTSSanitizationTests {
 // MARK: - Markdown import
 
 @Suite("Markdown import parsing")
-struct MarkdownImportTests {
+nonisolated struct MarkdownImportTests {
 
     @Test("a leading H1 becomes the title and is removed from the body")
     func h1BecomesTitle() {
@@ -101,7 +101,7 @@ struct MarkdownImportTests {
 // MARK: - Command palette
 
 @Suite("Command palette fuzzy matching")
-struct FuzzyMatchTests {
+nonisolated struct FuzzyMatchTests {
 
     @Test("a subsequence matches; a non-subsequence does not")
     func subsequenceSemantics() {
@@ -156,7 +156,7 @@ struct FuzzyMatchTests {
 // MARK: - Markdown formatting commands
 
 @Suite("Line prefix commands")
-struct LinePrefixTests {
+nonisolated struct LinePrefixTests {
 
     @Test("a prefix is applied to every line in the block")
     func appliesToAllLines() {

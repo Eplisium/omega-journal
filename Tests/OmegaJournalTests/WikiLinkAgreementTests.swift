@@ -7,7 +7,7 @@ import Testing
 /// (`MarkdownLogic.wikiLinks` / `codeBlockRanges`), so they agree on every
 /// body — including CommonMark fence edge cases the old `stripCode` got wrong.
 @Suite("Wiki link agreement")
-struct WikiLinkAgreementTests {
+nonisolated struct WikiLinkAgreementTests {
     nonisolated static let bodies: [String] = [
         "Plain [[Alpha]] and [[Beta|the b]].",
         "```\n[[InFence]]\n```\n[[After]]",

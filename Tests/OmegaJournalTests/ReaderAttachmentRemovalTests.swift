@@ -4,7 +4,7 @@ import Testing
 /// Wave 2 Editor track: reader attachment removal is permanent, so it is
 /// confirmed and never offered for trashed or locked entries.
 @Suite("Reader attachment removal")
-struct ReaderAttachmentRemovalTests {
+nonisolated struct ReaderAttachmentRemovalTests {
     @Test("removal is offered only for live, unlocked entries")
     func canRemove() {
         #expect(EditorReaderAttachmentPolicy.canRemove(isTrash: false, isContentLocked: false))

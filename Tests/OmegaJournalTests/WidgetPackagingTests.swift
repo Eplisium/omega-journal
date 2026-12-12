@@ -5,7 +5,7 @@ import Testing
 /// value here builds fine and fails only on a user's Mac (widget never loads,
 /// intents never show in Shortcuts), so it is pinned down as files.
 @Suite("Widget and intents packaging files", .tags(.tooling), .skippedUnderThreadSanitizer)
-struct WidgetPackagingTests {
+nonisolated struct WidgetPackagingTests {
     static let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 

@@ -5,7 +5,7 @@ import Testing
 /// against a throwaway git repo with a stub `gh`, the cask template renders,
 /// dSYMs are archived by both release pipelines, and the repo ships no cruft.
 @Suite("Release preflight, cask bump and repo hygiene", .serialized, .tags(.tooling), .skippedUnderThreadSanitizer)
-struct W2EngReleaseToolingTests {
+nonisolated struct W2EngReleaseToolingTests {
     static let repoRoot: URL = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 

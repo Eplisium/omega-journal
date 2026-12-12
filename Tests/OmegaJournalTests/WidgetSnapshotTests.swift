@@ -7,7 +7,7 @@ import OmegaJournalShared
 /// database (into the App Group container), so these tests pin down exactly
 /// what it may contain: counts, streak, prompt and a date. Never text.
 @Suite("Widget snapshot model")
-struct WidgetSnapshotTests {
+nonisolated struct WidgetSnapshotTests {
     static let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "America/New_York")!
@@ -187,7 +187,7 @@ struct WidgetSnapshotTests {
 }
 
 @Suite("Widget links and App Group policy")
-struct WidgetLinkTests {
+nonisolated struct WidgetLinkTests {
     @Test("routes round-trip through their URLs")
     func roundTrip() {
         for link in OmegaJournalLink.allCases {

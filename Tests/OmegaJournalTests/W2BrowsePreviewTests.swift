@@ -4,7 +4,7 @@ import OmegaJournalCore
 /// List-row / Today-card previews: one line of prose that keeps block
 /// boundaries instead of running headings, tasks and paragraphs together.
 @Suite("W2 browse · Markdown row preview")
-struct W2BrowsePreviewTests {
+nonisolated struct W2BrowsePreviewTests {
     @Test("headings lead their first block; paragraphs and items are separated")
     func headingsAndBlocks() {
         let md = """

@@ -4,7 +4,7 @@ import Testing
 
 /// Smart Insights maths in Core, over plain records with an injected calendar.
 @Suite("Smart Insights statistics (Core)")
-struct SmartInsightsStatsTests {
+nonisolated struct SmartInsightsStatsTests {
     static var utc: Calendar { CheckinStatsTests.cal }
     static func d(_ y: Int, _ m: Int, _ day: Int, hour: Int = 12, calendar: Calendar = utc) -> Date {
         calendar.date(from: DateComponents(year: y, month: m, day: day, hour: hour))!

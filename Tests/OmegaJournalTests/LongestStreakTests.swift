@@ -4,7 +4,7 @@ import Testing
 
 /// core-2: the longest daily streak can never be shorter than the current one.
 @Suite("Longest streak keeps days since the previous miss")
-struct LongestStreakTests {
+nonisolated struct LongestStreakTests {
     static func cal(_ tz: String) -> Calendar {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: tz)!

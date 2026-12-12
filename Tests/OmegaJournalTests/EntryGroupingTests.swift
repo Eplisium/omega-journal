@@ -3,7 +3,7 @@ import Testing
 import OmegaJournalCore
 
 @Suite("Entry grouping")
-struct EntryGroupingTests {
+nonisolated struct EntryGroupingTests {
     private var cal: Calendar {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!
