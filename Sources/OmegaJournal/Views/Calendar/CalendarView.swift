@@ -351,6 +351,11 @@ struct CalendarView: View {
 
     // MARK: - Agenda mode
 
+    private func agendaCard(_ snap: CalendarMonthSnapshot) -> some View {
+        CalendarAgendaCard(snapshot: snap, monthTitle: monthTitle, selectedDay: selectedDay, calendar: calendar,
+                           onSelectDay: selectDay, onOpen: openEntry)
+    }
+
     private func agendaWorkspace(_ snap: CalendarMonthSnapshot) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: OmegaTheme.Spacing.lg) {
@@ -367,178 +372,14 @@ struct CalendarView: View {
         }
     }
 
-    /// Agenda lists writing days only; an empty selected day is described
-    /// once, by the inspector, instead of again inside the agenda.
-    private func agendaCard(_ snap: CalendarMonthSnapshot) -> some View {
-        let days = snap.writingDays
-        return VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Agenda")
-                        .font(OmegaTheme.font(.bodyLarge, .semibold))
-                        .foregroundColor(theme.titleTextColor)
-                    Text("Writing days in \(monthTitle).")
-                        .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
-                }
-                Spacer()
-                Text("\(days.count) \(days.count == 1 ? "day" : "days")")
-                    .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.secondaryTextColor)
-            }
-
-            if days.isEmpty {
-                agendaEmptyState
-            } else {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    ForEach(days, id: \.self) { day in
-                        agendaDaySection(day, entries: snap.entries(on: day, calendar: calendar))
-                    }
-                }
-            }
-        }
-        .padding(OmegaTheme.Spacing.lg)
-        .ojPanel(fill: 0.45)
-    }
-
-    private var agendaEmptyState: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(OmegaTheme.font(.title, .light))
-                .foregroundColor(theme.secondaryTextColor)
-            Text("No writing days in \(monthTitle).")
-                .font(OmegaTheme.font(.caption, .medium))
-                .foregroundColor(theme.titleTextColor)
-            Text("Pick a day and use New Entry in the inspector to start one.")
-                .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, OmegaTheme.Spacing.xxl)
-    }
-
-    private func agendaDaySection(_ day: Date, entries: [JournalEntry]) -> some View {
-        let isSelected = calendar.isDate(day, inSameDayAs: selectedDay)
-
-        return VStack(alignment: .leading, spacing: 8) {
-            Button(action: { selectDay(day) }) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(day.formatted(.dateTime.weekday(.wide)))
-                            .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(theme.secondaryTextColor)
-                        Text(day.formatted(.dateTime.month(.abbreviated).day().year()))
-                            .font(OmegaTheme.font(.bodyLarge, .semibold))
-                            .foregroundColor(theme.titleTextColor)
-                    }
-                    Spacer()
-                    Text("\(entries.count) \(entryWord(for: entries.count))")
-                        .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(isSelected ? theme.accentColor : theme.secondaryTextColor)
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "chevron.right")
-                        .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(isSelected ? theme.accentColor : theme.secondaryTextColor)
-                }
-                .padding(.horizontal, OmegaTheme.Spacing.m)
-                .padding(.vertical, OmegaTheme.Spacing.ms)
-                .background(
-                    RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous)
-                        .fill(isSelected ? theme.accentColor.opacity(0.14) : theme.cardColor.opacity(0.34))
-                )
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(day.formatted(date: .complete, time: .omitted)), \(entries.count) \(entryWord(for: entries.count))")
-            .accessibilityHint("Select this day in the calendar inspector")
-
-            ForEach(entries) { entry in
-                CalendarEntryRow(entry: entry, onOpen: { openEntry(entry) })
-            }
-        }
-    }
-
     // MARK: - Selected day inspector
 
     /// Fixed inspector column (base points; follows the text size setting).
     static var inspectorWidth: CGFloat { OmegaTheme.scaled(330) }
 
     private func selectedDayInspector(_ snap: CalendarMonthSnapshot, fillsHeight: Bool = false) -> some View {
-        let entries = snap.entries(on: selectedDay, calendar: calendar)
-        let words = entries.reduce(0) { $0 + $1.wordCount }
-        let readingMinutes = entries.reduce(0) { $0 + $1.readingMinutes }
-        let mood = CalendarMonthSnapshot.averageMood(entries)
-        let metrics = ReflectionDayMetrics.summary(entryCount: entries.count, words: words, readingMinutes: readingMinutes)
-        let dateTitle = selectedDay.formatted(date: .complete, time: .omitted)
-        let heading = W2BrowseDayHeading(date: selectedDay, calendar: calendar)
-
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    // Weekday as the caption, the date as a one-line title
-                    // ("Sunday" / "Nov 29, 2026") — "Sunday, November 29, 2026"
-                    // wrapped mid-date in the fixed-width inspector.
-                    OmegaEyebrow(verbatim: heading.caption, tracking: 0.8)
-                    Text(heading.title)
-                        .font(OmegaTheme.font(.heading, .bold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .accessibilityLabel(dateTitle)
-                        .accessibilityAddTraits(.isHeader)
-                }
-
-                Spacer(minLength: 8)
-
-                Button(action: createEntryForSelectedDay) {
-                    Label("New Entry", systemImage: "square.and.pencil")
-                        .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(theme.onAccentColor)
-                        .ojAccentCapsule(theme.accentColor, horizontal: 10, vertical: 7)
-                }
-                .ojGlassButtonStyle(prominent: true, height: 30)
-                .omegaTooltip("Create an entry for \(dateTitle)")
-                .accessibilityLabel("New entry for \(dateTitle)")
-            }
-
-            // One consolidated metrics line (was a subtitle plus a 2×2 grid
-            // repeating the entry count). Its own full-width row: beside the
-            // New Entry button it wrapped ("… 34 words · 1 / min read").
-            if let metrics {
-                HStack(spacing: OmegaTheme.Spacing.sm) {
-                    if let mood {
-                        Text(mood.face)
-                            .accessibilityLabel("Average mood \(mood.label)")
-                    }
-                    Text(metrics)
-                        .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.secondaryTextColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .padding(.top, -OmegaTheme.Spacing.sm)
-                .accessibilityElement(children: .combine)
-            }
-
-            Divider().opacity(0.22)
-
-            if entries.isEmpty {
-                Text("Nothing written on this day yet.")
-                    .font(OmegaTheme.font(.caption, .medium))
-                    .foregroundColor(theme.secondaryTextColor)
-                    .padding(.vertical, OmegaTheme.Spacing.xxs)
-            } else {
-                VStack(spacing: 7) {
-                    ForEach(entries) { entry in
-                        CalendarEntryRow(entry: entry, onOpen: { openEntry(entry) })
-                    }
-                }
-            }
-            if fillsHeight { Spacer(minLength: 0) }
-        }
-        .padding(OmegaTheme.Spacing.lg)
-        .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
-        .ojPanel(fill: 0.56)
-        .accessibilityElement(children: .contain)
+        CalendarDayInspector(snapshot: snap, selectedDay: selectedDay, calendar: calendar, fillsHeight: fillsHeight,
+                             onCreate: createEntryForSelectedDay, onOpen: openEntry)
     }
 
     // MARK: - Actions and helpers
