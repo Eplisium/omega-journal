@@ -293,17 +293,22 @@ extension DataSafetyTests {
         func cancellableRecognition() async {
             let probe = Probe()
             let task = Task {
-                try await W2EditCancellableRecognition.run { (_: @escaping @Sendable (Result<String, Error>) -> Void) in
+                // `@Sendable`: `run` starts the job on the task's executor (off the main
+                // actor on Swift 6.3), and a closure that inherits this suite's
+                // @MainActor isolation traps on its runtime isolation check there.
+                try await W2EditCancellableRecognition.run { @Sendable (_: @escaping @Sendable (Result<String, Error>) -> Void) in
                     // Never finishes on its own.
                     probe.lock.withLock { probe.started = true }
-                    return { probe.lock.withLock { probe.cancelled = true } }
+                    return { @Sendable in probe.lock.withLock { probe.cancelled = true } }
                 }
             }
             #expect(await TestWait.until { probe.lock.withLock { probe.started } })
             task.cancel()
             let result = await task.result
             #expect(throws: CancellationError.self) { try result.get() }
-            #expect(probe.lock.withLock { probe.cancelled })
+            // A cancel that lands before `run` stored the job's cancel action runs
+            // that action as soon as it is stored, on the job's thread.
+            #expect(await TestWait.until { probe.lock.withLock { probe.cancelled } })
         }
 
         @Test("a finished job delivers its result once")
@@ -324,8 +329,8 @@ extension DataSafetyTests {
                     probe.url = url
                     probe.existedWhileRunning = FileManager.default.fileExists(atPath: url.path)
                 }
-                return try await W2EditCancellableRecognition.run { (_: @escaping @Sendable (Result<String, Error>) -> Void) in
-                    { probe.lock.withLock { probe.cancelled = true } }
+                return try await W2EditCancellableRecognition.run { @Sendable (_: @escaping @Sendable (Result<String, Error>) -> Void) in
+                    { @Sendable in probe.lock.withLock { probe.cancelled = true } }
                 }
             }, checksAccess: false)
             let task = Task { try await transcriber.transcribe(audio: Data("fake audio".utf8)) }
