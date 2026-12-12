@@ -23,7 +23,7 @@ private final class FakeMemoBackend: MemoRecordingBackend {
 @MainActor
 struct EditorEdgeCaseRecorderTests {
     private func tempMemo(bytes: Int = 4096) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("auditc-\(UUID().uuidString).m4a")
+        let url = TestJournal.temporaryURL("auditc", pathExtension: "m4a")
         try Data(repeating: 7, count: bytes).write(to: url)
         return url
     }

@@ -6,8 +6,7 @@ import Testing
 @MainActor
 struct W2EngDiagnosticsTests {
     static func tempStore() -> W2EngDiagnosticsStore {
-        W2EngDiagnosticsStore(directory: FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-w2eng-diag-\(UUID().uuidString)", isDirectory: true)
+        W2EngDiagnosticsStore(directory: TestJournal.temporaryURL("w2eng-diag", isDirectory: true)
             .appendingPathComponent("Diagnostics", isDirectory: true))
     }
 

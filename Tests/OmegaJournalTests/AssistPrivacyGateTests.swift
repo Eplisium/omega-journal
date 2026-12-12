@@ -29,11 +29,10 @@ struct AssistPrivacyGateTests {
 
     @Test("hiddenAllowed needs the caller's lock state and the opt-in")
     func explicitUnlock() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-assist-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let journal = TestJournal("assist")
+        let root = journal.directory
         defer { try? FileManager.default.removeItem(at: root) }
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("a").path)
+        let db = journal.db
         #expect(!SmartAssist.hiddenAllowed(db, unlocked: true))     // not opted in
         db.setBool(W2EditAssistPrivacy.includeHiddenKey, true)
         #expect(!SmartAssist.hiddenAllowed(db, unlocked: false))    // opted in, locked

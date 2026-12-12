@@ -5,41 +5,9 @@ import Testing
 import OmegaJournalCore
 @testable import OmegaJournal
 
-/// A write failure the VM's injected save seam throws. The message deliberately
-/// contains the entry body so the privacy test can prove it never surfaces.
-private struct InjectedSaveError: Error, LocalizedError {
-    let text: String
-    var errorDescription: String? { text }
-}
-
-/// Toggleable failing writer installed through `JournalViewModel.saveWriterOverride`.
-/// When `failing` is false it delegates to the real database.
-@MainActor
-private final class FlakyWriter {
-    var failing = true
-    var attempts = 0
-    var message = "Save failed: disk I/O error"
-    func install(on vm: JournalViewModel) {
-        vm.saveWriterOverride = { [unowned self, unowned vm] entry in
-            self.attempts += 1
-            if self.failing { throw InjectedSaveError(text: "\(self.message) [\(entry.body)]") }
-            try vm.db.saveEntryChecked(entry)
-        }
-    }
-}
-
 @Suite("Save failures are visible and never lose text", .serialized)
 @MainActor
 struct SaveFailureTests {
-    private func makeVM() -> JournalViewModel {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-save-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        // A private database: this suite holds unsaved entries across a debounce
-        // window, which would leak into parallel suites sharing the singleton.
-        let db = DatabaseManager(databasePath: dir.appendingPathComponent("private.sqlite3").path,
-                                 attachmentsPath: dir.appendingPathComponent("private-att").path)
-        return JournalViewModel(database: db)
-    }
 
     private func edit(_ vm: JournalViewModel, id: String, body: String) throws {
         var e = try #require(vm.entry(id: id))
@@ -49,10 +17,12 @@ struct SaveFailureTests {
 
     @Test("debounced autosave failure → failed state, snapshot retained, never 'saved'")
     func debouncedFailureIsVisible() async throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "Fail", body: "original").id
         defer { vm.db.hardDeleteEntry(id: id) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "typed but not stored")
         #expect(vm.saveState == .pending)
         // Poll: under a loaded parallel test run the main actor can be busy
@@ -70,10 +40,12 @@ struct SaveFailureTests {
 
     @Test("flushPendingSave never turns pending into saved after a failed write")
     func flushFailureStaysFailed() throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "Flush", body: "a").id
         defer { vm.db.hardDeleteEntry(id: id) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "flush me")
         vm.flushPendingSave()
         #expect(vm.saveState.isFailed)
@@ -85,10 +57,12 @@ struct SaveFailureTests {
 
     @Test("explicit Retry after the store recovers → saved, text in storage")
     func retrySucceeds() throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "Retry", body: "a").id
         defer { vm.db.hardDeleteEntry(id: id) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "retry body")
         vm.flushPendingSave()
         #expect(vm.saveState.isFailed)
@@ -103,10 +77,12 @@ struct SaveFailureTests {
 
     @Test("the next edit retries automatically")
     func nextEditRetries() throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "Next", body: "a").id
         defer { vm.db.hardDeleteEntry(id: id) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "first")
         vm.flushPendingSave()
         #expect(vm.saveState.isFailed)
@@ -126,11 +102,13 @@ struct SaveFailureTests {
 
     @Test("switching entries with a failed save keeps the text, even across reload")
     func switchingKeepsText() throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let a = vm.createEntry(title: "A", body: "a").id
         let b = vm.createEntry(title: "B", body: "b").id
         defer { vm.db.hardDeleteEntry(id: a); vm.db.hardDeleteEntry(id: b) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         vm.startEditing(try #require(vm.entry(id: a)))
         try edit(vm, id: a, body: "A unsaved words")
         // Typing in B persists A's queued snapshot first — which fails.
@@ -150,10 +128,12 @@ struct SaveFailureTests {
 
     @Test("stopEditing with a failed save keeps the text and the failed state")
     func stopEditingKeepsText() throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "", body: "").id
         defer { vm.db.hardDeleteEntry(id: id) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "only copy of this text")
         vm.stopEditing()
         #expect(vm.editingEntryId == nil)
@@ -167,10 +147,12 @@ struct SaveFailureTests {
 
     @Test("retrying an old snapshot never reverts a later immediate mutation")
     func retryKeepsImmediateMutations() throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "Pin", body: "a").id
         defer { vm.db.hardDeleteEntry(id: id) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "edited")
         vm.flushPendingSave()
         vm.togglePin(try #require(vm.entry(id: id)))
@@ -185,10 +167,12 @@ struct SaveFailureTests {
 
     @Test("failure text and accessibility label never include the entry body")
     func failureTextIsPrivate() throws {
-        let vm = makeVM()
+        let journal = TestJournal("save")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "Private", body: "a").id
         defer { vm.db.hardDeleteEntry(id: id) }
-        let writer = FlakyWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         writer.message = "Save failed: attempt to write a readonly database"
         let secret = "my secret diary sentence"
         try edit(vm, id: id, body: secret)
@@ -229,7 +213,7 @@ struct SaveFailureTests {
     @Test("failed indicator and Retry stay visible in narrow columns and Zen",
           arguments: [(360.0, true), (360.0, false), (900.0, true)])
     func failedIndicatorVisible(width: Double, zen: Bool) throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         final class Box { var frame: CGRect? }
         let box = Box()
         let footer = WritingFooterView(

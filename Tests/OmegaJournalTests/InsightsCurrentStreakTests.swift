@@ -70,11 +70,10 @@ struct InsightsCurrentStreakTests {
 
     @Test("core-5 InsightsSnapshot.make(vm:) is not truncated to the 7-day period")
     func viewModelPath() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fixcore-streak-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let journal = TestJournal("fixcore-streak")
+        let root = journal.directory
         defer { try? FileManager.default.removeItem(at: root) }
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att").path)
+        let db = journal.db
         let vm = JournalViewModel(database: db)
         let now = Date()
         for k in 0..<20 {

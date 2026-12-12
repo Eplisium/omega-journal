@@ -42,7 +42,7 @@ struct ExportFileNameTests {
 
     @Test("core-7 markdown folder export writes one file per entry; every body survives")
     func markdownFolderKeepsEveryEntry() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fixcore-md-\(UUID().uuidString)")
+        let dir = TestJournal.temporaryURL("fixcore-md")
         defer { try? FileManager.default.removeItem(at: dir) }
         let list = entries(["Note", "Note 2", "Note"])
         let n = try ExportManager.exportMarkdownFolder(list, to: dir)
@@ -55,7 +55,7 @@ struct ExportFileNameTests {
 
     @Test("core-7 HTML site export writes one page per entry")
     func htmlSiteKeepsEveryEntry() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fixcore-html-\(UUID().uuidString)")
+        let dir = TestJournal.temporaryURL("fixcore-html")
         defer { try? FileManager.default.removeItem(at: dir) }
         let list = entries(["Note", "Note 2", "Note"])
         _ = try ExportManager.exportHTMLSite(list, to: dir)

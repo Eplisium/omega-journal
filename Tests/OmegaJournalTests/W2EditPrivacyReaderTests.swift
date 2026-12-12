@@ -234,7 +234,7 @@ struct W2EditPrivacyReaderTests {
 
     @Test("the editor stays on TextKit 2 after setup and highlighting")
     func staysOnTextKit2() throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let editor = MarkdownTextEditor(text: .constant("# Hi\n\nSome text."), font: .systemFont(ofSize: 14),
                                         controller: MarkdownEditorController())
         let (_, tv) = MarkdownTextEditor.makeScrollableTextView()

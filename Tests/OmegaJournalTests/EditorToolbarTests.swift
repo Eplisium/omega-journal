@@ -58,7 +58,7 @@ struct EditorToolbarTests {
     @MainActor
     @Test("a hidden source drops focus and refuses format commands")
     func hiddenSourceRefusesCommands() {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let (scroll, text) = MarkdownTextEditor.makeScrollableTextView()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = scroll

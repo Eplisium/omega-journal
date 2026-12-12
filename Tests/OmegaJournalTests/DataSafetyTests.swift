@@ -13,10 +13,7 @@ struct DataSafetyTests {
     // MARK: Helpers
 
     static func tempRoot() -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-datasafety-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
+        TestJournal.makeDirectory("datasafety")
     }
 
     static func makeDB(root: URL = tempRoot()) -> (root: URL, db: DatabaseManager) {
@@ -26,19 +23,9 @@ struct DataSafetyTests {
         return (root, db)
     }
 
-    static func run(_ path: String, _ sql: String) {
-        var h: OpaquePointer?
-        precondition(sqlite3_open(path, &h) == SQLITE_OK)
-        defer { sqlite3_close(h) }
-        var err: UnsafeMutablePointer<CChar>?
-        if sqlite3_exec(h, sql, nil, nil, &err) != SQLITE_OK {
-            fatalError("test SQL failed: \(err.map { String(cString: $0) } ?? "?")")
-        }
-    }
-
     /// Builds a schema-V7 database by hand (plaintext bodies, no body_enc).
     static func buildV7(at path: String, extraSchemaVersion: Int = 7) {
-        run(path, """
+        TestSQL.run(path, """
         CREATE TABLE schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL DEFAULT 0);
         INSERT INTO schema_version VALUES (1, \(extraSchemaVersion));
         CREATE TABLE entries (
@@ -190,7 +177,7 @@ struct DataSafetyTests {
             #expect(db.schemaVersion == DatabaseManager.currentSchemaVersion)
         }
         // Wind the file back to a V8 state: no FTS map, version 8.
-        Self.run(path, "DROP TABLE entries_fts_map; UPDATE schema_version SET version = 8;")
+        TestSQL.run(path, "DROP TABLE entries_fts_map; UPDATE schema_version SET version = 8;")
         for _ in 0..<2 { // re-open twice: V9 must be re-runnable
             let db = DatabaseManager(databasePath: path, attachmentsPath: root.appendingPathComponent("att").path)
             #expect(db.schemaVersion == DatabaseManager.currentSchemaVersion)

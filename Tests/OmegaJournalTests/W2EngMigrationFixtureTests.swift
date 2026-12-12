@@ -73,10 +73,7 @@ struct W2EngMigrationFixtureTests {
     }
 
     static func makeDir(_ label: String) -> URL {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-w2eng-migrate-\(label)-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
+        TestJournal.makeDirectory("w2eng-migrate-\(label)")
     }
 
     @Test("a fixture exists for every schema from V9 up to the newest one released")

@@ -121,10 +121,9 @@ struct W1IntIntentCatalogTests {
 @MainActor
 struct W1IntIntentCommandTests {
     private func makeVM() throws -> (JournalViewModel, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("w1int-cmd-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att").path)
+        let journal = TestJournal("w1int-cmd")
+        let root = journal.directory
+        let db = journal.db
         return (JournalViewModel(database: db), root)
     }
 

@@ -120,7 +120,7 @@ struct WidgetSnapshotPublisherTests {
 
     @Test("published file never contains titles or bodies")
     func noContentInFile() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-pub-\(UUID().uuidString)")
+        let dir = TestJournal.temporaryURL("pub")
         defer { try? FileManager.default.removeItem(at: dir) }
         let snapshot = WidgetSnapshotPublisher.makeSnapshot(entries: [
             Self.entry("Visible title XYZZY", "visible body PLUGH words"),
@@ -155,7 +155,7 @@ struct WidgetSnapshotPublisherTests {
 
     @Test("same numbers twice: one write, one reload")
     func dedupes() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-pub-\(UUID().uuidString)")
+        let dir = TestJournal.temporaryURL("pub")
         defer { try? FileManager.default.removeItem(at: dir) }
         let vm = JournalViewModel()
         let publisher = WidgetSnapshotPublisher()

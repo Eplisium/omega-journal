@@ -10,13 +10,6 @@ import Testing
 @MainActor
 @Suite("Editor preview pane", .serialized)
 struct EditorPreviewPaneTests {
-    private func settle(_ window: NSWindow, _ hosting: NSView, seconds: Double = 0.05) {
-        for _ in 0..<3 {
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(seconds))
-        }
-    }
 
     /// One short layout + run-loop turn.
     private func pump(_ window: NSWindow, _ hosting: NSView) {
@@ -33,7 +26,7 @@ struct EditorPreviewPaneTests {
 
     @Test("the preview style is the reader's, minus interactive tasks")
     func previewUsesReaderStyle() {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let titles: Set<String> = ["alpha"]
         let reader = MarkdownRenderStyle.reader(interactiveTasks: true, resolvedLinkTitles: titles, editorFontSize: 19,
                                                 textFamily: W2EditTextFamily.allCases.last?.rawValue ?? "", legacyFontDesign: "default")
@@ -68,7 +61,7 @@ struct EditorPreviewPaneTests {
 
     @Test("typing in split view does not re-render the preview per keystroke")
     func previewSkipsKeystrokes() async throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Preview", body: "Some words with [[Nowhere]].")
         defer { vm.stopEditing(); vm.flushPendingSave(); vm.editorMode = .write; vm.db.hardDeleteEntry(id: entry.id) }
@@ -79,10 +72,10 @@ struct EditorPreviewPaneTests {
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         defer { window.contentView = nil; window.close() }
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let tv = try #require(textView(in: hosting))
         tv.setSelectedRange(NSRange(location: (tv.string as NSString).length, length: 0))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
 
         let before = EditorPreviewPane.evaluations
         let editorBefore = EditorView.bodyEvaluations
@@ -97,7 +90,7 @@ struct EditorPreviewPaneTests {
         // jobs, so yield for real to let the debounce task finish.
         for _ in 0..<4 {
             try await Task.sleep(for: .milliseconds(150))
-            settle(window, hosting)
+            TestHost.settle(window, hosting)
         }
         #expect(EditorPreviewPane.evaluations > before)
     }

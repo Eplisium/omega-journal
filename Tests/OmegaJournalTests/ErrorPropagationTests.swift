@@ -11,9 +11,7 @@ import Testing
 @MainActor
 struct ErrorPropagationTests {
     private static func makeIsolatedDatabase() throws -> (root: URL, db: DatabaseManager) {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-errors-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = TestJournal.makeDirectory("errors")
         return (root, DatabaseManager.shared)
     }
 
@@ -113,9 +111,7 @@ struct ErrorPropagationTests {
 
     @Test("empty and single-entry journals export and re-import cleanly")
     func emptyAndSingleEntryRoundTrip() throws {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-rt-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = TestJournal.makeDirectory("rt")
         defer { try? FileManager.default.removeItem(at: dir) }
 
         // Empty journal: must produce a valid file that imports 0 entries
@@ -153,8 +149,7 @@ struct ErrorPropagationTests {
         let vm = JournalViewModel()
         let before = db.fetchAllEntries(scope: .all).count
 
-        let badURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-corrupt-\(UUID().uuidString).json")
+        let badURL = TestJournal.temporaryURL("corrupt", pathExtension: "json")
         try Data("not json at all {{{".utf8).write(to: badURL)
         defer { try? FileManager.default.removeItem(at: badURL) }
 

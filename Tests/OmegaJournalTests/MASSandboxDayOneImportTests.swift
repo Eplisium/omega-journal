@@ -9,8 +9,7 @@ struct MASSandboxDayOneImportTests {
     private typealias D = MASSandboxDayOneImport
 
     private func tempDir() throws -> URL {
-        let d = FileManager.default.temporaryDirectory.appendingPathComponent("oj-massandbox-d1-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        let d = TestJournal.makeDirectory("massandbox-d1")
         return d
     }
 

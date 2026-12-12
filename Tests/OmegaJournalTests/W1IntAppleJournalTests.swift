@@ -326,7 +326,7 @@ struct W1IntAppleJournalZipTests {
     @Test func readsAFinderStyleArchive() throws {
         let ditto = URL(fileURLWithPath: "/usr/bin/ditto")
         guard FileManager.default.isExecutableFile(atPath: ditto.path) else { return }
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("w1int-zip-\(UUID().uuidString)", isDirectory: true)
+        let tmp = TestJournal.temporaryURL("w1int-zip", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
         let export = tmp.appendingPathComponent("AppleJournalEntries", isDirectory: true)
         try FileManager.default.createDirectory(at: export.appendingPathComponent("Entries"), withIntermediateDirectories: true)

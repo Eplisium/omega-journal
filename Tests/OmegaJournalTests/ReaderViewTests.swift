@@ -9,19 +9,12 @@ import Testing
 @MainActor
 @Suite("Reader view", .serialized)
 struct ReaderViewTests {
-    private func settle(_ window: NSWindow, _ hosting: NSView) {
-        for _ in 0..<3 {
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.03))
-        }
-    }
 
     /// Yields for real so `.task` work (main-actor jobs) runs, then lays out.
     private func drain(_ window: NSWindow, _ hosting: NSView) async throws {
         for _ in 0..<3 {
             try await Task.sleep(for: .milliseconds(60))
-            settle(window, hosting)
+            TestHost.settle(window, hosting)
         }
     }
 
@@ -59,7 +52,7 @@ struct ReaderViewTests {
 
     @Test("re-rendering the reader neither re-splits the body nor rescans backlinks")
     func rendersReuseWork() async throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         // Own database: other suites writing the shared one would (rightly) move the backlink key.
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }

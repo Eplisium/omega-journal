@@ -19,7 +19,7 @@ struct WidgetRenderTests {
         #expect(image.size.height == size.height)
 
         let keep = ProcessInfo.processInfo.environment["OMEGA_JOURNAL_WIDGET_RENDER_DIR"].map { URL(fileURLWithPath: $0) }
-        let dir = keep ?? FileManager.default.temporaryDirectory.appendingPathComponent("oj-widget-render-\(UUID().uuidString)")
+        let dir = keep ?? TestJournal.makeDirectory("widget-render")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { if keep == nil { try? FileManager.default.removeItem(at: dir) } }
         let cg = try #require(renderer.cgImage)

@@ -80,11 +80,9 @@ enum W1DataScaleFixture {
 
     /// Template journal built once per test process; tests get a private copy.
     static let template: URL = {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-w1data-template-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: dir.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: dir.appendingPathComponent("att").path)
+        let testJournal = TestJournal("w1data-template")
+        let dir = testJournal.directory
+        let db = testJournal.db
         let clock = ContinuousClock()
         let started = clock.now
         precondition(seed(db, entries: makeEntries()), "W1Data fixture seed failed")
@@ -96,13 +94,11 @@ enum W1DataScaleFixture {
     /// A private copy of the seeded journal.
     static func copy() -> (root: URL, db: DatabaseManager) {
         let source = template
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-w1data-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try? FileManager.default.copyItem(at: source.appendingPathComponent("j.sqlite3"),
-                                          to: root.appendingPathComponent("j.sqlite3"))
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att").path)
+        let root = TestJournal.makeDirectory("w1data")
+        let file = TestJournal.databaseFileName
+        try? FileManager.default.copyItem(at: source.appendingPathComponent(file), to: root.appendingPathComponent(file))
+        let db = DatabaseManager(databasePath: root.appendingPathComponent(file).path,
+                                 attachmentsPath: root.appendingPathComponent("attachments").path)
         return (root, db)
     }
 

@@ -149,7 +149,7 @@ struct W2BrowsePerfTests {
 
     @Test("one list body evaluates the library filter once")
     func displayedOncePerBody() {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let vm = JournalViewModel()
         let box = SelectionBox(); box.value = .all
         let view = EntryListView(vm: vm, selection: Binding(get: { box.value }, set: { box.value = $0 }))
@@ -160,7 +160,7 @@ struct W2BrowsePerfTests {
 
     @Test("heatmap hover doesn't re-run the grid body")
     func heatmapHoverIsolated() async throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let focus = W2BrowseHeatmapFocus()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 300),
                               styleMask: [.titled], backing: .buffered, defer: false)

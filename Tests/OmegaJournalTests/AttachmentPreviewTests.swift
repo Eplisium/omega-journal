@@ -43,8 +43,7 @@ struct AttachmentPreviewTests {
 
     @Test("temp file and its private folder are removed after the delay")
     func tempCleanup() async throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("omega-test-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = TestJournal.makeDirectory("test")
         let file = dir.appendingPathComponent("pic.png")
         try Data([1]).write(to: file)
         AttachmentPreview.scheduleTempCleanup(of: file, after: 0.15)

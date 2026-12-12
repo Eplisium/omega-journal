@@ -11,7 +11,7 @@ import OmegaJournalCore
 struct AutosavePrivacyLifecycleTests {
     private static func isolate() throws {
         // View structs below touch ThemeManager, which observes NSApp.
-        _ = NSApplication.shared
+        TestHost.prepare()
     }
 
     /// Fresh VM with no pending state; every test removes the rows it made.
@@ -31,10 +31,10 @@ struct AutosavePrivacyLifecycleTests {
     }
 
     private func tempDB() -> (DatabaseManager, URL) {
-        _ = NSApplication.shared
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("omega-audit-b-lock-\(UUID().uuidString)")
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("a").path)
+        TestHost.prepare()
+        let journal = TestJournal("audit-b-lock")
+        let root = journal.directory
+        let db = journal.db
         return (db, root)
     }
 

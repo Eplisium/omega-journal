@@ -11,10 +11,8 @@ import OmegaJournalCore
 @MainActor
 struct ObservationMigrationTests {
     private static func makeVM() throws -> (JournalViewModel, URL) {
-        _ = NSApplication.shared
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-observation-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        TestHost.prepare()
+        let root = TestJournal.makeDirectory("observation")
         // Not into `root`: it is deleted after each test, and a `.shared`
         // opened by another suite in between would point at a deleted file.
         let db = DatabaseManager(databasePath: root.appendingPathComponent("private.sqlite3").path,

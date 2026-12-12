@@ -119,15 +119,9 @@ struct MASDataJournalLocationTests {
     }
 }
 
-/// Shared isolation for MASData suites: guarantees this process runs in
-/// test mode (ephemeral key, run-wide temp singleton database) even when a
-/// MASData suite is the first thing to run.
+/// Temp folders for MASData suites (under the run root, swept with it).
 enum MASDataTestEnv {
-
     static func tempDir(_ label: String) -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-masdata-\(label)-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
+        TestJournal.makeDirectory("masdata-\(label)")
     }
 }

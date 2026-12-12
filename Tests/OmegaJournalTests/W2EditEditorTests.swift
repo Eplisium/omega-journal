@@ -10,12 +10,10 @@ import OmegaJournalCore
 @MainActor
 struct W2EditEditorTests {
     static func makeVM() throws -> (JournalViewModel, URL) {
-        _ = NSApplication.shared
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-w2edit-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att", isDirectory: true).path)
+        TestHost.prepare()
+        let journal = TestJournal("w2edit")
+        let root = journal.directory
+        let db = journal.db
         return (JournalViewModel(database: db), root)
     }
 

@@ -53,18 +53,11 @@ struct EditorSelectionMemoryTests {
         return nil
     }
 
-    private func settle(_ window: NSWindow, _ hosting: NSView) {
-        for _ in 0..<3 {
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        }
-    }
 
     @MainActor
     @Test("a rebuilt text view for the same entry resumes caret and focus")
     func rebuildResumes() throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let key = "wave2-\(UUID().uuidString)"
         defer { MarkdownTextEditor.selectionMemory.forget(key) }
         let hosting = NSHostingView(rootView: Host(show: true, key: key))
@@ -72,16 +65,16 @@ struct EditorSelectionMemoryTests {
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.contentView = hosting
         defer { window.contentView = nil }
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let first = try #require(textView(in: hosting))
         first.setSelectedRange(NSRange(location: 123, length: 4))
         window.makeFirstResponder(first)
 
         #expect(window.firstResponder === first)
         hosting.rootView = Host(show: false, key: key)   // e.g. entering Zen
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         hosting.rootView = Host(show: true, key: key)    // the new editor
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
 
         let second = try #require(textView(in: hosting))
         #expect(second !== first)
@@ -92,7 +85,7 @@ struct EditorSelectionMemoryTests {
     @MainActor
     @Test("no key, no memory: a new text view starts fresh")
     func noKeyNoMemory() throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let (scroll, text) = MarkdownTextEditor.makeScrollableTextView()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = scroll

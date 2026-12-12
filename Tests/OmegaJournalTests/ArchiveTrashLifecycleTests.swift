@@ -52,11 +52,10 @@ struct ArchiveTrashLifecycleTests {
     func bulkStorageOperationsKeepCollectionsSynchronized() throws {
         // Asserts on empty collections, so it needs a journal nobody else writes to:
         // a private database, not the run-wide shared one other suites fill in parallel.
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-journal-lifecycle-\(UUID().uuidString)", isDirectory: true)
+        let testJournal = TestJournal("journal-lifecycle")
+        let root = testJournal.directory
         defer { try? FileManager.default.removeItem(at: root) }
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("journal.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("attachments", isDirectory: true).path)
+        let db = testJournal.db
         let vm = JournalViewModel(database: db)
         #expect(vm.entries.isEmpty)
 

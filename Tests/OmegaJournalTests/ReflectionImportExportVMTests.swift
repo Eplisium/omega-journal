@@ -17,8 +17,7 @@ struct ReflectionImportExportVMTests {
     }
 
     private func tempDir() throws -> URL {
-        let d = FileManager.default.temporaryDirectory.appendingPathComponent("omega-p35-files-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        let d = TestJournal.makeDirectory("p35-files")
         return d
     }
 
@@ -193,8 +192,9 @@ struct ReflectionImportExportVMTests {
 
     @Test("AI assist is off by default in a fresh database")
     func aiDefaultOff() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("omega-ai-\(UUID().uuidString)")
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path, attachmentsPath: root.appendingPathComponent("a").path)
+        let journal = TestJournal("ai")
+        let root = journal.directory
+        let db = journal.db
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(!SmartAssist.isEnabled(db))
         SmartAssist.setEnabled(true, db: db)
@@ -204,8 +204,9 @@ struct ReflectionImportExportVMTests {
     @MainActor
     @Test("App lock: fresh launch locks when enabled; timeout logic on resume; disabling unlocks")
     func appLock() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("omega-lock-\(UUID().uuidString)")
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path, attachmentsPath: root.appendingPathComponent("a").path)
+        let journal = TestJournal("lock")
+        let root = journal.directory
+        let db = journal.db
         defer { try? FileManager.default.removeItem(at: root) }
         let auth = BiometricAuth(forTesting: ())
         var allow = false

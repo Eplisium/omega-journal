@@ -50,7 +50,7 @@ struct VMSearchImportTests {
         let e = vm.createEntry(title: "VM Keep me", body: "original")
         vm.stopEditing()
         vm.deleteEntry(e)
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("imp-\(UUID().uuidString).json")
+        let file = TestJournal.temporaryURL("imp", pathExtension: "json")
         var changed = e; changed.body = "REPLACED"; changed.deletedAt = nil
         try ExportManager.exportJSON([changed], to: file)
         let added = vm.importJSON(from: file)
@@ -65,8 +65,7 @@ struct VMSearchImportTests {
     @Test("markdown import reports unreadable files and skips duplicates")
     func markdownReport() throws {
         let vm = JournalViewModel()
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("md-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = TestJournal.makeDirectory("md")
         let good = dir.appendingPathComponent("good.md")
         try "# Hello\n\nworld".write(to: good, atomically: true, encoding: .utf8)
         let bad = dir.appendingPathComponent("bad.md")
@@ -114,7 +113,7 @@ struct VMSearchImportTests {
     @MainActor
     @Test("export JSON carries formatVersion and real appVersion")
     func exportMetadata() throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("exp-\(UUID().uuidString).json")
+        let file = TestJournal.temporaryURL("exp", pathExtension: "json")
         try ExportManager.exportJSON([JournalEntry.new()], to: file)
         let text = try String(contentsOf: file, encoding: .utf8)
         #expect(text.contains("\"formatVersion\" : \(ExportManager.formatVersion)"))

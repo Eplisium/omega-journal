@@ -174,7 +174,7 @@ struct WidgetSnapshotTests {
 
     @Test("store round trip; corrupt or missing files read as nil")
     func storeRoundTrip() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-widget-\(UUID().uuidString)")
+        let dir = TestJournal.temporaryURL("widget")
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = WidgetSnapshotStore(directory: dir)
         #expect(store.read() == nil)

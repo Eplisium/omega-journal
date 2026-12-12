@@ -30,13 +30,12 @@ private final class W2ShellFakeIntentSource: IntentJournalSource {
 @Suite("W2Shell app shell", .serialized, .lockState)
 @MainActor
 struct W2ShellAppTests {
-    init() { _ = NSApplication.shared }
+    init() { TestHost.prepare() }
 
     private func tempDB() -> (DatabaseManager, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("w2shell-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att").path)
+        let journal = TestJournal("w2shell")
+        let root = journal.directory
+        let db = journal.db
         return (db, root)
     }
 

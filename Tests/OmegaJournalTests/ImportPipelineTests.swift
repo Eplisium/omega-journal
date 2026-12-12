@@ -42,8 +42,7 @@ struct ImportPipelineTests {
         let rec = ImportedEntry(title: "Folder note", body: "b", createdAt: Date(timeIntervalSince1970: 1_700_000_000))
         let item = ImportPipeline.pending(from: rec, extraTag: "imported", adoptSourceIds: false, attachments: [])
         #expect(item.entry.isHidden == false)
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-pipe-md-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = TestJournal.makeDirectory("pipe-md")
         defer { try? FileManager.default.removeItem(at: dir) }
         let md = dir.appendingPathComponent("n.md")
         try "---\ntitle: Front\nhidden: true\n---\nbody".write(to: md, atomically: true, encoding: .utf8)

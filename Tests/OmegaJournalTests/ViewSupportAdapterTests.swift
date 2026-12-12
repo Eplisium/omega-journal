@@ -12,11 +12,10 @@ import OmegaJournalCore
 @MainActor
 struct ViewSupportAdapterTests {
     private func makeVM() -> (JournalViewModel, URL) {
-        _ = NSApplication.shared
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-view-support-\(UUID().uuidString)", isDirectory: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("a", isDirectory: true).path)
+        TestHost.prepare()
+        let journal = TestJournal("view-support")
+        let root = journal.directory
+        let db = journal.db
         let vm = JournalViewModel(database: db)
         vm.saveDebounce?.cancel()
         return (vm, root)
@@ -27,7 +26,7 @@ struct ViewSupportAdapterTests {
         let (vm, root) = makeVM()
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(vm.journalDatabaseURL.path == vm.db.dbPath)
-        #expect(vm.journalDatabaseURL.lastPathComponent == "j.sqlite3")
+        #expect(vm.journalDatabaseURL.lastPathComponent == TestJournal.databaseFileName)
 
         SmartAssist.setIncludesHidden(true, db: vm.db)
         #expect(vm.smartAssistIncludesHidden())
@@ -102,7 +101,7 @@ struct ViewSupportAdapterTests {
 
     @Test("custom-theme pickers re-seed from the live theme")
     func customColorsFollowTheme() {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let theme = ThemeManager.shared
         let seeded = CustomThemeColors(theme: theme)
         #expect(seeded == CustomThemeColors.liveKey(theme))

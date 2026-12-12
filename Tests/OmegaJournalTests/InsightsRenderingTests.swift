@@ -35,11 +35,10 @@ struct InsightsRenderingTests {
 
     /// A VM over a throwaway database; entries are assigned in memory.
     private func makeVM(unlocked: Bool = false) -> (JournalViewModel, URL) {
-        _ = NSApplication.shared
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-insights-render-\(UUID().uuidString)", isDirectory: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("a", isDirectory: true).path)
+        TestHost.prepare()
+        let testJournal = TestJournal("insights-render")
+        let root = testJournal.directory
+        let db = testJournal.db
         let vm = JournalViewModel(database: db)
         vm.saveDebounce?.cancel()
         vm.sessionUnlockedOverride = unlocked

@@ -289,7 +289,7 @@ struct W2EngUpdateCheckerTests {
 
     @Test("menu item and settings row render nothing in the App Store channel")
     func viewsChannelGate() {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let rec = Recorder()
         let store = Self.make(channel: .appStore, recorder: rec)
         let direct = Self.make(channel: .direct, recorder: rec)

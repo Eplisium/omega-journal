@@ -50,9 +50,9 @@ struct W1EditorAssistTests {
 
     @Test("the setting key and API stay the same, and toggling it notifies open editors")
     func settingNotifies() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-w1editor-ai-\(UUID().uuidString)")
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("a").path)
+        let journal = TestJournal("w1editor-ai")
+        let root = journal.directory
+        let db = journal.db
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(SmartAssist.enabledKey == "smartAssistEnabled")
         #expect(!SmartAssist.isEnabled(db))

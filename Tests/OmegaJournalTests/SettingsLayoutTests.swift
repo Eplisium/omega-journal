@@ -103,8 +103,7 @@ struct SettingsStorageLocationTests {
     /// even when the window's journal lives elsewhere (test/QA databases).
     @Test("Storage card describes the database this view model actually uses")
     func followsLiveDatabase() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ImproveSettings-\(UUID().uuidString)", isDirectory: true)
+        let root = TestJournal.temporaryURL("ImproveSettings", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let dbPath = root.appendingPathComponent("journal.sqlite3").path
         let db = DatabaseManager(databasePath: dbPath, attachmentsPath: root.appendingPathComponent("att").path)

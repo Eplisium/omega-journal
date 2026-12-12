@@ -13,12 +13,10 @@ struct EditorLifecycleTests {
     /// Private DB per test; the env vars keep any `.shared` singleton off the
     /// real journal too.
     private static func makeVM() throws -> (JournalViewModel, URL) {
-        _ = NSApplication.shared
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-auditfix-vm-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("private.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("private-att", isDirectory: true).path)
+        TestHost.prepare()
+        let journal = TestJournal("auditfix-vm")
+        let root = journal.directory
+        let db = journal.db
         // BiometricAuth.shared is process-global: only the two lock tests
         // change it (and restore it), so this suite never flips another
         // suite's lock state mid-test under parallel runs.

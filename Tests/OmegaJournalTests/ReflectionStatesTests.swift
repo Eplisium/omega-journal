@@ -177,7 +177,7 @@ struct ReflectionStatesTests {
 
     @Test("insights snapshot derives every metric once and keeps private entries out")
     func insightsSnapshot() {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let cal = Self.utc()
         let a = Self.entry("A", body: "one two three four", mood: .great, at: Self.date(2026, 10, 13, hour: 9))
         let b = Self.entry("B", body: "five six", mood: .bad, at: Self.date(2026, 10, 13, hour: 18))

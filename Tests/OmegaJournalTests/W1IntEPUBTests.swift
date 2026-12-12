@@ -117,7 +117,7 @@ struct W1IntEPUBTests {
     @Test func systemUnzipAcceptsTheArchive() throws {
         let unzip = "/usr/bin/unzip"
         guard FileManager.default.isExecutableFile(atPath: unzip) else { return }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("w1int-\(UUID().uuidString).epub")
+        let url = TestJournal.temporaryURL("w1int", pathExtension: "epub")
         defer { try? FileManager.default.removeItem(at: url) }
         try EPUBBuilder.build(Self.book(), calendar: Self.utc).write(to: url)
         let p = Process()

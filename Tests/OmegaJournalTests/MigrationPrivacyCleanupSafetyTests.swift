@@ -96,7 +96,7 @@ struct MigrationPrivacyCleanupSafetyTests {
 
         // The state a crash between COMMIT and VACUUM leaves behind: schema
         // current, marker still set, freed pages still in the file.
-        DataSafetyTests.run(path, """
+        TestSQL.run(path, """
             CREATE TABLE leftover (payload BLOB);
             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 400)
                 INSERT INTO leftover SELECT randomblob(4000) FROM n;

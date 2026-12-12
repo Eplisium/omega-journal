@@ -84,13 +84,9 @@ struct EntryRowMetaLayoutTests {
 @Suite("Entry rows: hosted row layout and clear search", .serialized)
 @MainActor
 struct EntryRowHostedTests {
-    private func makeVM() -> JournalViewModel {
-        _ = NSApplication.shared
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-rows-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: dir.appendingPathComponent("private.sqlite3").path,
-                                 attachmentsPath: dir.appendingPathComponent("private-att").path)
-        return JournalViewModel(database: db)
+    private func makeJournal() -> TestJournal {
+        TestHost.prepare()
+        return TestJournal("rows")
     }
 
     private func rowHeight(_ vm: JournalViewModel, _ entry: JournalEntry, width: CGFloat) -> CGFloat {
@@ -109,7 +105,9 @@ struct EntryRowHostedTests {
                       ["running", "health", "gratitude", "family", "work", "travel", "reading"],
                       ["extraordinarilylongtagnamewithoutanybreaks"]])
     func narrowRowKeepsOneMetaLine(tags: [String]) throws {
-        let vm = makeVM()
+        let journal = makeJournal()
+        defer { journal.remove() }
+        let vm = journal.vm
         UserDefaults.standard.removeObject(forKey: ListDensity.storageKey) // comfortable
         var entry = JournalEntry.new()
         entry.title = "Row"
@@ -123,7 +121,9 @@ struct EntryRowHostedTests {
 
     @Test("clear search drops a composing (marked) run and empties the field editor")
     func clearSearchSettlesComposition() throws {
-        let vm = makeVM()
+        let journal = makeJournal()
+        defer { journal.remove() }
+        let vm = journal.vm
         vm.searchText = "zzqq"
         vm.refreshQuery()
         #expect(vm.searchResults != nil)
@@ -147,7 +147,9 @@ struct EntryRowHostedTests {
 
     @Test("clear search with no field editor still clears the model")
     func clearSearchWithoutEditor() {
-        let vm = makeVM()
+        let journal = makeJournal()
+        defer { journal.remove() }
+        let vm = journal.vm
         vm.searchText = "abc"
         vm.refreshQuery()
         vm.searchTextChanged()
@@ -159,7 +161,7 @@ struct EntryRowHostedTests {
 
     @Test("composition helper leaves a plain editor's text cleared and reports no marked text")
     func helperOnPlainEditor() {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let editor = NSTextView()
         editor.string = "query"
         #expect(SearchFieldComposition.clear(editor) == false)

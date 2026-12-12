@@ -14,7 +14,7 @@ import Testing
 @Suite("Editor view layout", .serialized)
 struct EditorViewLayoutTests {
     private func makeVM() -> JournalViewModel {
-        _ = NSApplication.shared
+        TestHost.prepare()
         return JournalViewModel()
     }
 
@@ -25,17 +25,10 @@ struct EditorViewLayoutTests {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 600),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.contentView = hosting
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         return (window, hosting)
     }
 
-    private func settle(_ window: NSWindow, _ hosting: NSView) {
-        for _ in 0..<3 {
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        }
-    }
 
     private func textViews(in view: NSView) -> [(NSScrollView, NSTextView)] {
         var out: [(NSScrollView, NSTextView)] = []
@@ -102,7 +95,7 @@ struct EditorViewLayoutTests {
         let before = original.string
         for mode in [JournalViewModel.EditorMode.preview, .split, .write] {
             vm.editorMode = mode
-            settle(window, hosting)
+            TestHost.settle(window, hosting)
         }
         let (_, after) = try #require(textViews(in: hosting).first)
         #expect(after === original, "switching modes rebuilt the NSTextView (caret, scroll and focus lost)")
@@ -119,14 +112,14 @@ struct EditorViewLayoutTests {
         let (window, hosting) = host(vm, entry, width: 900)
         defer { window.contentView = nil }
         NotificationCenter.default.post(name: .formatCommand, object: MarkdownCommand.heading1)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         if let (_, tv) = textViews(in: hosting).first {
             #expect(tv.string == "plain words")
         }
         vm.editorMode = .write
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         NotificationCenter.default.post(name: .formatCommand, object: MarkdownCommand.heading1)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let (_, tv) = try #require(textViews(in: hosting).first)
         #expect(tv.string == "# plain words")
     }
@@ -145,14 +138,14 @@ struct EditorViewLayoutTests {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 60),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = hosting
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         return (box.frame, window)
     }
 
     @Test("save state stays visible in narrow columns and in Zen mode",
           arguments: [(360.0, false), (360.0, true), (458.0, false), (900.0, true)])
     func saveStateAlwaysVisible(width: Double, zen: Bool) throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let (frame, window) = saveStateFrame(isZen: zen, pending: false, width: width)
         let f = try #require(frame, "no save-state element (zen=\(zen), width=\(width))")
         #expect(f.width > 10, "save state squeezed to \(f.width)")

@@ -13,10 +13,9 @@ struct ReviewReminderSchedulerTests {
     }
 
     private func tempDB() -> (DatabaseManager, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-review-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att").path)
+        let journal = TestJournal("review")
+        let root = journal.directory
+        let db = journal.db
         return (db, root)
     }
 

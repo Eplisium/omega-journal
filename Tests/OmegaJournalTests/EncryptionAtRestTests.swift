@@ -15,8 +15,7 @@ struct EncryptionAtRestTests {
     // DatabaseManager.shared is process-wide: the env-var override only takes
     // effect at first construction, so this suite uses ONE root for all tests
     // and reads the live paths back from the instance.
-    private static let root: URL = FileManager.default.temporaryDirectory
-        .appendingPathComponent("omega-crypto-\(UUID().uuidString)", isDirectory: true)
+    private static let root: URL = TestJournal.temporaryURL("crypto", isDirectory: true)
 
     private static func makeIsolatedDatabase() throws -> DatabaseManager {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

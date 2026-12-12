@@ -90,8 +90,7 @@ struct AutosaveFlushAndRoundTripTests {
         let secret = vm.createEntry(title: "Secret entry", body: "shh")
         vm.toggleHidden(secret)
 
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-export-\(UUID().uuidString).json")
+        let url = TestJournal.temporaryURL("export", pathExtension: "json")
         try ExportManager.exportJSON(vm.db.fetchAllEntriesForExport(), to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 
@@ -121,8 +120,7 @@ struct AutosaveFlushAndRoundTripTests {
             })
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        let reimportURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-reimport-\(UUID().uuidString).json")
+        let reimportURL = TestJournal.temporaryURL("reimport", pathExtension: "json")
         try encoder.encode(remapped).write(to: reimportURL)
         defer { try? FileManager.default.removeItem(at: reimportURL) }
 
@@ -149,8 +147,7 @@ struct AutosaveFlushAndRoundTripTests {
          "updatedAt":"2026-09-01T10:00:00Z","isPinned":false,"isFavorite":false,
          "wordCount":1}]}
         """
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omega-old-\(UUID().uuidString).json")
+        let url = TestJournal.temporaryURL("old", pathExtension: "json")
         try Data(oldJSON.utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 

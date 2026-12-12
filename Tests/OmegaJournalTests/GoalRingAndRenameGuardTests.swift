@@ -51,12 +51,10 @@ struct GoalRingAndRenameGuardTests {
     /// the tag under itself and the result would depend on tag order.
     @Test("renaming a tag beneath itself is rejected regardless of case")
     func renameBeneathItselfAnyCase() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-fixparent-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let journal = TestJournal("fixparent")
+        let root = journal.directory
         defer { try? FileManager.default.removeItem(at: root) }
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att").path)
+        let db = journal.db
         var a = JournalEntry.new(); a.title = "A"; a.tags = ["work"]
         var b = JournalEntry.new(); b.title = "B"; b.tags = ["work/alpha"]
         db.saveEntry(a)

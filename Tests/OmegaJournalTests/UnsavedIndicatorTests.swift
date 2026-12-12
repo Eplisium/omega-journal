@@ -5,39 +5,9 @@ import Testing
 import OmegaJournalCore
 @testable import OmegaJournal
 
-/// Injected write failure. Its message embeds the body so privacy checks can
-/// prove the body never reaches user-facing text.
-private struct UnsavedIndicatorInjectedError: Error, LocalizedError {
-    let text: String
-    var errorDescription: String? { text }
-}
-
-/// Writer installed through `saveWriterOverride`. When `failing` is false it
-/// delegates to the real database write.
-@MainActor
-private final class UnsavedIndicatorWriter {
-    var failing = true
-    var attempts = 0
-    func install(on vm: JournalViewModel) {
-        vm.saveWriterOverride = { [unowned self, unowned vm] entry in
-            self.attempts += 1
-            if self.failing { throw UnsavedIndicatorInjectedError(text: "Save failed: disk I/O error [\(entry.body)]") }
-            try vm.db.saveEntryChecked(entry)
-        }
-    }
-}
-
 @Suite("Persistent unsaved indicator, tag rewrites, undecryptable body", .serialized)
 @MainActor
 struct UnsavedIndicatorTests {
-    /// Private database per test: these tests keep unsaved entries alive.
-    private func makeVM() -> JournalViewModel {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-w4save-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: dir.appendingPathComponent("private.sqlite3").path,
-                                 attachmentsPath: dir.appendingPathComponent("private-att").path)
-        return JournalViewModel(database: db)
-    }
 
     private func edit(_ vm: JournalViewModel, id: String, body: String) throws {
         var e = try #require(vm.entry(id: id))
@@ -49,10 +19,12 @@ struct UnsavedIndicatorTests {
 
     @Test("unsaved entries are published per entry and as a count until a retry lands")
     func unsavedCountIsPublished() throws {
-        let vm = makeVM()
+        let journal = TestJournal("unsaved")
+        defer { journal.remove() }
+        let vm = journal.vm
         let a = vm.createEntry(title: "A", body: "a").id
         let b = vm.createEntry(title: "B", body: "b").id
-        let writer = UnsavedIndicatorWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         #expect(vm.unsavedEntryCount == 0)
         #expect(!vm.hasUnsavedChanges(entryId: a))
         try edit(vm, id: a, body: "a unsaved")
@@ -72,11 +44,13 @@ struct UnsavedIndicatorTests {
 
     @Test("the per-entry reason survives a later failure of another entry")
     func perEntryReason() throws {
-        let vm = makeVM()
+        let journal = TestJournal("unsaved")
+        defer { journal.remove() }
+        let vm = journal.vm
         let a = vm.createEntry(title: "A", body: "a").id
         let b = vm.createEntry(title: "B", body: "b").id
         var failure = "Save failed: database or disk is full"
-        vm.saveWriterOverride = { _ in throw UnsavedIndicatorInjectedError(text: failure) }
+        vm.saveWriterOverride = { _ in throw InjectedSaveError(text: failure) }
         try edit(vm, id: a, body: "a2")
         vm.flushPendingSave()
         failure = "Commit failed: database is locked"
@@ -105,7 +79,7 @@ struct UnsavedIndicatorTests {
 
     @Test("reader banner shows Not saved, the reason and Retry at narrow widths", arguments: [320.0, 720.0])
     func readerBannerVisible(width: Double) throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         final class Box { var frame: CGRect? }
         let box = Box()
         let banner = UnsavedEntryBanner(reason: .diskFull, onRetry: {}, onFrame: { box.frame = $0 })
@@ -130,9 +104,13 @@ struct UnsavedIndicatorTests {
         #expect(msg.contains("2 entries"))
         #expect(SaveUnsavedPresentation.quitAlertTitle == "Quit without saving?")
 
-        let vm = makeVM()
+        let journal = TestJournal("unsaved")
+
+        defer { journal.remove() }
+
+        let vm = journal.vm
         let id = vm.createEntry(title: "Q", body: "q").id
-        let writer = UnsavedIndicatorWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "queued, not yet flushed")
         // A queued debounce is written by the quit check itself.
         #expect(vm.quitDecision() == .confirm(unsavedCount: 1))
@@ -146,9 +124,11 @@ struct UnsavedIndicatorTests {
 
     @Test("renaming a tag rewrites it inside unsaved snapshots; the retry cannot resurrect it")
     func renameRewritesSnapshots() throws {
-        let vm = makeVM()
+        let journal = TestJournal("unsaved")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "T", body: "t", tags: ["old", "old/kid", "keep"]).id
-        let writer = UnsavedIndicatorWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "unsaved words")
         vm.flushPendingSave()
         #expect(vm.unsavedSnapshots[id]?.tags.contains("old") == true)
@@ -169,9 +149,11 @@ struct UnsavedIndicatorTests {
 
     @Test("deleting a tag removes it (and its children) from unsaved snapshots")
     func deleteRewritesSnapshots() throws {
-        let vm = makeVM()
+        let journal = TestJournal("unsaved")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "D", body: "d", tags: ["gone", "gone/kid", "keep"]).id
-        let writer = UnsavedIndicatorWriter(); writer.install(on: vm)
+        let writer = FailingWriter(); writer.install(on: vm)
         try edit(vm, id: id, body: "unsaved words")
         vm.flushPendingSave()
 
@@ -204,14 +186,16 @@ struct UnsavedIndicatorTests {
 
     @Test("undecryptable stored body: a reported-success write surfaces as failed and keeps the text")
     func undecryptableBodyIsFailed() throws {
-        let vm = makeVM()
+        let journal = TestJournal("unsaved")
+        defer { journal.remove() }
+        let vm = journal.vm
         let id = vm.createEntry(title: "Sealed", body: "original").id
         // Replace the ciphertext with bytes no key can open (id is a UUID).
         #expect(vm.db.exec("UPDATE entries SET body_enc = X'00112233445566778899AABBCCDDEEFF00112233445566778899' WHERE id = '\(id)';"))
         #expect(vm.db.existingBodyState(id: id).unreadable)
         // Injected writer that delegates to the real write: saveEntry keeps the
         // undecryptable body, commits only metadata and returns success.
-        let writer = UnsavedIndicatorWriter(); writer.failing = false; writer.install(on: vm)
+        let writer = FailingWriter(); writer.failing = false; writer.install(on: vm)
         let secret = "new words that must not be lost"
         try edit(vm, id: id, body: secret)
         vm.flushPendingSave()

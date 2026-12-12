@@ -12,12 +12,10 @@ import OmegaJournalCore
 @MainActor
 enum BrowseSupport {
     static func makeVM() throws -> (JournalViewModel, URL) {
-        _ = NSApplication.shared
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-fix-browse-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("private.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("private-att").path)
+        TestHost.prepare()
+        let journal = TestJournal("fix-browse")
+        let root = journal.directory
+        let db = journal.db
         return (JournalViewModel(database: db), root)
     }
 

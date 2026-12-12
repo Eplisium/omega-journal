@@ -71,7 +71,7 @@ struct DataLayerTests {
         let a = entry("A"), b = entry("B")
         db.saveEntry(a); db.saveEntry(b)
         // Poison the second row: a trigger that aborts the update of B only.
-        DataSafetyTests.run(db.databasePath, "CREATE TRIGGER poison BEFORE UPDATE ON entries WHEN NEW.id = '\(b.id)' BEGIN SELECT RAISE(ABORT, 'nope'); END;")
+        TestSQL.run(db.databasePath, "CREATE TRIGGER poison BEFORE UPDATE ON entries WHEN NEW.id = '\(b.id)' BEGIN SELECT RAISE(ABORT, 'nope'); END;")
         db.onError = { _ in }
         defer { db.onError = nil }
         #expect(db.bulkSetFavorite(ids: [a.id, b.id], favorite: true) == nil)
@@ -220,7 +220,7 @@ struct DataLayerTests {
         let payload = Data("hello attachment".utf8)
         var e = entry("VM DL Imported", body: "b")
         e.attachments = [Attachment(id: "a1", entryId: e.id, filename: "n.txt", mimeType: "text/plain", createdAt: Date())]
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("dl-\(UUID().uuidString).json")
+        let url = TestJournal.temporaryURL("dl", pathExtension: "json")
         defer { try? FileManager.default.removeItem(at: url) }
         try ExportManager.exportJSON([e], to: url, attachmentData: { _ in payload })
         #expect(vm.importJSON(from: url) == 1)

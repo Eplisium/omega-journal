@@ -7,8 +7,7 @@ import Testing
 @MainActor
 struct W1IntAppleJournalImportTests {
     private func tempDir() throws -> URL {
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("w1int-aj-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        let u = TestJournal.makeDirectory("w1int-aj")
         return u
     }
 

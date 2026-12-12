@@ -138,7 +138,7 @@ struct ShellListHeaderWiringTests {
 
     @Test("a notebook-scoped list names the scope in the pill, not again in the subtitle")
     func scopedSubtitle() throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let vm = JournalViewModel()
         reset(vm)
         defer { reset(vm) }
@@ -159,7 +159,7 @@ struct ShellListHeaderWiringTests {
 
     @Test("the workspace pane is built for both kinds of destination")
     func workspacePaneBuilds() throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let vm = JournalViewModel()
         for item: SidebarItem in [.all, .today, .calendar, .trash] {
             let box = SelectionBox(); box.value = item

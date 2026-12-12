@@ -37,15 +37,9 @@ struct EditorLayoutTests {
         return nil
     }
 
-    private func settle(_ window: NSWindow, _ hosting: NSView) {
-        hosting.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        hosting.layoutSubtreeIfNeeded()
-    }
 
     private func assertFits(_ window: NSWindow, _ hosting: NSView, _ label: String) {
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         guard let (scroll, text) = editor(in: hosting) else {
             Issue.record("\(label): editor not found"); return
         }

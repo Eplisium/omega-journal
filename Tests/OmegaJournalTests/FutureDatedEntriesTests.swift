@@ -40,7 +40,7 @@ struct FutureDatedEntriesTests {
     /// In-memory VM over an isolated temp database; entries are assigned
     /// directly so nothing is persisted and nothing needs cleanup.
     private func makeVM(_ entries: [JournalEntry]) throws -> JournalViewModel {
-        _ = NSApplication.shared
+        TestHost.prepare()
         BiometricAuth.shared.setAuthenticatedForTesting(false)
         let vm = JournalViewModel()
         vm.saveDebounce?.cancel()

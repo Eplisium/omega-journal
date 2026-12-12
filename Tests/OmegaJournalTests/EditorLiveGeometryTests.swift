@@ -23,22 +23,15 @@ struct EditorLiveGeometryTests {
     }
 
     private func make(_ root: Host, width: CGFloat, height: CGFloat = 500) -> (NSWindow, NSHostingView<Host>) {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let hosting = NSHostingView(rootView: root)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.contentView = hosting
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         return (window, hosting)
     }
 
-    private func settle(_ window: NSWindow, _ hosting: NSView) {
-        for _ in 0..<3 {
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        }
-    }
 
     private func editor(in view: NSView) -> (NSScrollView, NSTextView)? {
         if let s = view as? NSScrollView, let t = s.documentView as? NSTextView { return (s, t) }
@@ -62,7 +55,7 @@ struct EditorLiveGeometryTests {
         #expect(full.column > 1000)
 
         hosting.rootView = Host(columnWidth: 600)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let narrow = try columns(hosting)
         #expect(abs(narrow.column + narrow.inset * 2 + 0 - narrow.visible) <= 1 + 10, "column \(narrow) not centred")
         #expect(narrow.column <= 600 + 1)
@@ -70,7 +63,7 @@ struct EditorLiveGeometryTests {
 
         // Window narrower than the column: the column shrinks to the viewport.
         window.setContentSize(NSSize(width: 420, height: 500))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let squeezed = try columns(hosting)
         #expect(squeezed.column + squeezed.inset * 2 <= squeezed.visible + 1)
         // Fills the viewport (relative check: CI runners use legacy always-visible
@@ -80,7 +73,7 @@ struct EditorLiveGeometryTests {
 
         hosting.rootView = Host(columnWidth: 0)
         window.setContentSize(NSSize(width: 1100, height: 500))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(try columns(hosting).column > 1000, "column did not grow back to the pane")
     }
 
@@ -90,7 +83,7 @@ struct EditorLiveGeometryTests {
         defer { window.contentView = nil }
         for size in [22.0, 13.0, 19.0] {
             hosting.rootView = Host(columnWidth: 640, fontSize: size)
-            settle(window, hosting)
+            TestHost.settle(window, hosting)
             let (scroll, text) = try #require(editor(in: hosting))
             #expect(abs(text.frame.width - scroll.contentSize.width) <= 1, "size \(size): text view \(text.frame.width) vs \(scroll.contentSize.width)")
             // The editor runs on TextKit 2; reading `layoutManager` would
@@ -108,7 +101,7 @@ struct EditorLiveGeometryTests {
         defer { window.contentView = nil }
         for height in [800.0, 360.0] {
             window.setContentSize(NSSize(width: 700, height: height))
-            settle(window, hosting)
+            TestHost.settle(window, hosting)
             let (scroll, text) = try #require(editor(in: hosting))
             let viewport = scroll.contentView.bounds.height
             #expect(abs(text.textContainerInset.height - max(12, viewport / 2)) <= 1,

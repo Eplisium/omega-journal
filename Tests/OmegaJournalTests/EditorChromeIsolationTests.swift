@@ -10,13 +10,6 @@ import Testing
 @MainActor
 @Suite("Editor chrome isolation", .serialized)
 struct EditorChromeIsolationTests {
-    private func settle(_ window: NSWindow, _ hosting: NSView) {
-        for _ in 0..<3 {
-            hosting.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        }
-    }
 
     private func textView(in view: NSView) -> NSTextView? {
         if let s = view as? NSScrollView, let t = s.documentView as? NSTextView { return t }
@@ -26,7 +19,7 @@ struct EditorChromeIsolationTests {
 
     @Test("typing does not re-evaluate the chrome", arguments: [1100.0, 458.0])
     func typingSkipsChrome(width: Double) throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Chrome", body: "Some words already here.")
         defer { vm.stopEditing(); vm.flushPendingSave(); vm.db.hardDeleteEntry(id: entry.id) }
@@ -37,16 +30,16 @@ struct EditorChromeIsolationTests {
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         defer { window.contentView = nil; window.close() }
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let tv = try #require(textView(in: hosting))
         tv.setSelectedRange(NSRange(location: (tv.string as NSString).length, length: 0))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
 
         let before = EditorChrome.evaluations
         let editorBefore = EditorView.bodyEvaluations
         for ch in " more text" {
             tv.insertText(String(ch), replacementRange: tv.selectedRange())
-            settle(window, hosting)
+            TestHost.settle(window, hosting)
         }
         #expect(tv.string.hasSuffix(" more text"))
         #expect(vm.entry(id: entry.id)?.body.hasSuffix(" more text") == true, "edits still reach the model")
@@ -57,7 +50,7 @@ struct EditorChromeIsolationTests {
 
         // A chrome input still re-renders it.
         vm.editorMode = .split
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(EditorChrome.evaluations > before)
         vm.editorMode = .write
     }

@@ -14,8 +14,7 @@ private struct ReadOnlyRetryInjectedError: Error, LocalizedError {
 @MainActor
 struct ReadOnlyAndQuitGuardTests {
     private func tempDir() -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-w4int-\(UUID().uuidString)")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = TestJournal.makeDirectory("w4int")
         return dir
     }
 

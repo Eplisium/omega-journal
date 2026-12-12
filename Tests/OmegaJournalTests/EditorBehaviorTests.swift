@@ -11,22 +11,13 @@ import Testing
 
 @MainActor
 private func makeIsolatedVM() -> (JournalViewModel, URL) {
-    _ = NSApplication.shared
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fix-editor-\(UUID().uuidString)")
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let db = DatabaseManager(databasePath: dir.appendingPathComponent("db.sqlite3").path,
-                             attachmentsPath: dir.appendingPathComponent("att").path)
+    TestHost.prepare()
+    let journal = TestJournal("fix-editor")
+    let dir = journal.directory
+    let db = journal.db
     return (JournalViewModel(database: db), dir)
 }
 
-@MainActor
-private func settle(_ window: NSWindow, _ hosting: NSView, rounds: Int = 4) {
-    for _ in 0..<rounds {
-        hosting.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-    }
-}
 
 @MainActor
 private func bodyTextViews(in view: NSView) -> [NSTextView] {
@@ -50,7 +41,7 @@ private func hostWindow<V: View>(_ root: V, width: CGFloat = 900, height: CGFloa
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                           styleMask: [.titled, .resizable], backing: .buffered, defer: false)
     window.contentView = hosting
-    settle(window, hosting)
+    TestHost.settle(window, hosting)
     return (window, hosting)
 }
 
@@ -72,11 +63,11 @@ struct EditorBehaviorHostedTests {
         let body = try #require(bodyTextViews(in: hosting).first)
         let title = try #require(editableTextFields(in: hosting).first { $0.placeholderString == "Title" })
         window.makeFirstResponder(title)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(window.firstResponder !== body, "title should own focus")
         NotificationCenter.default.post(name: .formatCommand, object: MarkdownCommand.bold)
         NotificationCenter.default.post(name: .formatCommand, object: MarkdownCommand.heading1)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(body.string == "hello", "body edited while typing in the title: \(body.string.debugDescription)")
         vm.flushPendingSave()
         #expect(vm.db.fetchEntry(id: entry.id)?.body == "hello")
@@ -94,9 +85,9 @@ struct EditorBehaviorHostedTests {
         let body = try #require(bodyTextViews(in: hosting).first)
         window.makeFirstResponder(body)
         body.setSelectedRange(NSRange(location: 0, length: 0))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         NotificationCenter.default.post(name: .formatCommand, object: MarkdownCommand.heading1)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(body.string == "# hello")
     }
 
@@ -136,21 +127,21 @@ struct EditorBehaviorHostedTests {
         window.makeFirstResponder(tvA)
         tvA.setSelectedRange(NSRange(location: (tvA.string as NSString).length, length: 0))
         tvA.insertText(" typed", replacementRange: tvA.selectedRange())
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(tvA.undoManager?.canUndo == true, "typing in A is undoable while A is open")
         vm.flushPendingSave()
         #expect(vm.db.fetchEntry(id: a.id)?.body == "alpha typed")
 
         vm.startEditing(try #require(vm.entry(id: b.id)))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let tvB = try #require(bodyTextViews(in: hosting).first)
         #expect(tvB !== tvA)
         window.makeFirstResponder(tvB)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let canUndo = tvB.undoManager?.canUndo ?? false
         let name = tvB.undoManager?.undoActionName ?? "-"
         if canUndo { tvB.undoManager?.undo() }
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(!canUndo, "Edit ▸ Undo \(name) is offered in B for typing done in A")
         #expect(tvB.string == "bravo")
         vm.flushPendingSave()
@@ -178,7 +169,7 @@ struct EditorBehaviorHostedTests {
 
     @Test("a torn-down text view leaves nothing on the shared window undo stack")
     func undoAfterTextViewTeardown() throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let model = SwitchModel()
         let (window, hosting) = hostWindow(SwitchHost(model: model), width: 600, height: 400)
         defer { window.contentView = nil }
@@ -186,24 +177,24 @@ struct EditorBehaviorHostedTests {
         window.makeFirstResponder(a)
         a.setSelectedRange(NSRange(location: (a.string as NSString).length, length: 0))
         a.insertText(" typed in A", replacementRange: a.selectedRange())
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(model.textA == "entry one typed in A")
         #expect(window.undoManager?.canUndo == true)
         model.key = "B"
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let b = try #require(bodyTextViews(in: hosting).first)
         #expect(b !== a)
         window.makeFirstResponder(b)
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         let canUndoInB = b.undoManager?.canUndo ?? false
         if canUndoInB { b.undoManager?.undo() }
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(!canUndoInB, "the new editor offers to undo typing from a destroyed one")
         #expect(b.string == "entry two")
         #expect(model.textB == "entry two")
         // Typing in B is still undoable as usual.
         b.insertText("!", replacementRange: NSRange(location: (b.string as NSString).length, length: 0))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(b.undoManager?.canUndo == true)
     }
 
@@ -220,7 +211,7 @@ struct EditorBehaviorHostedTests {
 
     @Test("Tab on a multi-line CRLF selection indents every line and keeps the line break out of the selection")
     func tabIndentsCRLFBlock() throws {
-        _ = NSApplication.shared
+        TestHost.prepare()
         let box = TextBox("- a\r\n\r\n- b\r\nrest")
         let binding = Binding(get: { box.text }, set: { box.text = $0 })
         let (window, hosting) = hostWindow(PlainEditorHost(text: binding), width: 600, height: 400)
@@ -229,7 +220,7 @@ struct EditorBehaviorHostedTests {
         window.makeFirstResponder(tv)
         tv.setSelectedRange(NSRange(location: 0, length: 9))   // "- a\r\n\r\n- b"
         tv.doCommand(by: #selector(NSResponder.insertTab(_:)))
-        settle(window, hosting)
+        TestHost.settle(window, hosting)
         #expect(tv.string == "  - a\r\n\r\n  - b\r\nrest", "got \(tv.string.debugDescription)")
         let selected = (tv.string as NSString).substring(with: tv.selectedRange())
         #expect(selected == "  - a\r\n\r\n  - b", "selection \(selected.debugDescription)")
@@ -317,7 +308,7 @@ struct EditorBehaviorAttachmentTests {
     func failedSaveInsertsNoReference() throws {
         let (vm, dir) = makeIsolatedVM()
         let created = vm.createEntry(title: "Fail", body: "")
-        let attDir = dir.appendingPathComponent("att")
+        let attDir = dir.appendingPathComponent("attachments")
         defer {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: attDir.path)
             vm.stopEditing(); vm.db.hardDeleteEntry(id: created.id)

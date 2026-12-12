@@ -12,7 +12,7 @@ import OmegaJournalCore
 @MainActor
 struct CrossWindowConsistencyTests {
     init() {
-        _ = NSApplication.shared
+        TestHost.prepare()
     }
 
     struct Fixture {

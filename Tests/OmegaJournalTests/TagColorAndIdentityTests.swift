@@ -79,11 +79,10 @@ struct TagColorAndIdentityTests {
 struct TagRenameCaseInsensitiveDBTests {
     @Test("core-9 renaming `work` also moves `Work/alpha` (no spelling left behind)")
     func renameTreeMovesEveryCase() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fixcore-tags-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let journal = TestJournal("fixcore-tags")
+        let root = journal.directory
         defer { try? FileManager.default.removeItem(at: root) }
-        let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
-                                 attachmentsPath: root.appendingPathComponent("att").path)
+        let db = journal.db
         var a = JournalEntry.new(); a.title = "A"; a.tags = ["Work/alpha"]
         var b = JournalEntry.new(); b.title = "B"; b.tags = ["work"]
         db.saveEntry(a)

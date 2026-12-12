@@ -9,16 +9,6 @@ import OmegaJournalShared
 // Regression tests for audit finding MODERN-1 (widget snapshot followed the
 // sidebar notebook selection).
 
-/// Private DB per test; the env vars keep JournalCrypto on an ephemeral key
-/// (never the real Keychain) and point `.shared` at a temp file too.
-@MainActor
-private func makeModernVM() -> (JournalViewModel, DatabaseManager) {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fix-modern-\(UUID().uuidString)")
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let db = DatabaseManager(databasePath: dir.appendingPathComponent("private.sqlite3").path,
-                             attachmentsPath: dir.appendingPathComponent("private-att").path)
-    return (JournalViewModel(database: db), db)
-}
 
 nonisolated private final class WidgetSnapshotChangeFlag: @unchecked Sendable {
     private let lock = NSLock()
@@ -37,7 +27,9 @@ nonisolated private final class WidgetSnapshotChangeFlag: @unchecked Sendable {
 struct WidgetSnapshotScopeTests {
     @Test("a notebook switch leaves the snapshot, its fingerprint and the published file unchanged")
     func notebookSwitchDoesNotChangeSnapshot() throws {
-        let (vm, db) = makeModernVM()
+        let journal = TestJournal("widget-scope")
+        defer { journal.remove() }
+        let (vm, db) = (journal.vm, journal.db)
         defer { vm.setActiveJournal(nil) }
         let work = try #require(vm.createJournal(name: "Work", colorHex: "#336699"))
         vm.createEntry(title: "a", body: "one two three four five")          // default notebook, 5 words
@@ -46,7 +38,7 @@ struct WidgetSnapshotScopeTests {
         let goals = GoalManager(db: db)
         let now = Date()
 
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fix-modern-pub-\(UUID().uuidString)")
+        let dir = TestJournal.temporaryURL("fix-modern-pub")
         defer { try? FileManager.default.removeItem(at: dir) }
         let publisher = WidgetSnapshotPublisher()
         publisher.storeOverride = WidgetSnapshotStore(directory: dir)
@@ -76,7 +68,9 @@ struct WidgetSnapshotScopeTests {
 
     @Test("an entry written outside the selected notebook moves the fingerprint and counts")
     func changesOutsideSelectedNotebookCount() throws {
-        let (vm, db) = makeModernVM()
+        let journal = TestJournal("widget-scope")
+        defer { journal.remove() }
+        let (vm, db) = (journal.vm, journal.db)
         defer { vm.setActiveJournal(nil) }
         let work = try #require(vm.createJournal(name: "Work", colorHex: "#336699"))
         vm.createEntry(title: "b", body: "six seven eight", journalId: work.id)
@@ -100,7 +94,9 @@ struct WidgetSnapshotScopeTests {
 
     @Test("hidden, trashed and archived entries count nowhere, in any notebook; no text reaches the file")
     func excludesPrivateAndRemovedEntriesJournalWide() throws {
-        let (vm, db) = makeModernVM()
+        let journal = TestJournal("widget-scope")
+        defer { journal.remove() }
+        let (vm, db) = (journal.vm, journal.db)
         defer { vm.setActiveJournal(nil) }
         let work = try #require(vm.createJournal(name: "Work", colorHex: "#336699"))
         vm.createEntry(title: "Visible XYZZY", body: "visible PLUGH words")              // default, 3 words
@@ -117,7 +113,7 @@ struct WidgetSnapshotScopeTests {
         #expect(snapshot.days[0].words == 3)
         #expect(snapshot.days[0].entries == 1)
 
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fix-modern-file-\(UUID().uuidString)")
+        let dir = TestJournal.temporaryURL("fix-modern-file")
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = WidgetSnapshotStore(directory: dir)
         try store.write(snapshot)
@@ -131,7 +127,9 @@ struct WidgetSnapshotScopeTests {
 
     @Test("an edit still waiting for the autosave counts; a hidden one never does")
     func pendingEditCounts() throws {
-        let (vm, db) = makeModernVM()
+        let journal = TestJournal("widget-scope")
+        defer { journal.remove() }
+        let (vm, db) = (journal.vm, journal.db)
         let goals = GoalManager(db: db)
         let entry = vm.createEntry(title: "t", body: "one two")
         defer { vm.stopEditing() }
@@ -154,7 +152,9 @@ struct WidgetSnapshotScopeTests {
 
     @Test("the fingerprint re-evaluates after a write in a notebook the sidebar doesn't show")
     func fingerprintObservesWholeLibrary() throws {
-        let (vm, db) = makeModernVM()
+        let journal = TestJournal("widget-scope")
+        defer { journal.remove() }
+        let (vm, db) = (journal.vm, journal.db)
         defer { vm.setActiveJournal(nil) }
         let work = try #require(vm.createJournal(name: "Work", colorHex: "#336699"))
         vm.setActiveJournal(work.id)

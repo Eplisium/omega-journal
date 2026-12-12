@@ -199,7 +199,7 @@ struct ShellListWiringTests {
     }
 
     private func makeView(_ vm: JournalViewModel, _ box: SelectionBox) -> EntryListView {
-        _ = NSApplication.shared
+        TestHost.prepare()
         reset(vm)
         return EntryListView(vm: vm, selection: Binding(get: { box.value }, set: { box.value = $0 }))
     }

@@ -17,9 +17,7 @@ struct W2EngReleaseToolingTests {
 
     /// Throwaway $HOME for child processes.
     static let scratchHome: URL = {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("oj-w2eng-home-\(getpid())", isDirectory: true)
-        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
+        TestJournal.makeDirectory("w2eng-home")
     }()
 
     /// Runs a command with a clean, deterministic environment.
@@ -54,8 +52,7 @@ struct W2EngReleaseToolingTests {
     /// A clone of a bare "origin" on `main` with VERSION 1.3.0, pushed; plus a
     /// stub `gh` that prints `$GH_STUB_RUNS` (one "status conclusion" per line).
     static func makeRepo() throws -> (root: URL, clone: URL, bin: URL) {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("oj-w2eng-preflight-\(UUID().uuidString)", isDirectory: true)
+        let root = TestJournal.temporaryURL("w2eng-preflight", isDirectory: true)
         let origin = root.appendingPathComponent("origin.git")
         let clone = root.appendingPathComponent("clone")
         let bin = root.appendingPathComponent("bin")
@@ -155,7 +152,7 @@ struct W2EngReleaseToolingTests {
 
     @Test("the cask bump renders the tap's cask with the new version and checksum")
     func caskBump() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-w2eng-cask-\(UUID().uuidString)", isDirectory: true)
+        let dir = TestJournal.temporaryURL("w2eng-cask", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let sha = String(repeating: "0123456789abcdef", count: 4)
