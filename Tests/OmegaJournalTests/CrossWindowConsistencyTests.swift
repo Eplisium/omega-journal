@@ -174,14 +174,15 @@ struct CrossWindowConsistencyTests {
         let entry = try #require(f.a.entry(id: f.entryId))
         f.a.startEditing(entry)
         #expect(f.a.editingEntryId == f.entryId)
-        f.b.startEditing(try #require(f.b.entry(id: f.entryId)))
+        let inB = try #require(f.b.entry(id: f.entryId))
+        f.b.startEditing(inB)
         #expect(f.b.editingEntryId == nil)
         #expect(broughtForward.count == 1 && broughtForward.first === windowA)
 
         // A peer without a window (still appearing) can't be brought forward:
         // the editor opens here as before.
         f.registry.attach(window: nil, to: f.a)
-        f.b.startEditing(try #require(f.b.entry(id: f.entryId)))
+        f.b.startEditing(inB)
         #expect(f.b.editingEntryId == f.entryId)
         #expect(broughtForward.count == 1)
         f.b.stopEditing()

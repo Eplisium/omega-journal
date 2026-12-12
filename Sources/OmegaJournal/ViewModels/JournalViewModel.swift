@@ -672,7 +672,7 @@ final class JournalViewModel {
     // MARK: - Creating entries
 
     @discardableResult
-    func createEntry(title: String = "", body: String = "", tags: [String] = [],
+    func createEntry(title: String = "", body: String = "", tags: [String] = [], mood: Mood = .neutral,
                      journalId: String? = nil, isHidden: Bool = false) -> JournalEntry {
         flushPendingSave()
         // A new editor opening over an untouched blank draft discards it.
@@ -682,6 +682,7 @@ final class JournalViewModel {
         entry.title = title
         entry.body = body
         entry.tags = OmegaCore.normalizeTags(tags)
+        entry.mood = mood
         entry.isHidden = isHidden
         _ = attemptSnapshotWrite(entry)
         updateSaveStateAfterWrite()
@@ -1160,12 +1161,9 @@ final class JournalViewModel {
         var created: [JournalEntry] = []
         for item in items {
             guard let body = QuickCapture.normalized(item.body) else { continue }
-            var entry = createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags)
-            if item.mood != entry.mood {
-                entry.mood = item.mood
-                db.saveEntry(entry)
-                updateEntry(entry)
-            }
+            // One write, mood included (it used to be a second, unchecked save).
+            let entry = createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags,
+                                    mood: item.mood)
             // createEntry opened an editor on the capture; close it without
             // touching the resumed entry's state.
             editingEntryId = nil

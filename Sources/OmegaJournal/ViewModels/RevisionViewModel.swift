@@ -24,7 +24,10 @@ extension JournalViewModel {
     }
 
     /// Restores a revision: saves the current text as a manual "before restore" revision first,
-    /// then writes the old text through the immediate-mutation path.
+    /// then writes the old text through the snapshot write path, like any reader-side edit:
+    /// a failed write keeps the restored text as the entry's unsaved snapshot (retried, never
+    /// dropped) and replaces any older unsaved snapshot, so a later retry can't undo the restore.
+    /// "Restored" is only announced once the text is stored.
     /// Returns the restored (title, body) so an open editor can adopt it.
     @discardableResult
     func restoreRevision(_ revision: EntryRevision, for entry: JournalEntry) -> (title: String, body: String)? {
@@ -39,10 +42,16 @@ extension JournalViewModel {
         u.title = revision.title
         u.body = body
         u.updatedAt = Date()
-        db.saveEntry(u)
+        // Success clears an older unsaved snapshot of this entry; failure
+        // replaces it with the restored text. Either way no retry can write
+        // the pre-restore text back.
+        attemptSnapshotWrite(u)
+        updateSaveStateAfterWrite()
         updateEntry(u)
         refreshTagCounts()
-        showToast("Restored version from \(revision.createdAt.formatted(date: .abbreviated, time: .shortened))")
+        if !hasUnsavedChanges(entryId: u.id) {
+            showToast("Restored version from \(revision.createdAt.formatted(date: .abbreviated, time: .shortened))")
+        }
         return (revision.title, body)
     }
 }
