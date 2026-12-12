@@ -108,13 +108,11 @@ struct TestRunnerIsolationTests {
 
     @Test("the journal location and both key lookups apply the guard first")
     func guardIsWiredIn() throws {
-        let sources = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/OmegaJournal", isDirectory: true)
+        // Whole function bodies (brace-matched), so doc comments or extra
+        // lines before the guard don't break the check.
         func body(of signature: String, in file: String) throws -> String {
-            let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
-            let start = try #require(text.range(of: signature), "\(signature) not found in \(file)")
-            return String(text[start.upperBound...].prefix(400))
+            let text = try RepoFiles.read("Sources/OmegaJournal/\(file)")
+            return try #require(RepoFiles.body(of: signature, in: text), "\(signature) not found in \(file)")
         }
         let guardCall = "TestRunnerIsolation.ensure()"
         #expect(try body(of: "static func defaultPaths()", in: "Data/DatabaseManager.swift").contains(guardCall))

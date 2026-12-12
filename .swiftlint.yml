@@ -68,7 +68,8 @@ unused_closure_parameter:
   severity: warning
 
 # Repo guards. Each one replaces a test that used to grep source files at test
-# time; SwiftLint reports the exact line instead.
+# time (one file each, so moving code elsewhere passed silently); these cover
+# the whole tree and report the exact line. Regexes are single-quoted YAML.
 custom_rules:
   # Fixed sleeps make tests flaky on a loaded machine and slow everywhere else.
   # Wait for the condition (TestWait.until / TestWait.settled), drive the
@@ -77,8 +78,58 @@ custom_rules:
   # TestSharedEnvironment.swift.
   test_fixed_sleep:
     name: "Fixed sleep in a test"
-    included: "Tests/.*\\.swift$"
-    excluded: "Tests/OmegaJournalTests/TestSharedEnvironment\\.swift$"
-    regex: "Task\\.sleep\\(nanoseconds:"
+    included: 'Tests/.*\.swift$'
+    excluded: 'Tests/OmegaJournalTests/TestSharedEnvironment\.swift$'
+    regex: 'Task\.sleep\(nanoseconds:'
     message: "Use TestWait.until / TestWait.settled, a TestSleepGate seam or TestHost.drain instead of Task.sleep(nanoseconds:)."
+    severity: error
+  # Decrypted copies (exports, backups, audio, attachments opened in other
+  # apps) must never be staged in the shared system temp folder; JournalCrypto
+  # owns the one private, swept folder. TestRunnerIsolation only names the
+  # test runner's throwaway journal.
+  shared_temp_directory:
+    name: "Shared temp folder"
+    included: 'Sources/.*\.swift$'
+    excluded: 'Sources/OmegaJournal/(Data/Encryption|Services/TestRunnerIsolation)\.swift$'
+    regex: 'FileManager\.default\.temporaryDirectory'
+    message: "Decrypted data must not touch the shared temp folder: use JournalCrypto.temporaryDirectory (private, swept)."
+    severity: error
+  # Backups are sealed from an in-memory image (W2DataSnapshot); a VACUUM INTO
+  # a file elsewhere would leave a plaintext journal on disk.
+  vacuum_into_outside_snapshot:
+    name: "VACUUM INTO outside W2DataSnapshot"
+    included: 'Sources/.*\.swift$'
+    excluded: 'Sources/OmegaJournal/Data/W2DataSnapshot\.swift$'
+    regex: 'VACUUM INTO'
+    match_kinds: [string]
+    message: "Snapshot the journal through W2DataSnapshot (in memory); VACUUM INTO a file leaves plaintext on disk."
+    severity: error
+  # `.symbol { view }` in Swift Charts trapped in the packaged app ("child view
+  # IDs must be unique") when the plotted weeks changed. Use shape symbols.
+  chart_view_symbol:
+    name: "View-builder chart symbol"
+    included: 'Sources/.*\.swift$'
+    regex: '\.symbol\s*(\([^)]*\))?\s*\{'
+    message: "Use a shape symbol (.symbol(.circle) / .symbolSize), never a view-builder .symbol { }."
+    severity: error
+  # SQL values are bound, never spliced with quote doubling.
+  sql_quote_doubling:
+    name: "Quote-doubled SQL splice"
+    included: 'Sources/.*\.swift$'
+    regex: 'replacingOccurrences\(of:\s*"''",\s*with:\s*"''''"\)'
+    message: "Bind the value (sqlite3_bind_*) instead of splicing a quote-doubled string into SQL."
+    severity: error
+  # Caps labels are upper-cased for display (OmegaEyebrow), not typed in caps.
+  views_caps_literal:
+    name: "All-caps label literal"
+    included: 'Sources/OmegaJournal/Views/(Browse|Calendar|Insights|Today|Settings|Ask|Map|Components)/.*\.swift$'
+    regex: '(Text|OmegaEyebrow|section|disclosureSection)\("[A-Z][A-Z'' ]{2,}"[,)]'
+    message: "Use OmegaEyebrow with a sentence-case string instead of an all-caps literal."
+    severity: error
+  # Radii and tints come from OmegaTheme tokens in the views-owned folders.
+  views_style_literal:
+    name: "Radius literal or raw system tint"
+    included: 'Sources/OmegaJournal/Views/(Browse|Calendar|Insights|Today|Settings|Ask|Components)/.*\.swift$'
+    regex: 'cornerRadius: *[0-9]|[ (]\.(teal|pink|green)\b|Color\.(teal|pink|green)\b'
+    message: "Use OmegaTheme.Radius / theme colours instead of literals and raw system tints."
     severity: error

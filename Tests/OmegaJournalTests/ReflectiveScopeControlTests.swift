@@ -18,11 +18,8 @@ struct ReflectiveScopeControlTests {
 
     @Test("Calendar and Insights both build the shared control (no private copies of the rule)")
     func oneCopyOfTheRule() throws {
-        let views = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/OmegaJournal/Views", isDirectory: true)
         for file in ["Calendar/CalendarView.swift", "Insights/InsightsWorkspaceView.swift"] {
-            let text = try String(contentsOf: views.appendingPathComponent(file), encoding: .utf8)
+            let text = try RepoFiles.read("Sources/OmegaJournal/Views/\(file)")
             #expect(text.contains("ReflectiveScopeControl("), "\(file)")
             #expect(!text.contains("ReflectionScopeBar("), "\(file) builds the bar directly")
             #expect(!text.contains("analyticsVisibility = includePrivate"), "\(file) sets the scope itself")

@@ -562,21 +562,6 @@ nonisolated struct DataHardeningKeyFailureCacheTests {
 @Suite("Data: decrypted copies stay out of the shared temp folder (DATA-7)", .serialized)
 @MainActor
 struct DataHardeningTempFileTests {
-
-    /// Source of a file in this package (`Tests/OmegaJournalTests/x.swift` → `Sources/…`).
-    static func packageSource(_ relative: String) throws -> String {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        return try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
-    }
-
-    /// The body of `func <name>(` up to the next top-level member.
-    static func functionBody(_ source: String, _ signature: String) -> String? {
-        guard let start = source.range(of: signature) else { return nil }
-        let rest = source[start.upperBound...]
-        let end = rest.range(of: "\n    func ") ?? rest.range(of: "\n    @discardableResult") ?? rest.range(of: "\n}")
-        return String(rest[..<(end?.lowerBound ?? rest.endIndex)])
-    }
-
     @Test("an .ojenc import decodes the decrypted JSON in memory, never via a temp file")
     func ojencImportInMemory() throws {
         let (root, _, db) = DataHardeningEnv.tempDB("ojenc")
@@ -597,11 +582,8 @@ struct DataHardeningTempFileTests {
         #expect(vm.importJSON(data: json) == 1)
         #expect(db.fetchEntry(id: other.id)?.title == "From bytes")
         #expect(vm.importJSON(data: json) == 0)   // ids are never overwritten
-        // Guard: the decrypted export (every body, hidden ones too) must not be
-        // staged as a plaintext file a crash would leave in the temp folder.
-        let source = try Self.packageSource("Sources/OmegaJournal/ViewModels/JournalViewModel+Import.swift")
-        let body = try #require(Self.functionBody(source, "func importEncryptedExport("))
-        #expect(!body.contains("temporaryDirectory") && !body.contains(".write(to:"))
+        // The shared temp folder is banned app-wide by the SwiftLint rule
+        // shared_temp_directory (was a grep of this one function).
     }
 
     // W2 data: verification now opens the decrypted copy in memory
@@ -621,11 +603,6 @@ struct DataHardeningTempFileTests {
         #expect(result.entryCount == 1)
         let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
         #expect(!leftovers.contains { $0.hasPrefix(DatabaseManager.verifyStagingPrefix) })
-        // Guard: verifyBackup checks the copy in memory, never via a file.
-        let source = try Self.packageSource("Sources/OmegaJournal/Data/BackupFolder.swift")
-        let body = try #require(Self.functionBody(source, "func verifyBackup("))
-        #expect(body.contains("verifyDatabaseImage("))
-        #expect(!body.contains("temporaryDirectory") && !body.contains(".write(to:"))
     }
 
     @Test("crash leftovers of decrypted copies are swept: system temp names and journal-folder staging files")

@@ -113,27 +113,4 @@ struct InsightsThemePerformanceTests {
         #expect(key.fingerprint == 42)
         #expect(key.privateLocked == vm.hiddenLocked)
     }
-
-    @Test("charts use shape symbols, never view symbols")
-    func noViewSymbolsInCharts() throws {
-        // `.symbol { view }` goes through a SwiftUI Canvas inside Charts; in the
-        // packaged app (linked against the current SDK) it trapped with "child
-        // view IDs must be unique" when the plotted weeks changed. Not
-        // reproducible from this test binary, so the spelling is what is checked.
-        let sources = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources", isDirectory: true)
-        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
-        var offenders: [String] = []
-        var scanned = 0
-        for case let url as URL in files where url.pathExtension == "swift" {
-            scanned += 1
-            let text = try String(contentsOf: url, encoding: .utf8)
-            if text.range(of: #"\.symbol\s*(\([^)]*\))?\s*\{"#, options: .regularExpression) != nil {
-                offenders.append(url.lastPathComponent)
-            }
-        }
-        #expect(scanned > 100)
-        #expect(offenders.isEmpty, "view-builder chart symbols in \(offenders)")
-    }
 }

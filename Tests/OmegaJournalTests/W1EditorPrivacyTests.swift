@@ -20,11 +20,6 @@ struct W1EditorPrivacyTests {
         return (root, db)
     }
 
-    static func packageSource(_ relative: String) throws -> String {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        return try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
-    }
-
     final class FakeBackend: MemoRecordingBackend {
         var isRecording = true
         var currentTime: TimeInterval = 1
@@ -72,12 +67,6 @@ struct W1EditorPrivacyTests {
         JournalCrypto.cleanupTemporaryFiles()
         #expect(!FileManager.default.fileExists(atPath: leftover.path))
         #expect(!FileManager.default.fileExists(atPath: wave.path))
-    }
-
-    @Test("source guard: audio code never writes into the shared system temp folder")
-    func noSharedTempWrites() throws {
-        let source = try Self.packageSource("Sources/OmegaJournal/Services/WritingAudio.swift")
-        #expect(!source.contains("FileManager.default.temporaryDirectory"))
     }
 
     // MARK: App Lock sweep

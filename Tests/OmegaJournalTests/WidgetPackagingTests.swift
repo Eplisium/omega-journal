@@ -6,8 +6,7 @@ import Testing
 /// intents never show in Shortcuts), so it is pinned down as files.
 @Suite("Widget and intents packaging files", .tags(.tooling), .skippedUnderThreadSanitizer)
 nonisolated struct WidgetPackagingTests {
-    static let repoRoot = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let repoRoot = RepoFiles.root
 
     static func text(_ relative: String) throws -> String {
         try String(contentsOf: repoRoot.appendingPathComponent(relative), encoding: .utf8)

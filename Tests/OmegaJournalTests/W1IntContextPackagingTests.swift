@@ -3,7 +3,7 @@ import Testing
 
 @Suite("W1Int context packaging", .tags(.tooling), .skippedUnderThreadSanitizer)
 nonisolated struct W1IntContextPackagingTests {
-    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let root = RepoFiles.root
 
     static func plist(_ path: String) throws -> [String: Any] {
         let data = try Data(contentsOf: root.appendingPathComponent(path))

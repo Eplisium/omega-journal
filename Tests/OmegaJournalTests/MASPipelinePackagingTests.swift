@@ -10,11 +10,7 @@ import Foundation
 @Suite("MAS pipeline packaging files", .tags(.tooling), .skippedUnderThreadSanitizer)
 nonisolated struct MASPipelinePackagingTests {
 
-    /// Repo root, found from this file's location (Tests/OmegaJournalTests/<file>).
-    static let repoRoot = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
-        .deletingLastPathComponent()
+    static let repoRoot = RepoFiles.root
 
     static func plist(_ relative: String) throws -> [String: Any] {
         let url = repoRoot.appendingPathComponent(relative)

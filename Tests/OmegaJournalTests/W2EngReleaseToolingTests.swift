@@ -6,8 +6,7 @@ import Testing
 /// dSYMs are archived by both release pipelines, and the repo ships no cruft.
 @Suite("Release preflight, cask bump and repo hygiene", .serialized, .tags(.tooling), .skippedUnderThreadSanitizer)
 nonisolated struct W2EngReleaseToolingTests {
-    static let repoRoot: URL = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let repoRoot = RepoFiles.root
 
     static func read(_ path: String) throws -> String {
         try String(contentsOf: repoRoot.appendingPathComponent(path), encoding: .utf8)

@@ -128,9 +128,7 @@ struct W2DataBackupSafetyTests {
         let image = try JournalCrypto.decrypt(raw)
         #expect(W2DataSnapshot.isPlaintextDatabase(image))
         #expect(try DatabaseManager.verifyDatabaseImage(image).entryCount == 1)
-        // Guard: the backup path no longer VACUUMs INTO a file under backups/.
-        let source = try DataHardeningTempFileTests.packageSource("Sources/OmegaJournal/Data/DatabaseManager+Backup.swift")
-        #expect(!source.contains("VACUUM INTO"))
+        // VACUUM INTO outside W2DataSnapshot.swift is a SwiftLint error (vacuum_into_outside_snapshot).
     }
 
     @Test("a stray plaintext copy is sealed on launch, never listed, and refused by restore")
@@ -442,10 +440,28 @@ struct W2DataArchiveTests {
         let r = vm.importMarkdownFiles([ok, bad], toast: false)
         #expect(r.added == 1 && r.skipped == ["broken.md"])
         #expect(vm.importMarkdownFiles([ok], toast: false).duplicates == 1)
-        // Guard: markdown saves happen inside one transaction.
-        let source = try DataHardeningTempFileTests.packageSource("Sources/OmegaJournal/Data/ImportPipeline.swift")
-        let body = try #require(DataHardeningTempFileTests.functionBody(source, "static func run("))
-        #expect(body.contains("db.inTransaction"))
+    }
+
+    @Test("one failing row rolls back the whole import batch (entries land in one transaction)")
+    func importBatchRollsBack() throws {
+        let (root, db) = W2DataEnv.tempDB("import-rollback")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = W2DataEnv.entry("Imported first", "saved before the failure")
+        let second = W2DataEnv.entry("Imported second", "its revision cannot be stored")
+        var withHistory = PendingImport(entry: second)
+        withHistory.revisions = [ExportManager.JSONRevision(createdAt: Date(timeIntervalSince1970: 1_700_000_000),
+                                                            title: "Imported second", body: "older text")]
+        // A missing revisions table makes importRevision fail after `first` was written.
+        db.sabotageTableForTesting("entry_revisions")
+        let outcome = ImportPipeline.run([PendingImport(entry: first), withHistory], into: db, known: [])
+        db.restoreTableForTesting("entry_revisions")
+        #expect(outcome.failure == .rolledBack)
+        #expect(db.fetchEntry(id: first.id) == nil, "the row written before the failure was rolled back")
+        #expect(db.fetchEntry(id: second.id) == nil)
+        // The same batch goes through once the store works again.
+        let retry = ImportPipeline.run([PendingImport(entry: first), withHistory], into: db, known: [])
+        #expect(retry.failure == nil)
+        #expect(db.fetchEntry(id: first.id) != nil && db.fetchEntry(id: second.id) != nil)
     }
 }
 
@@ -529,9 +545,7 @@ struct W2DataMaintenanceTests {
         #expect(scopes[.active]?.map(\.id) == [inOdd.id])
         #expect(db.tagsWithCounts(journalId: odd).map(\.tag) == ["oddtag"])
         #expect(!db.journalClause(odd).contains("o'brien"))
-        // Guard: no SQL splices a journal id any more.
-        let source = try DataHardeningTempFileTests.packageSource("Sources/OmegaJournal/Data/DatabaseManager+Entries.swift")
-        #expect(!source.contains("replacingOccurrences(of: \"'\", with: \"''\")"))
+        // Splicing quote-doubled values into SQL is a SwiftLint error (sql_quote_doubling).
     }
 
     @Test("the body cache is bounded: least-recently-used bodies are evicted, reads stay correct")
