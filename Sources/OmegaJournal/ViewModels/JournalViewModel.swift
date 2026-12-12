@@ -13,6 +13,7 @@ final class JournalViewModel {
         didSet {
             entriesRevision &+= 1
             refreshLibraryCounts()
+            noteLinkTitles(from: oldValue, to: entries)
         }
     }
     /// Bumped on every change to `entries`; a background search compares it
@@ -26,8 +27,21 @@ final class JournalViewModel {
     /// that moves no badge doesn't wake the sidebar.
     var libraryCounts = LibraryCounts()
     var trashedEntries: [JournalEntry] = []
-    var archivedEntries: [JournalEntry] = []
-    var hiddenEntries: [JournalEntry] = []
+    var archivedEntries: [JournalEntry] = [] {
+        didSet { noteLinkTitles(from: oldValue, to: archivedEntries) }
+    }
+    var hiddenEntries: [JournalEntry] = [] {
+        didSet { noteLinkTitles(from: oldValue, to: hiddenEntries) }
+    }
+    /// Bumped whenever an id, title or hidden flag in `entries`,
+    /// `archivedEntries` or `hiddenEntries` changes, and on every lock-state
+    /// change: the `[[link]]` title set keys on it (`W2EditReaderCache`)
+    /// instead of hashing every entry on each reader render. Body edits
+    /// don't move it. Each bump takes a fresh process-wide value, so two
+    /// windows (different title sets) never share a generation in the
+    /// shared render cache; 0 means "nothing loaded yet" (no titles).
+    private(set) var linkTitlesGeneration = 0
+    private static var linkTitlesCounter = 0
     var templates: [EntryTemplate] = []
     var allTags: [(tag: String, count: Int)] = []
     /// Search results are intentionally separate from the active-library snapshot so
@@ -265,12 +279,27 @@ final class JournalViewModel {
     /// model). Skipped when everything on screen was already derived under
     /// the current lock state, so a burst of changes costs one refresh.
     func sessionDidChange() {
+        bumpLinkTitlesGeneration()
         let locked = hiddenLocked
         guard tagCountsDerivedLocked != locked
                 || organizationDerivedLocked != locked
                 || searchDerivedLocked != locked else { return }
         refreshTagCounts()
         refreshQuery()
+    }
+
+    /// Bumps `linkTitlesGeneration` when a list's ids, titles or hidden
+    /// flags changed (a body-only edit leaves it alone).
+    private func noteLinkTitles(from old: [JournalEntry], to new: [JournalEntry]) {
+        let same = old.count == new.count && zip(old, new).allSatisfy {
+            $0.id == $1.id && $0.title == $1.title && $0.isHidden == $1.isHidden
+        }
+        if !same { bumpLinkTitlesGeneration() }
+    }
+
+    private func bumpLinkTitlesGeneration() {
+        Self.linkTitlesCounter &+= 1
+        linkTitlesGeneration = Self.linkTitlesCounter
     }
 
     // MARK: - Persisted view state
@@ -298,7 +327,12 @@ final class JournalViewModel {
         // would replace the edit in memory with stale storage. Only the
         // pending snapshot is written, never other in-memory state.
         persistPendingSnapshot()
-        let failuresBefore = db.readFailureCount
+        let read = db.trackingReads { reloadLists() }
+        noteReadOutcome(failed: read.failed, complete: true)
+    }
+
+    /// `reload()` minus the pending-save flush and the read-error outcome.
+    private func reloadLists() {
         // One shared attachments/tags scan for all scopes plus the single
         // tagsWithCounts query below.
         let fetched = db.fetchScopesChecked([
@@ -330,7 +364,6 @@ final class JournalViewModel {
         GoalManager.shared.loadGoals()
         refreshQuery()
         dropDanglingSelectionAndEditor()
-        noteReadOutcome(since: failuresBefore, complete: true)
     }
 
     static let readErrorMessage =
@@ -338,8 +371,8 @@ final class JournalViewModel {
 
     /// Shows or clears `readError` after a refresh. Only a complete reload
     /// can clear it; a targeted refresh can only raise it.
-    func noteReadOutcome(since failuresBefore: Int, complete: Bool) {
-        if db.readFailureCount != failuresBefore {
+    func noteReadOutcome(failed: Bool, complete: Bool) {
+        if failed {
             if readError == nil {
                 OmegaLog.viewModel.error("Showing the read-error banner after a failed refresh")
             }
@@ -1086,9 +1119,7 @@ final class JournalViewModel {
         for id in unsavedSnapshots.keys.sorted() {
             guard let snapshot = unsavedSnapshots[id] else { continue }
             let merged: JournalEntry
-            let readsBefore = db.readFailureCount
-            let stored = db.fetchEntry(id: id)
-            if db.readFailureCount != readsBefore {
+            guard case .success(let stored) = db.fetchEntryChecked(id: id) else {
                 // A failed read is not proof that the entry was deleted.
                 continue
             }

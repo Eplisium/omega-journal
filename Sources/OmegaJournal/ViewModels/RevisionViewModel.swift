@@ -23,6 +23,13 @@ extension JournalViewModel {
         db.snapshotRevision(of: entry)
     }
 
+    /// Entries from before version history existed get a kept (non-auto)
+    /// baseline revision when first opened, so the first edit is undoable.
+    func snapshotRevisionBaselineIfNeeded(of entry: JournalEntry) {
+        guard db.revisionCount(entryId: entry.id) == 0 else { return }
+        db.snapshotRevision(of: entry, isAuto: false)
+    }
+
     /// Restores a revision: saves the current text as a manual "before restore" revision first,
     /// then writes the old text through the snapshot write path, like any reader-side edit:
     /// a failed write keeps the restored text as the entry's unsaved snapshot (retried, never

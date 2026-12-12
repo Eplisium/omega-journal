@@ -92,9 +92,10 @@ enum W2EditReaderCache {
 
     // MARK: Linkable titles
 
-    /// The `[[link]]` title set, cached per view model against a cheap
-    /// generation: the count and the (id, title) hash of the lists it reads.
-    /// Bodies are not part of it, so typing never rebuilds it.
+    /// The `[[link]]` title set, cached per view model against
+    /// `vm.linkTitlesGeneration` (moved by id/title/hidden changes and lock
+    /// changes, never by body edits) plus the lock state. O(1) per render:
+    /// nothing walks the lists unless the generation moved.
     private final class TitleSet {
         weak var owner: JournalViewModel?
         let generation: Int
@@ -107,13 +108,7 @@ enum W2EditReaderCache {
     private(set) static var titleBuildCount = 0
 
     static func titleGeneration(_ vm: JournalViewModel) -> Int {
-        var hasher = Hasher()
-        hasher.combine(vm.isSessionUnlocked)
-        for list in [vm.entries, vm.archivedEntries, vm.hiddenEntries] {
-            hasher.combine(list.count)
-            for e in list { hasher.combine(e.id); hasher.combine(e.title); hasher.combine(e.isHidden) }
-        }
-        return hasher.finalize()
+        vm.linkTitlesGeneration &* 2 &+ (vm.isSessionUnlocked ? 1 : 0)
     }
 
     static func linkableTitles(_ vm: JournalViewModel) -> (titles: Set<String>, generation: Int) {

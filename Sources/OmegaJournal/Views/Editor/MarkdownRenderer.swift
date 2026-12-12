@@ -41,18 +41,6 @@ nonisolated struct MarkdownRenderStyle {
 }
 
 nonisolated enum MarkdownRenderer {
-    /// Text segments of `renderSegments` joined by "\n" (tables dropped). Kept only so the
-    /// data-owned `JournalEntry.bodyAsAttributed` (no callers) still compiles; the R1 report
-    /// carries the patch that deletes both.
-    static func render(_ markdown: String, style: MarkdownRenderStyle = .default) -> AttributedString {
-        var out = AttributedString()
-        for case .text(_, let attr) in renderSegments(markdown, style: style) {
-            if !out.characters.isEmpty { out.append(AttributedString("\n")) }
-            out.append(attr)
-        }
-        return out
-    }
-
     // MARK: Segments (text runs + real tables)
 
     enum Segment: Identifiable {

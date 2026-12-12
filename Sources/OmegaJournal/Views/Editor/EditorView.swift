@@ -923,13 +923,3 @@ enum EditorChromeLayout: Equatable {
     /// Tools on top, formatting and tags below.
     case twoRows
 }
-
-extension JournalViewModel {
-    /// Entries from before version history existed get a kept (non-auto)
-    /// baseline revision when first opened, so the first edit is undoable.
-    /// Lives here until RevisionViewModel takes it (see the R1 editor report).
-    func snapshotRevisionBaselineIfNeeded(of entry: JournalEntry) {
-        guard db.revisionCount(entryId: entry.id) == 0 else { return }
-        db.snapshotRevision(of: entry, isAuto: false)
-    }
-}
