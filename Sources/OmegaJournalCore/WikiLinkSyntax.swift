@@ -23,8 +23,8 @@ extension MarkdownLogic {
     public static let entryURLScheme = "omega-entry"
     private static let entryURLPrefix = "omega-entry://open/"
 
-    private static let wikiRegex = try! NSRegularExpression(pattern: #"\[\[([^\[\]\n]+?)\]\]"#)
-    private static let inlineCodeRegex = try! NSRegularExpression(pattern: #"`[^`\n]+`"#)
+    private static let wikiRegex = NSRegularExpression.compiled(#"\[\[([^\[\]\n]+?)\]\]"#)
+    private static let inlineCodeRegex = NSRegularExpression.compiled(#"`[^`\n]+`"#)
 
     /// Inline code spans (single-backtick, one line) in `range` — the one
     /// definition shared by wiki-link parsing and mention masking.

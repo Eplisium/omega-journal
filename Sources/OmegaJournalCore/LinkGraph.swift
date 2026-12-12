@@ -81,7 +81,7 @@ public enum UnlinkedMentions {
         }
     }
 
-    private static let wikiTokenRegex = try! NSRegularExpression(pattern: #"\[\[[^\]\n]*\]\]"#)
+    private static let wikiTokenRegex = NSRegularExpression.compiled(#"\[\[[^\]\n]*\]\]"#)
 
     /// UTF-16 range of the first plain-text mention of `title` in `body`: whole words only,
     /// case/diacritic-insensitive, never inside fenced code, inline code or an existing `[[link]]`.

@@ -15,8 +15,8 @@ public enum ImageRefs {
     public static let presetWidths = [240, 480, 720]
     public static let widthRange = 80...1600
 
-    private static let regex = try! NSRegularExpression(
-        pattern: #"!\[([^\]\n]*)\]\(omega-attachment://([^)\s#]+)(?:#w=(\d{1,4}))?\)"#)
+    private static let regex = NSRegularExpression.compiled(
+        #"!\[([^\]\n]*)\]\(omega-attachment://([^)\s#]+)(?:#w=(\d{1,4}))?\)"#)
 
     private static func encodeName(_ s: String) -> String {
         var allowed = CharacterSet.alphanumerics

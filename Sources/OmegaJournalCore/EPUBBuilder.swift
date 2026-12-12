@@ -419,7 +419,7 @@ public enum EPUBBuilder {
         return (out.joined(separator: "\n"), used)
     }
 
-    static let imageRegex = try! NSRegularExpression(pattern: #"^!\[([^\]]*)\]\(omega-attachment://([^)\s#]+)(?:#[^)]*)?\)$"#)
+    static let imageRegex = NSRegularExpression.compiled(#"^!\[([^\]]*)\]\(omega-attachment://([^)\s#]+)(?:#[^)]*)?\)$"#)
 
     static func figure(_ line: String, imageHrefs: [String: String]) -> (name: String, html: String)? {
         let ns = line as NSString

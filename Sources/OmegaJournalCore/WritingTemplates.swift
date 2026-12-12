@@ -23,7 +23,7 @@ public struct TemplateContext: Sendable {
 public enum TemplateExpander {
     public static let variableNames = ["date", "time", "weekday", "prompt", "mood"]
 
-    private static let regex = try! NSRegularExpression(pattern: #"\{\{\s*([A-Za-z]+)\s*\}\}"#)
+    private static let regex = NSRegularExpression.compiled(#"\{\{\s*([A-Za-z]+)\s*\}\}"#)
 
     public static func value(for name: String, context: TemplateContext) -> String? {
         switch name.lowercased() {

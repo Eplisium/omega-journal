@@ -34,8 +34,8 @@ public enum ExportFormats {
 
     // MARK: Attachment links
 
-    private static let attachmentLinkRegex = try! NSRegularExpression(
-        pattern: #"\]\(omega-attachment://([^)\s#]+)(#w=\d{1,4})?\)"#)
+    private static let attachmentLinkRegex = NSRegularExpression.compiled(
+        #"\]\(omega-attachment://([^)\s#]+)(#w=\d{1,4})?\)"#)
 
     /// Rewrites `](omega-attachment://<name>)` links to `](<relative path>)` using
     /// `paths` (stored attachment filename → exported relative path). Unknown names are left alone.
@@ -57,7 +57,7 @@ public enum ExportFormats {
         return out
     }
 
-    private static let relativeLinkRegex = try! NSRegularExpression(pattern: #"\]\(([^)\s#]+)(#w=\d{1,4})?\)"#)
+    private static let relativeLinkRegex = NSRegularExpression.compiled(#"\]\(([^)\s#]+)(#w=\d{1,4})?\)"#)
 
     /// Inverse of `rewriteAttachmentLinks` for imports: `](<relative path>)` → `](omega-attachment://<stored name>)`
     /// for every path in `names` (relative path as written in the note → stored attachment filename).
