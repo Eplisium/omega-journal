@@ -39,7 +39,7 @@ struct EncryptionAtRestTests {
         let secret = "Dear diary, today the audit finally landed. 🔐"
         let sealed = try JournalCrypto.encryptString(secret)
         #expect(sealed != Data(secret.utf8))
-        #expect(!String(decoding: sealed, as: UTF8.self).contains("diary"))
+        #expect(sealed.range(of: Data("diary".utf8)) == nil)
         let opened = try JournalCrypto.decryptString(sealed)
         #expect(opened == secret)
         // Two seals of the same plaintext must differ (fresh nonce per GCM box).
@@ -68,7 +68,7 @@ struct EncryptionAtRestTests {
         db.checkpointForTesting()
         let raw = try Data(contentsOf: Self.databaseFileURL)
         #expect(raw.range(of: Data(secret.utf8)) == nil)
-        #expect(String(decoding: raw, as: UTF8.self).contains("Public title")) // title stays queryable
+        #expect(raw.range(of: Data("Public title".utf8)) != nil) // title stays queryable
 
         Self.cleanup(ids: [entry.id])
     }
@@ -117,7 +117,7 @@ struct EncryptionAtRestTests {
             .appendingPathComponent("note.txt")
         let raw = try Data(contentsOf: fileURL)
         #expect(raw != secret)
-        #expect(String(decoding: raw, as: UTF8.self).contains("payload") == false)
+        #expect(raw.range(of: Data("payload".utf8)) == nil)
 
         // And decrypt back to the original.
         #expect(db.readAttachmentData(attachment) == secret)
@@ -137,7 +137,7 @@ struct EncryptionAtRestTests {
 
         let backupURL = try #require(db.backupDatabase())
         let raw = try Data(contentsOf: backupURL)
-        #expect(String(decoding: raw, as: UTF8.self).contains(secret) == false)
+        #expect(raw.range(of: Data(secret.utf8)) == nil)
 
         // Documented disaster-recovery path: decrypt to a plain SQLite file.
         // The recovered DB must open and carry the entry (bodies stay

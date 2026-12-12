@@ -345,6 +345,6 @@ nonisolated struct W1IntAppleJournalZipTests {
         let layout = try #require(AppleJournalImport.layout(paths: Array(zip.filesByName.keys)))
         #expect(layout.entryPaths == ["AppleJournalEntries/Entries/2025-12-15_Evening_walk.html"])
         let page = try #require(zip.filesByName[layout.entryPaths[0]])
-        #expect(String(decoding: try zip.contents(of: page), as: UTF8.self) == html)
+        #expect(String(data: try zip.contents(of: page), encoding: .utf8) == html)
     }
 }

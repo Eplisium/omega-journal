@@ -20,7 +20,8 @@ private final class FakeBookmarkCoder: MASSandboxBookmarkCoding, @unchecked Send
 
     func resolveBookmark(_ data: Data, securityScoped: Bool) throws -> (url: URL, isStale: Bool) {
         if resolveFails { throw CocoaError(.fileNoSuchFile) }
-        let url = movedTo ?? URL(fileURLWithPath: String(decoding: data, as: UTF8.self), isDirectory: true)
+        guard let path = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadCorruptFile) }
+        let url = movedTo ?? URL(fileURLWithPath: path, isDirectory: true)
         return (url, stale)
     }
 }
