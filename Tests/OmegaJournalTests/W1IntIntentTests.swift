@@ -74,7 +74,7 @@ struct W1IntIntentCommandTests {
     @Test(.lockState) func bridgeAnswersOnlyWhileAttached() async throws {
         let (vm, root) = try makeVM()
         defer { try? FileManager.default.removeItem(at: root) }
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         IntentJournalBridge.resolveSource = { IntentJournalBridge.source(in: registry) }
         defer { IntentJournalBridge.resolveSource = IntentJournalBridge.defaultResolveSource }
         #expect(throws: JournalIntentError.self) { try IntentJournalBridge.snapshot() }

@@ -22,7 +22,7 @@ struct WindowRegistryInjectionTests {
             #expect(vm.toast == nil, "no window yet: nothing to show it on")
             #expect(!journal.db.pendingErrors.isEmpty, "buffered, not dropped")
 
-            let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+            let registry = WindowRegistry(observeKeyWindows: false)
             registry.register(vm)
             defer { registry.unregister(vm) }
             #expect(vm.toast?.isError == true, "registering hands the buffered failure to the window")
@@ -33,7 +33,7 @@ struct WindowRegistryInjectionTests {
     @Test("a model created later on the same journal doesn't steal the error router")
     func laterModelKeepsRouter() throws {
         try withTestJournal("registry-router") { journal in
-            let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+            let registry = WindowRegistry(observeKeyWindows: false)
             registry.keyWindow = { nil }
             registry.mainWindow = { nil }
             let front = JournalViewModel(database: journal.db)

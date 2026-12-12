@@ -6,9 +6,9 @@ import Observation
 // App-internal signals no longer go through NotificationCenter: window
 // commands are `WindowRequests` on the target window's model, Quick Capture
 // and Siri/Shortcuts commands go to the command-target window
-// (`W2ShellQuickCaptureKeeper.deliver`, `AppCommandHandling.deliver`), hidden
-// entries lock through `W2ShellWindowRegistry.lockHiddenEntriesEverywhere`,
-// and quit flushes through `W2ShellWindowRegistry.flushAll`.
+// (`QuickCaptureKeeper.deliver`, `AppCommandHandling.deliver`), hidden
+// entries lock through `WindowRegistry.lockHiddenEntriesEverywhere`,
+// and quit flushes through `WindowRegistry.flushAll`.
 //
 // NotificationCenter is left only at system / framework boundaries:
 // - AppKit/Foundation events: NSWindow.didBecomeKey (registry key tracking),
@@ -31,7 +31,7 @@ import Observation
 /// window's model (`JournalViewModel.windowRequests`); the window's views
 /// react with `.onChange(of: vm.windowRequests.latest)`. They replaced
 /// NotificationCenter broadcasts that every window received and had to filter
-/// (`W2ShellCommandRouting.accepts`).
+/// (`WindowCommandRouting.accepts`).
 enum WindowRequest: Equatable {
     /// Select All Entries and create an entry (views without the command object).
     case newEntry

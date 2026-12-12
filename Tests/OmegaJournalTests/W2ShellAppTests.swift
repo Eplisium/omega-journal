@@ -33,8 +33,8 @@ struct W2ShellAppTests {
         a.select(entry)
         b.select(try #require(b.entry(id: entry.id)))
 
-        let ca = W2ShellWindowCommands(); ca.vm = a
-        let cb = W2ShellWindowCommands(); cb.vm = b
+        let ca = WindowCommands(); ca.vm = a
+        let cb = WindowCommands(); cb.vm = b
         #expect(ca.state(assistAvailable: false).title(for: .togglePin) == "Pin")
         ca.perform(.togglePin)
         #expect(db.fetchEntry(id: entry.id)?.isPinned == true, "toggled exactly once")
@@ -57,17 +57,17 @@ struct W2ShellAppTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let a = JournalViewModel(database: db)
         let b = JournalViewModel(database: db)
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         registry.keyWindow = { nil }
         registry.mainWindow = { nil }
         registry.register(a)
         registry.register(b)
         // The most recently used window only.
-        W2ShellCommandRouting.send(.showShortcuts, registry: registry)
+        WindowCommandRouting.send(.showShortcuts, registry: registry)
         #expect(b.windowRequests.latest?.request == .showShortcuts)
         #expect(a.windowRequests.latest == nil)
         registry.noteActivated(a)
-        W2ShellCommandRouting.send(.showShortcuts, registry: registry)
+        WindowCommandRouting.send(.showShortcuts, registry: registry)
         #expect(a.windowRequests.latest?.request == .showShortcuts)
         registry.unregister(a)
         registry.unregister(b)
@@ -79,7 +79,7 @@ struct W2ShellAppTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let a = JournalViewModel(database: db)
         let b = JournalViewModel(database: db)
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         let w1 = NSWindow(contentRect: .init(x: 0, y: 0, width: 10, height: 10), styleMask: .titled, backing: .buffered, defer: true)
         let w2 = NSWindow(contentRect: .init(x: 0, y: 0, width: 10, height: 10), styleMask: .titled, backing: .buffered, defer: true)
         registry.attach(window: w1, to: a)   // probe view ran before onAppear
@@ -103,8 +103,8 @@ struct W2ShellAppTests {
                                               .formatHeading1, .formatHeading2, .formatHeading3, .formatBulletList,
                                               .formatNumberedList, .formatChecklist, .formatToggleTask, .formatQuote,
                                               .formatLink, .formatCodeBlock, .formatDivider]
-        for id in format { #expect(W2ShellWindowCommands.markdownCommand(for: id) != nil, "\(id)") }
-        #expect(W2ShellWindowCommands.markdownCommand(for: .togglePin) == nil)
+        for id in format { #expect(WindowCommands.markdownCommand(for: id) != nil, "\(id)") }
+        #expect(WindowCommands.markdownCommand(for: .togglePin) == nil)
         let zen = KeyShortcut(.returnKey, shift: true).keyboardShortcut
         #expect(zen.key == .return)
         #expect(zen.modifiers == [.command, .shift])
@@ -114,10 +114,10 @@ struct W2ShellAppTests {
 
     @Test("with no journal window focused only app-wide commands are offered")
     func unfocusedMenu() {
-        let registry = W2ShellWindowRegistry.shared
+        let registry = WindowRegistry.shared
         let hasTarget = registry.commandTarget(kind: .journal) != nil
-        #expect(!W2ShellMenuCommands.isEnabled(.togglePin, focused: nil))
-        #expect(W2ShellMenuCommands.isEnabled(.newEntry, focused: nil) == hasTarget)
+        #expect(!MenuCommands.isEnabled(.togglePin, focused: nil))
+        #expect(MenuCommands.isEnabled(.newEntry, focused: nil) == hasTarget)
     }
 
     // MARK: 5. Legacy reminder
@@ -165,23 +165,23 @@ struct W2ShellAppTests {
         let entry = vm.createEntry(title: "Lake walk", body: "x")
         vm.stopEditing()
         vm.select(entry)
-        #expect(W2ShellMainWindowTitle.title(vm: vm, selection: .all, appLocked: false)
+        #expect(MainWindowTitle.title(vm: vm, selection: .all, appLocked: false)
                 == WindowTitleFormat(title: "Lake walk", subtitle: "All Entries"))
-        #expect(W2ShellMainWindowTitle.title(vm: vm, selection: .today, appLocked: false).title == "Today")
-        #expect(W2ShellMainWindowTitle.title(vm: vm, selection: .all, appLocked: true).title == "Omega Journal")
+        #expect(MainWindowTitle.title(vm: vm, selection: .today, appLocked: false).title == "Today")
+        #expect(MainWindowTitle.title(vm: vm, selection: .all, appLocked: true).title == "Omega Journal")
         var hidden = entry
         hidden.isHidden = true
         vm.updateEntry(hidden)
-        #expect(W2ShellMainWindowTitle.title(vm: vm, selection: .all, appLocked: false).title == "Hidden entry")
+        #expect(MainWindowTitle.title(vm: vm, selection: .all, appLocked: false).title == "Hidden entry")
     }
 
     @Test("entry window builds behind its own launch gate and the App Lock cover")
     func entryWindowIsGated() {
-        let view = W2ShellEntryWindow(entryId: "x")
+        let view = EntryWindow(entryId: "x")
         let name = String(describing: type(of: view.body))
-        #expect(name.contains("W2ShellEntryWindowContent"))
+        #expect(name.contains("EntryWindowContent"))
         #expect(name.contains("AppLockGate"))
-        #expect(W2ShellEntryWindow.sceneID == "entry")
+        #expect(EntryWindow.sceneID == "entry")
     }
 
     // MARK: 8. Toasts

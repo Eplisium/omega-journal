@@ -27,7 +27,7 @@ final class AppLockManager {
     private let db: DatabaseManager
     private let auth: BiometricAuth
     @ObservationIgnored private var lastActive: Date?
-    /// Last key/mouse input in any of the app's windows (see `W2ShellActivityMonitor`).
+    /// Last key/mouse input in any of the app's windows (see `ActivityMonitor`).
     @ObservationIgnored private(set) var lastInteraction: Date
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
@@ -44,9 +44,9 @@ final class AppLockManager {
     /// readable is left on disk behind the lock screen. Test seam.
     private let sweepTemporaryFiles: () -> Void
     /// Runs every time the app locks: re-masks hidden entries in every window
-    /// (one lock path, `W2ShellWindowRegistry.lockHiddenEntriesEverywhere`). Test seam.
+    /// (one lock path, `WindowRegistry.lockHiddenEntriesEverywhere`). Test seam.
     @ObservationIgnored var lockHiddenEntries: @MainActor () -> Void = {
-        W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()
+        WindowRegistry.shared.lockHiddenEntriesEverywhere()
     }
     var isObservingApp: Bool { !observers.isEmpty }
     var isObservingSystem: Bool { !workspaceObservers.isEmpty && !distributedObservers.isEmpty }

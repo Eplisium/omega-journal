@@ -141,11 +141,11 @@ Rules:
   `DatabaseManager.shared` or `ThemeManager.shared` (ThemeManager reads the DB):
   doing so reintroduces the "app never opens" hang while macOS waits on the
   Keychain prompt.
-- Quit flow: `applicationWillTerminate` runs `W2ShellQuitWork.run()`, which calls
-  `W2ShellWindowRegistry.flushAll()` synchronously on every window (the 700ms debounced
+- Quit flow: `applicationWillTerminate` runs `QuitWork.run()`, which calls
+  `WindowRegistry.flushAll()` synchronously on every window (the 700ms debounced
   autosave must land before `DatabaseManager.shared` deinits and closes the DB).
 - Lock/unlock: `applicationDidResignActive` calls
-  `W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()` unless
+  `WindowRegistry.shared.lockHiddenEntriesEverywhere()` unless
   `BiometricAuth.shared.isAuthenticating` (the auth dialog itself resigns the app — don't
   lock mid-prompt). Every window closes its hidden editor in `sessionDidChange()`.
 - App-internal signals use `vm.windowRequests` / the registry, not NotificationCenter

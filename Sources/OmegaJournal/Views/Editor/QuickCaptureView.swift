@@ -38,7 +38,7 @@ struct QuickCaptureItem: Equatable {
 /// The popover can be used before `LaunchGateView` has adopted the encryption
 /// key and built `ContentView`, and it must never touch the database itself.
 /// Captures queue here; `submit` hands them to the command-target journal
-/// window (`W2ShellQuickCaptureKeeper.deliver`) and ContentView drains the
+/// window (`QuickCaptureKeeper.deliver`) and ContentView drains the
 /// queue when it appears, so nothing typed is lost and multiple windows never
 /// save the same capture twice.
 @MainActor
@@ -50,7 +50,7 @@ enum QuickCaptureInbox {
     /// Queues a capture and delivers it to the window in front (if any).
     static func submit(_ item: QuickCaptureItem) {
         items.append(item)
-        W2ShellQuickCaptureKeeper.deliver()
+        QuickCaptureKeeper.deliver()
     }
 
     /// Hands every queued capture to the caller exactly once.

@@ -12,7 +12,7 @@ import OmegaJournalCore
 // and never while App Lock or a launch gate covers the window, because the
 // tip views only exist inside the unlocked journal UI.
 
-struct W2ShellCommandPaletteTip: Tip {
+struct CommandPaletteTip: Tip {
     var id: String { TipsPolicy.tipIDs[0] }
     var title: Text { Text("Jump anywhere with ⌘K") }
     var message: Text? { Text("Open the command palette to find entries, switch views and run commands.") }
@@ -20,7 +20,7 @@ struct W2ShellCommandPaletteTip: Tip {
     var options: [any TipOption] { [Tips.MaxDisplayCount(TipsPolicy.maxDisplayCount)] }
 }
 
-struct W2ShellHiddenEntriesTip: Tip {
+struct HiddenEntriesTip: Tip {
     var id: String { TipsPolicy.tipIDs[1] }
     var title: Text { Text("Hidden entries stay locked") }
     var message: Text? { Text("Hide an entry from its menu. Opening Hidden asks for Touch ID or your password.") }
@@ -28,7 +28,7 @@ struct W2ShellHiddenEntriesTip: Tip {
     var options: [any TipOption] { [Tips.MaxDisplayCount(TipsPolicy.maxDisplayCount)] }
 }
 
-struct W2ShellAskJournalTip: Tip {
+struct AskJournalTip: Tip {
     var id: String { TipsPolicy.tipIDs[2] }
     var title: Text { Text("Ask your journal") }
     var message: Text? { Text("Ask a question about past entries. Answers are made on this Mac (⌥⌘A).") }
@@ -37,7 +37,7 @@ struct W2ShellAskJournalTip: Tip {
 }
 
 @MainActor
-enum W2ShellTips {
+enum AppTips {
     private(set) static var isConfigured = false
 
     static var showTips: Bool {
@@ -74,15 +74,15 @@ enum W2ShellTips {
 
     static func commandPaletteUsed() {
         guard isConfigured else { return }
-        W2ShellCommandPaletteTip().invalidate(reason: .actionPerformed)
+        CommandPaletteTip().invalidate(reason: .actionPerformed)
     }
     static func hiddenEntriesOpened() {
         guard isConfigured else { return }
-        W2ShellHiddenEntriesTip().invalidate(reason: .actionPerformed)
+        HiddenEntriesTip().invalidate(reason: .actionPerformed)
     }
     static func askJournalUsed() {
         guard isConfigured else { return }
-        W2ShellAskJournalTip().invalidate(reason: .actionPerformed)
+        AskJournalTip().invalidate(reason: .actionPerformed)
     }
 }
 
@@ -90,8 +90,8 @@ extension View {
     /// Attaches a tip as a popover, only when TipKit is configured and the
     /// person has not turned tips off.
     @ViewBuilder
-    func w2ShellTip(_ tip: some Tip, arrowEdge: Edge = .top) -> some View {
-        if W2ShellTips.isConfigured && W2ShellTips.showTips {
+    func appTip(_ tip: some Tip, arrowEdge: Edge = .top) -> some View {
+        if AppTips.isConfigured && AppTips.showTips {
             popoverTip(tip, arrowEdge: arrowEdge)
         } else {
             self
@@ -100,12 +100,12 @@ extension View {
 }
 
 /// The "Show tips" switch for Settings ▸ General (wired by the settings owner).
-struct W2ShellShowTipsToggle: View {
-    @State private var on = W2ShellTips.showTips
+struct ShowTipsToggle: View {
+    @State private var on = AppTips.showTips
 
     var body: some View {
         Toggle("Show tips", isOn: $on)
-            .onChange(of: on) { _, value in W2ShellTips.setShowTips(value) }
+            .onChange(of: on) { _, value in AppTips.setShowTips(value) }
             .help("Short hints about the command palette, hidden entries and Ask Your Journal. Each shows once.")
     }
 }

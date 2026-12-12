@@ -316,7 +316,7 @@ struct EntryRow: View {
     /// Saves any pending edit first, so the new window reads the latest text.
     func openInNewWindow() {
         vm.flushPendingSave()
-        openWindow(id: W2ShellEntryWindow.sceneID, value: entry.id)
+        openWindow(id: EntryWindow.sceneID, value: entry.id)
     }
 
     /// First image attachment for the row thumbnail. Never offered for locked hidden entries.

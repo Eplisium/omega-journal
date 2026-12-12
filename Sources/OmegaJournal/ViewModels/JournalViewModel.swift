@@ -150,7 +150,7 @@ final class JournalViewModel {
     @ObservationIgnored weak var attachedUndoManager: UndoManager?
     /// The registry this model's window registered with (peers: other
     /// windows on the same database, see `JournalViewModel+Peers`).
-    @ObservationIgnored weak var windowRegistry: W2ShellWindowRegistry?
+    @ObservationIgnored weak var windowRegistry: WindowRegistry?
     /// A peer reload is queued (`scheduleReloadOfPeers`).
     @ObservationIgnored var peerReloadScheduled = false
     /// Library undo levels (`levelsOfUndo` of the model's own undo manager).
@@ -180,7 +180,7 @@ final class JournalViewModel {
     /// never reads or writes the shared journal's goal settings.
     ///
     /// The model never touches `db.onError`: database failures are routed by
-    /// `W2ShellWindowRegistry` (the window in front shows them), and until a
+    /// `WindowRegistry` (the window in front shows them), and until a
     /// window registers they wait in `DatabaseManager.pendingErrors` — so
     /// launch-time failures (migration, reconciliation) still reach the user.
     init(database: DatabaseManager = .shared, auth: BiometricAuth = .shared, goals: GoalManager? = nil,

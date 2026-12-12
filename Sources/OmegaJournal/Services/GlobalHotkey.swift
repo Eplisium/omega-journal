@@ -27,7 +27,7 @@ final class GlobalHotkey {
                 NSApp.activate(ignoringOtherApps: true)
                 // One entry, in the front journal window (a broadcast made one
                 // per window); opens a window when none is left.
-                MainActor.assumeIsolated { W2ShellAppWideRequest.newEntry() }
+                MainActor.assumeIsolated { AppWideRequest.newEntry() }
             }
             return noErr
         }, 1, &spec, nil, &handlerRef)

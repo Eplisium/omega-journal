@@ -49,7 +49,7 @@ struct W1UISettingsWindowTests {
 
     @Test("the Settings window edits the front journal window")
     func host() throws {
-        let host = W2ShellWindowRegistry(observeKeyWindows: false)
+        let host = WindowRegistry(observeKeyWindows: false)
         #expect(host.frontJournal == nil)
         let (a, _) = try BrowseSupport.makeVM()
         let (b, _) = try BrowseSupport.makeVM()

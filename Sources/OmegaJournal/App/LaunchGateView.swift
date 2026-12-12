@@ -23,7 +23,7 @@ final class LaunchGate {
         started = true
         // A later window (second journal window, an entry window): the key is
         // already adopted, so there is nothing to wait for.
-        if W2ShellLaunchState.gatePassed {
+        if LaunchState.gatePassed {
             isReady = true
             return
         }
@@ -37,7 +37,7 @@ final class LaunchGate {
                 JournalCrypto.fetchExistingAppKey()
             }.value
             JournalCrypto.adoptPrefetchedKey(key)
-            W2ShellLaunchState.markGatePassed()
+            LaunchState.markGatePassed()
             self?.isReady = true
         }
     }

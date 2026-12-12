@@ -170,7 +170,7 @@ struct AppShellLockAndQuitTests {
         // Two windows (the registry answers): closing the newer one must not cut Siri off.
         let (db, root) = tempDB()
         defer { try? FileManager.default.removeItem(at: root) }
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         registry.keyWindow = { nil }
         registry.mainWindow = { nil }
         IntentJournalBridge.resolveSource = { IntentJournalBridge.source(in: registry) }
@@ -203,7 +203,7 @@ struct AppShellLockAndQuitTests {
     func quitChecksAllWindows() throws {
         let (db, root) = tempDB()
         defer { try? FileManager.default.removeItem(at: root) }
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         let older = JournalViewModel(database: db)
         let newer = JournalViewModel(database: db)
         registry.register(older)
@@ -228,7 +228,7 @@ struct AppShellLockAndQuitTests {
     func errorsRouteToFrontWindow() throws {
         let (db, root) = tempDB()
         defer { try? FileManager.default.removeItem(at: root) }
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         registry.keyWindow = { nil }
         registry.mainWindow = { nil }
         let a = JournalViewModel(database: db)
@@ -270,7 +270,7 @@ struct AppShellLockAndQuitTests {
     func quitBeforeGate() {
         var finished = 0
         var drained = 0
-        let touched = W2ShellQuitWork.run(gatePassed: false, registry: W2ShellWindowRegistry(observeKeyWindows: false),
+        let touched = QuitWork.run(gatePassed: false, registry: WindowRegistry(observeKeyWindows: false),
                                           drainQuickCaptures: { drained += 1 }, finishDatabase: { finished += 1 })
         #expect(!touched)
         #expect(finished == 0 && drained == 0)
@@ -282,7 +282,7 @@ struct AppShellLockAndQuitTests {
         defer { try? FileManager.default.removeItem(at: root) }
         QuickCaptureInbox.removeAll()
         defer { QuickCaptureInbox.removeAll() }
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         let vm = JournalViewModel(database: db)
         registry.register(vm)
         let id = vm.createEntry(title: "T", body: "a").id
@@ -291,9 +291,9 @@ struct AppShellLockAndQuitTests {
         vm.autoSave(e)
         QuickCaptureInbox.submit(QuickCaptureItem(body: "late capture", mood: .neutral, tags: []))
         var finished = 0
-        let touched = W2ShellQuitWork.run(gatePassed: true, registry: registry,
+        let touched = QuitWork.run(gatePassed: true, registry: registry,
                                           drainQuickCaptures: {
-                                              W2ShellQuickCaptureKeeper.drainWithoutWindow(
+                                              QuickCaptureKeeper.drainWithoutWindow(
                                                   makeModel: { JournalViewModel(database: db) })
                                           },
                                           finishDatabase: { finished += 1 })
@@ -312,19 +312,19 @@ struct AppShellLockAndQuitTests {
         defer { try? FileManager.default.removeItem(at: root) }
         QuickCaptureInbox.removeAll()
         defer { QuickCaptureInbox.removeAll() }
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         QuickCaptureInbox.submit(QuickCaptureItem(body: "menu bar thought", mood: .good, tags: ["idea"]))
         // Before the gate: stays queued (nothing may open the database).
-        W2ShellQuickCaptureKeeper.drainIfNoWindow(registry: registry, gatePassed: false)
+        QuickCaptureKeeper.drainIfNoWindow(registry: registry, gatePassed: false)
         #expect(QuickCaptureInbox.pendingCount == 1)
         // A window is open: it drains its own captures.
         let vm = JournalViewModel(database: db)
         registry.register(vm)
-        W2ShellQuickCaptureKeeper.drainIfNoWindow(registry: registry, gatePassed: true)
+        QuickCaptureKeeper.drainIfNoWindow(registry: registry, gatePassed: true)
         #expect(QuickCaptureInbox.pendingCount == 1)
         registry.unregister(vm)
         // No window, gate passed: a temporary model saves it.
-        W2ShellQuickCaptureKeeper.drainWithoutWindow(makeModel: { JournalViewModel(database: db) })
+        QuickCaptureKeeper.drainWithoutWindow(makeModel: { JournalViewModel(database: db) })
         #expect(QuickCaptureInbox.pendingCount == 0)
         #expect(db.fetchAllEntriesForExport().contains { $0.body.contains("menu bar thought") })
         #expect(db.onError == nil, "the temporary model doesn't keep the error hook")
@@ -332,9 +332,9 @@ struct AppShellLockAndQuitTests {
 
     @Test("Dock/hotkey New Entry with no window waits for the next journal window")
     func pendingNewEntry() {
-        W2ShellAppWideRequest.setPendingForTesting(true)
-        #expect(W2ShellAppWideRequest.takePendingNewEntry())
-        #expect(!W2ShellAppWideRequest.takePendingNewEntry())
+        AppWideRequest.setPendingForTesting(true)
+        #expect(AppWideRequest.takePendingNewEntry())
+        #expect(!AppWideRequest.takePendingNewEntry())
     }
 
     // MARK: Activity
@@ -346,13 +346,13 @@ struct AppShellLockAndQuitTests {
         let t0 = Date()
         let lock = makeLock(db, now: t0.addingTimeInterval(-1000))
         let auth = BiometricAuth(forTesting: ())
-        W2ShellActivityMonitor.resetThrottleForTesting()
-        W2ShellActivityMonitor.noteActivity(now: t0, lock: lock, auth: auth)
+        ActivityMonitor.resetThrottleForTesting()
+        ActivityMonitor.noteActivity(now: t0, lock: lock, auth: auth)
         #expect(lock.lastInteraction == t0)
-        W2ShellActivityMonitor.noteActivity(now: t0.addingTimeInterval(0.2), lock: lock, auth: auth)
+        ActivityMonitor.noteActivity(now: t0.addingTimeInterval(0.2), lock: lock, auth: auth)
         #expect(lock.lastInteraction == t0)
-        W2ShellActivityMonitor.noteActivity(now: t0.addingTimeInterval(2), lock: lock, auth: auth)
+        ActivityMonitor.noteActivity(now: t0.addingTimeInterval(2), lock: lock, auth: auth)
         #expect(lock.lastInteraction == t0.addingTimeInterval(2))
-        W2ShellActivityMonitor.resetThrottleForTesting()
+        ActivityMonitor.resetThrottleForTesting()
     }
 }

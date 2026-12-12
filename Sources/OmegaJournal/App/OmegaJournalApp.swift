@@ -12,7 +12,7 @@ struct OmegaJournalApp: App {
     @State private var quickCapture = QuickCapturePresence()
 
     var body: some Scene {
-        WindowGroup(id: W2ShellScenes.journalID) {
+        WindowGroup(id: AppScenes.journalID) {
             LaunchGateView()
                 .frame(minWidth: 940, minHeight: 620)
                 .modifier(AppURLHandling()) // omegajournal:// links (widget); queued until unlocked
@@ -20,13 +20,13 @@ struct OmegaJournalApp: App {
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
         .defaultSize(width: 1200, height: 780)
-        // Menus read the focused window's commands (W2ShellMenuCommands), so
+        // Menus read the focused window's commands (MenuCommands), so
         // each command runs once, in the window in front.
-        .commands { W2ShellMenuCommands() }
+        .commands { MenuCommands() }
 
         // One entry per window (File ▸ Open in New Window, ⌥⌘O).
-        WindowGroup("Entry", id: W2ShellEntryWindow.sceneID, for: String.self) { $entryId in
-            W2ShellEntryWindow(entryId: entryId)
+        WindowGroup("Entry", id: EntryWindow.sceneID, for: String.self) { $entryId in
+            EntryWindow(entryId: entryId)
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
@@ -47,7 +47,7 @@ struct OmegaJournalApp: App {
     }
 }
 
-enum W2ShellScenes {
+enum AppScenes {
     static let journalID = "journal"
 }
 
@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func dockNewEntry() {
         NSApp.activate(ignoringOtherApps: true)
-        MainActor.assumeIsolated { W2ShellAppWideRequest.newEntry() }
+        MainActor.assumeIsolated { AppWideRequest.newEntry() }
     }
 
     func applicationDidResignActive(_ notification: Notification) {
@@ -96,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Default ON (preserves the original behaviour); Settings can disable it.
         let lockOnResign = UserDefaults.standard.object(forKey: ShellPrefs.lockOnResignKey) as? Bool ?? true
         guard lockOnResign else { return }
-        W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()
+        WindowRegistry.shared.lockHiddenEntriesEverywhere()
     }
 
     /// With the Quick Capture menu bar item shown, closing the last window
@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
             // Before the launch gate nothing can be unsaved, and asking would open the database.
-            guard W2ShellLaunchState.gatePassed,
+            guard LaunchState.gatePassed,
                   case .confirm(let count) = QuitGuard.decision() else { return .terminateNow }
             let alert = NSAlert()
             alert.alertStyle = .warning
@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // before unlocking) must not open, migrate or prompt for the journal.
         MainActor.assumeIsolated {
             UpdateChecker.shared.stopAutomaticChecks()
-            _ = W2ShellQuitWork.run()
+            _ = QuitWork.run()
         }
     }
 }
@@ -140,20 +140,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// entry; with no journal window (the app stays alive for the menu bar
 /// item), a new window opens and makes it.
 @MainActor
-enum W2ShellAppWideRequest {
+enum AppWideRequest {
     /// Set when New Entry is asked for with no window; the next journal
     /// window to appear runs it.
     private(set) static var pendingNewEntry = false
 
-    static func newEntry(registry: W2ShellWindowRegistry = .shared) {
+    static func newEntry(registry: WindowRegistry = .shared) {
         if registry.commandTarget(kind: .journal) != nil {
-            W2ShellCommandRouting.performAppWide(.newEntry, registry: registry)
+            WindowCommandRouting.performAppWide(.newEntry, registry: registry)
             return
         }
         pendingNewEntry = true
         // A WindowGroup window reopens on the standard reopen path.
-        if let open = W2ShellWindowOpener.openWindow {
-            open(id: W2ShellScenes.journalID)
+        if let open = WindowOpener.openWindow {
+            open(id: AppScenes.journalID)
         } else {
             NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil)
         }
@@ -172,7 +172,7 @@ enum W2ShellAppWideRequest {
 
 /// The last `openWindow` action a SwiftUI view saw, for AppKit callers.
 @MainActor
-enum W2ShellWindowOpener {
+enum WindowOpener {
     static var openWindow: OpenWindowAction?
 }
 
@@ -181,7 +181,7 @@ enum W2ShellWindowOpener {
 @MainActor enum QuitGuard {
     static var check: (() -> SaveQuitDecision)?
 
-    static func decision(registry: W2ShellWindowRegistry = .shared) -> SaveQuitDecision {
+    static func decision(registry: WindowRegistry = .shared) -> SaveQuitDecision {
         check?() ?? registry.quitDecision()
     }
 }

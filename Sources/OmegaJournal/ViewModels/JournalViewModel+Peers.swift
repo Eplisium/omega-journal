@@ -6,7 +6,7 @@ import OmegaJournalCore
 
 /// Every window has its own `JournalViewModel` with its own in-memory copy of
 /// the lists. When one window writes, the other windows on the same database
-/// (its peers, from `W2ShellWindowRegistry.peers(of:)`) re-read exactly the
+/// (its peers, from `WindowRegistry.peers(of:)`) re-read exactly the
 /// rows that changed (`relocateEntries`), so their lists, badges, readers and
 /// later metadata writes never work from a stale copy. Changes that touch
 /// many rows at once (tag-wide rewrites, notebook moves, a restored backup)

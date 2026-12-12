@@ -117,16 +117,16 @@ struct DetailView: View {
                         vm.windowRequests.send(.templatePicker)
                     }
                     quickAction("command", "Commands", ShortcutMap.display(for: .commandPalette)) { vm.showCommandPalette = true }
-                        .w2ShellTip(W2ShellCommandPaletteTip(), arrowEdge: .top)
+                        .appTip(CommandPaletteTip(), arrowEdge: .top)
                     quickAction("calendar", "Calendar", ShortcutMap.display(for: .showCalendar)) { selection = .calendar }
                 }
 
                 // At most one tip a day (TipKit display frequency), each shown once.
-                if W2ShellTips.isConfigured && W2ShellTips.showTips {
+                if AppTips.isConfigured && AppTips.showTips {
                     VStack(spacing: 8) {
-                        TipView(W2ShellHiddenEntriesTip())
+                        TipView(HiddenEntriesTip())
                         if SmartAssist.availability.isAvailable {
-                            TipView(W2ShellAskJournalTip())
+                            TipView(AskJournalTip())
                         }
                     }
                     .frame(maxWidth: 480)

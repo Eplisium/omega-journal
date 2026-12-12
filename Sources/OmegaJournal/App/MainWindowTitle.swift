@@ -6,7 +6,7 @@ import OmegaJournalCore
 /// Title bar / Window menu / Mission Control name for a journal window: the
 /// shown entry's title (or "Hidden entry"), with the section as subtitle.
 /// Replaces the app name the unified toolbar drew over every screen.
-struct W2ShellMainWindowTitle: ViewModifier {
+struct MainWindowTitle: ViewModifier {
     let vm: JournalViewModel
     let selection: SidebarItem?
 
@@ -39,7 +39,7 @@ struct W2ShellMainWindowTitle: ViewModifier {
 // MARK: - First journal window, once per process
 
 @MainActor
-enum W2ShellContentLaunch {
+enum FirstWindowSetup {
     private static var didRun = false
 
     /// Runs after the launch gate, in the first journal window: the legacy
@@ -52,7 +52,7 @@ enum W2ShellContentLaunch {
             NotificationManager.pendingMigrationNotice = nil
             vm.showToast(notice)
         }
-        W2ShellTips.configureIfAppropriate()
+        AppTips.configureIfAppropriate()
     }
 
     #if DEBUG

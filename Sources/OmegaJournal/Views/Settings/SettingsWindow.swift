@@ -11,7 +11,7 @@ import OmegaJournalCore
 //
 // The panes edit the journal through a `JournalViewModel`. Each journal
 // window owns one; the Settings window uses the front journal window's
-// (`W2ShellWindowRegistry.frontJournal`). Until a journal window
+// (`WindowRegistry.frontJournal`). Until a journal window
 // exists — i.e. before the launch gate has adopted the encryption key — the
 // Settings window shows a placeholder and never touches the database.
 
@@ -32,7 +32,7 @@ final class SettingsNavigation {
 /// Root of the `Settings` scene.
 struct SettingsWindowRoot: View {
     /// The app's window registry: the Settings window edits its front journal window.
-    var registry: W2ShellWindowRegistry = .shared
+    var registry: WindowRegistry = .shared
     private let theme = ThemeManager.shared
 
     var body: some View {

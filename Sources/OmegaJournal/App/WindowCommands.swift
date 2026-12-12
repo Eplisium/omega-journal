@@ -5,8 +5,8 @@ import OmegaJournalCore
 // MARK: - Per-window menu commands
 //
 // Each journal window (and each one-entry window) owns one
-// `W2ShellWindowCommands` and publishes it with `focusedSceneValue`, together
-// with a value snapshot of what applies right now. `W2ShellMenuCommands`
+// `WindowCommands` and publishes it with `focusedSceneValue`, together
+// with a value snapshot of what applies right now. `MenuCommands`
 // reads the focused window's pair, so the menu bar shows that window's state
 // ("Pin" / "Unpin", disabled items) and runs the command on that window only.
 // Menu items used to post NotificationCenter broadcasts that every window
@@ -15,7 +15,7 @@ import OmegaJournalCore
 // `WindowRequests`.
 
 @MainActor
-final class W2ShellWindowCommands {
+final class WindowCommands {
     weak var vm: JournalViewModel?
     let isEntryWindow: Bool
     /// Set by the window on every render; bindings into its @State.
@@ -62,7 +62,7 @@ final class W2ShellWindowCommands {
         guard let vm else { return }
         if isEntryWindow, EntryCommandState.isAppWide(id) {
             // A one-entry window has no list: app-wide commands go to a journal window.
-            W2ShellCommandRouting.performAppWide(id, excluding: self)
+            WindowCommandRouting.performAppWide(id, excluding: self)
             return
         }
         switch id {
@@ -80,7 +80,7 @@ final class W2ShellWindowCommands {
         case .openInNewWindow:
             guard let entry = targetEntry, !entry.isTrashed else { return }
             vm.flushPendingSave()
-            openWindow?(id: W2ShellEntryWindow.sceneID, value: entry.id)
+            openWindow?(id: EntryWindow.sceneID, value: entry.id)
         case .find:
             find(vm: vm)
         case .searchAllEntries:
@@ -102,7 +102,7 @@ final class W2ShellWindowCommands {
             if vm.selectedEntryId != entry.id { vm.select(entry) }
             ImportExportPanels.exportCurrentEntry(vm: vm)
         case .askJournal:
-            W2ShellTips.askJournalUsed()
+            AppTips.askJournalUsed()
             vm.windowRequests.send(.askJournal)
         case .suggestTitleAndTags:
             vm.windowRequests.send(.writingHelp)
@@ -114,14 +114,14 @@ final class W2ShellWindowCommands {
             vm.windowRequests.send(.step(-1))
         case .commandPalette:
             vm.showCommandPalette.toggle()
-            if vm.showCommandPalette { W2ShellTips.commandPaletteUsed() }
+            if vm.showCommandPalette { AppTips.commandPaletteUsed() }
         case .zenMode:
             if vm.editingEntryId != nil { vm.isZenMode.toggle() }
         case .showToday, .showJournal, .showCalendar, .showInsights:
             // The destination table names the place each View-menu command shows.
             if let item = SidebarItem.destination(for: id) { select(item) }
         case .lockHiddenEntries:
-            W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()
+            WindowRegistry.shared.lockHiddenEntriesEverywhere()
         case .formatBold, .formatItalic, .formatStrikethrough, .formatCode,
              .formatHeading1, .formatHeading2, .formatHeading3,
              .formatBulletList, .formatNumberedList, .formatChecklist, .formatToggleTask, .formatQuote,
@@ -176,11 +176,11 @@ final class W2ShellWindowCommands {
 // MARK: - Routing helpers
 
 @MainActor
-enum W2ShellCommandRouting {
+enum WindowCommandRouting {
     /// App-wide command with no (journal) window focused: run it in the
     /// command-target journal window and bring that window forward.
-    static func performAppWide(_ id: MenuCommandID, excluding: W2ShellWindowCommands? = nil,
-                               registry: W2ShellWindowRegistry = .shared) {
+    static func performAppWide(_ id: MenuCommandID, excluding: WindowCommands? = nil,
+                               registry: WindowRegistry = .shared) {
         guard let vm = registry.commandTarget(kind: .journal),
               let commands = registry.commands(for: vm), commands !== excluding else { return }
         registry.window(for: vm)?.makeKeyAndOrderFront(nil)
@@ -189,38 +189,38 @@ enum W2ShellCommandRouting {
 
     /// A request for the command-target journal window (none open: dropped,
     /// as the broadcast it replaced reached no one).
-    static func send(_ request: WindowRequest, registry: W2ShellWindowRegistry = .shared) {
+    static func send(_ request: WindowRequest, registry: WindowRegistry = .shared) {
         registry.commandTarget(kind: .journal)?.windowRequests.send(request)
     }
 }
 
 // MARK: - Focused value
 
-struct W2ShellCommandContext: Equatable {
+struct WindowCommandContext: Equatable {
     let state: EntryCommandState
-    let actions: W2ShellWindowCommands
+    let actions: WindowCommands
 
-    static func == (a: W2ShellCommandContext, b: W2ShellCommandContext) -> Bool {
+    static func == (a: WindowCommandContext, b: WindowCommandContext) -> Bool {
         a.state == b.state && a.actions === b.actions
     }
 }
 
-struct W2ShellCommandContextKey: FocusedValueKey {
-    typealias Value = W2ShellCommandContext
+struct WindowCommandContextKey: FocusedValueKey {
+    typealias Value = WindowCommandContext
 }
 
 extension FocusedValues {
-    var w2ShellCommands: W2ShellCommandContext? {
-        get { self[W2ShellCommandContextKey.self] }
-        set { self[W2ShellCommandContextKey.self] = newValue }
+    var windowCommands: WindowCommandContext? {
+        get { self[WindowCommandContextKey.self] }
+        set { self[WindowCommandContextKey.self] = newValue }
     }
 }
 
 /// Publishes a window's commands to the menu bar. Its own modifier so the
 /// observation (selected entry, editing, palette) re-renders only this.
-struct W2ShellCommandPublishing: ViewModifier {
+struct WindowCommandPublishing: ViewModifier {
     let vm: JournalViewModel
-    let commands: W2ShellWindowCommands
+    let commands: WindowCommands
     var selection: Binding<SidebarItem?>?
     var showTemplatePicker: Binding<Bool>?
     var entryId: String?
@@ -231,10 +231,10 @@ struct W2ShellCommandPublishing: ViewModifier {
         commands.selection = selection
         commands.showTemplatePicker = showTemplatePicker
         commands.openWindow = openWindow
-        W2ShellWindowOpener.openWindow = openWindow
+        WindowOpener.openWindow = openWindow
         if let entryId { commands.entryId = entryId }
         let state = commands.state(assistAvailable: SmartAssist.availability.isAvailable)
-        return content.focusedSceneValue(\.w2ShellCommands, W2ShellCommandContext(state: state, actions: commands))
+        return content.focusedSceneValue(\.windowCommands, WindowCommandContext(state: state, actions: commands))
     }
 }
 
@@ -266,8 +266,8 @@ extension KeyShortcut {
 /// The app's menus. A `Commands` of its own (not the App body) so focus
 /// changes re-render only the menus — the App struct stays free of state
 /// that changes during layout (see `QuickCapturePresence`).
-struct W2ShellMenuCommands: Commands {
-    @FocusedValue(\.w2ShellCommands) private var focused
+struct MenuCommands: Commands {
+    @FocusedValue(\.windowCommands) private var focused
 
     private var state: EntryCommandState { focused?.state ?? .none }
 
@@ -350,7 +350,7 @@ struct W2ShellMenuCommands: Commands {
                 Button(item.title) {
                     switch item.action {
                     case .open(let url): NSWorkspace.shared.open(url)
-                    case .showShortcuts: W2ShellCommandRouting.send(.showShortcuts)
+                    case .showShortcuts: WindowCommandRouting.send(.showShortcuts)
                     }
                 }
             }
@@ -367,18 +367,18 @@ struct W2ShellMenuCommands: Commands {
             .disabled(!Self.isEnabled(id, focused: focused))
     }
 
-    static func isEnabled(_ id: MenuCommandID, focused: W2ShellCommandContext?) -> Bool {
+    static func isEnabled(_ id: MenuCommandID, focused: WindowCommandContext?) -> Bool {
         if let focused { return focused.state.isEnabled(id) }
         // No journal window focused (Settings, Quick Capture): app-wide
         // commands go to the last journal window, if there is one.
-        return EntryCommandState.isAppWide(id) && W2ShellWindowRegistry.shared.commandTarget(kind: .journal) != nil
+        return EntryCommandState.isAppWide(id) && WindowRegistry.shared.commandTarget(kind: .journal) != nil
     }
 
-    static func run(_ id: MenuCommandID, focused: W2ShellCommandContext?) {
+    static func run(_ id: MenuCommandID, focused: WindowCommandContext?) {
         if let focused {
             focused.actions.perform(id)
         } else if EntryCommandState.isAppWide(id) {
-            W2ShellCommandRouting.performAppWide(id)
+            WindowCommandRouting.performAppWide(id)
         }
     }
 }

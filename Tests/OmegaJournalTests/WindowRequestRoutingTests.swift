@@ -20,12 +20,12 @@ struct WindowRequestRoutingTests {
     /// Two journal windows on one journal, each with its commands, registered
     /// in a private registry whose key window is `b`'s.
     private static func twoWindows(_ journal: TestJournal, _ other: TestJournal? = nil)
-        -> (W2ShellWindowRegistry, JournalViewModel, W2ShellWindowCommands, JournalViewModel, W2ShellWindowCommands) {
+        -> (WindowRegistry, JournalViewModel, WindowCommands, JournalViewModel, WindowCommands) {
         let a = JournalViewModel(database: journal.db)
         let b = JournalViewModel(database: (other ?? journal).db)
-        let ca = W2ShellWindowCommands(); ca.vm = a
-        let cb = W2ShellWindowCommands(); cb.vm = b
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let ca = WindowCommands(); ca.vm = a
+        let cb = WindowCommands(); cb.vm = b
+        let registry = WindowRegistry(observeKeyWindows: false)
         let (wa, wb) = (window(), window())
         registry.register(a, commands: ca)
         registry.register(b, commands: cb)
@@ -52,8 +52,8 @@ struct WindowRequestRoutingTests {
                 (.formatDivider, .format(.divider)),
             ]
             for (id, request) in cases {
-                let focused = W2ShellCommandContext(state: cb.state(assistAvailable: true), actions: cb)
-                W2ShellMenuCommands.run(id, focused: focused)
+                let focused = WindowCommandContext(state: cb.state(assistAvailable: true), actions: cb)
+                MenuCommands.run(id, focused: focused)
                 #expect(b.windowRequests.latest?.request == request, "\(id)")
                 #expect(a.windowRequests.latest == nil, "\(id) leaked into the other window")
             }
@@ -94,7 +94,7 @@ struct WindowRequestRoutingTests {
             // in tests (and the launch gate never passes there), so it stays queued.
             QuickCaptureInbox.submit(QuickCaptureItem(body: "routed capture", mood: .good, tags: []))
             #expect(QuickCaptureInbox.pendingCount == 1)
-            W2ShellQuickCaptureKeeper.deliver(registry: registry, gatePassed: true)
+            QuickCaptureKeeper.deliver(registry: registry, gatePassed: true)
             #expect(QuickCaptureInbox.pendingCount == 0)
             #expect(other.db.fetchAllEntriesForExport().count == before + 1, "saved exactly once, by the key window")
             #expect(b.entries.contains { $0.body == "routed capture" })
@@ -136,7 +136,7 @@ struct WindowRequestRoutingTests {
         defer { BiometricAuth.shared.setAuthenticatedForTesting(false) }
         let a = JournalViewModel(database: journalA.db)
         let b = JournalViewModel(database: journalB.db)
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         registry.keyWindow = { nil }
         registry.mainWindow = { nil }
         registry.register(b, kind: .entry)

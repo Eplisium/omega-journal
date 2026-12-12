@@ -20,7 +20,7 @@ struct CrossWindowConsistencyTests {
         let db: DatabaseManager
         let a: JournalViewModel
         let b: JournalViewModel
-        let registry: W2ShellWindowRegistry
+        let registry: WindowRegistry
         let entryId: String
 
         func tearDown() {
@@ -40,7 +40,7 @@ struct CrossWindowConsistencyTests {
         a.stopEditing()
         let b = JournalViewModel(database: db)
         b.autosaveDelay = .milliseconds(10)
-        let registry = W2ShellWindowRegistry(observeKeyWindows: false)
+        let registry = WindowRegistry(observeKeyWindows: false)
         registry.keyWindow = { nil }
         registry.mainWindow = { nil }
         if registered {

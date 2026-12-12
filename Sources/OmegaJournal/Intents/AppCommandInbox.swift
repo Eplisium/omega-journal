@@ -100,7 +100,7 @@ struct AppCommandHandling: ViewModifier {
     /// Runs the queue in the command-target journal window, once (another
     /// window never runs the same command). With no journal window registered
     /// the commands wait for the first one to appear.
-    static func deliver(registry: W2ShellWindowRegistry = .shared) {
+    static func deliver(registry: WindowRegistry = .shared) {
         guard let vm = registry.commandTarget(kind: .journal) else { return }
         let selection = registry.commands(for: vm)?.selection
         for command in AppCommandInbox.drain() {

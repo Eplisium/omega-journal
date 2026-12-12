@@ -35,7 +35,7 @@ extension SettingsView {
             }
             SettingsRowDivider()
             SettingsRow(title: "Show tips", subtitle: "Short hints about ⌘K, hidden entries and Ask. Each shows once.") {
-                W2ShellShowTipsToggle().labelsHidden().toggleStyle(.switch)
+                ShowTipsToggle().labelsHidden().toggleStyle(.switch)
             }
             SettingsRowDivider()
             SettingsRow(

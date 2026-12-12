@@ -189,7 +189,7 @@ struct CommandPaletteView: View {
         // On-device question answering over the journal (Apple Intelligence only).
         if SmartAssist.availability.isAvailable {
             list.append(Command(title: "Ask Your Journal…", subtitle: "On this Mac (⌥⌘A)", icon: "sparkles", group: "Create") {
-                W2ShellTips.askJournalUsed()
+                AppTips.askJournalUsed()
                 vm.windowRequests.send(.askJournal)
             })
         }

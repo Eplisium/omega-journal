@@ -17,18 +17,18 @@ import OmegaJournalCore
 
 @MainActor
 @Observable
-final class W2ShellWindowRegistry {
-    static let shared = W2ShellWindowRegistry()
+final class WindowRegistry {
+    static let shared = WindowRegistry()
 
     enum Kind: Equatable { case journal, entry }
 
     private final class Slot {
         weak var vm: JournalViewModel?
         weak var window: NSWindow?
-        weak var commands: W2ShellWindowCommands?
+        weak var commands: WindowCommands?
         let kind: Kind
         var stamp: Int
-        init(vm: JournalViewModel, kind: Kind, commands: W2ShellWindowCommands?, stamp: Int) {
+        init(vm: JournalViewModel, kind: Kind, commands: WindowCommands?, stamp: Int) {
             self.vm = vm; self.kind = kind; self.commands = commands; self.stamp = stamp
         }
     }
@@ -61,7 +61,7 @@ final class W2ShellWindowRegistry {
 
     // MARK: Registration
 
-    func register(_ vm: JournalViewModel, kind: Kind = .journal, commands: W2ShellWindowCommands? = nil) {
+    func register(_ vm: JournalViewModel, kind: Kind = .journal, commands: WindowCommands? = nil) {
         prune()
         clock += 1
         if let slot = slots.first(where: { $0.vm === vm }) {
@@ -147,7 +147,7 @@ final class W2ShellWindowRegistry {
         return candidates.max { $0.stamp < $1.stamp }?.vm
     }
 
-    func commands(for vm: JournalViewModel?) -> W2ShellWindowCommands? {
+    func commands(for vm: JournalViewModel?) -> WindowCommands? {
         guard let vm else { return nil }
         return slots.first { $0.vm === vm }?.commands
     }
@@ -221,19 +221,19 @@ final class W2ShellWindowRegistry {
 // MARK: - Window registration modifier
 
 /// Registers a window's model while it is on screen and tracks its NSWindow.
-struct W2ShellWindowRegistration: ViewModifier {
+struct WindowRegistration: ViewModifier {
     let vm: JournalViewModel
-    var kind: W2ShellWindowRegistry.Kind = .journal
-    var commands: W2ShellWindowCommands?
-    var registry: W2ShellWindowRegistry = .shared
+    var kind: WindowRegistry.Kind = .journal
+    var commands: WindowCommands?
+    var registry: WindowRegistry = .shared
 
     func body(content: Content) -> some View {
         content
-            .background(W2ShellWindowAccessor { window in registry.attach(window: window, to: vm) })
+            .background(RegistryWindowAccessor { window in registry.attach(window: window, to: vm) })
             .onAppear {
                 registry.register(vm, kind: kind, commands: commands)
                 // Dock / hotkey New Entry asked for while no window was open.
-                if kind == .journal, W2ShellAppWideRequest.takePendingNewEntry() {
+                if kind == .journal, AppWideRequest.takePendingNewEntry() {
                     DispatchQueue.main.async { commands?.perform(.newEntry) }
                 }
             }
@@ -245,21 +245,21 @@ struct W2ShellWindowRegistration: ViewModifier {
 }
 
 /// Reports the NSWindow hosting a SwiftUI view (nil until it is in a window).
-struct W2ShellWindowAccessor: NSViewRepresentable {
+struct RegistryWindowAccessor: NSViewRepresentable {
     let onWindow: (NSWindow?) -> Void
 
-    func makeNSView(context: Context) -> W2ShellWindowProbeView {
-        let view = W2ShellWindowProbeView()
+    func makeNSView(context: Context) -> WindowProbeView {
+        let view = WindowProbeView()
         view.onWindow = onWindow
         return view
     }
 
-    func updateNSView(_ nsView: W2ShellWindowProbeView, context: Context) {
+    func updateNSView(_ nsView: WindowProbeView, context: Context) {
         nsView.onWindow = onWindow
     }
 }
 
-final class W2ShellWindowProbeView: NSView {
+final class WindowProbeView: NSView {
     var onWindow: ((NSWindow?) -> Void)?
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -271,7 +271,7 @@ final class W2ShellWindowProbeView: NSView {
 
 /// Process-wide facts the AppDelegate may read without touching the database.
 @MainActor
-enum W2ShellLaunchState {
+enum LaunchState {
     /// A launch gate adopted the key and built a journal window, so the
     /// database may be opened. Quit-time work checks this first.
     private(set) static var gatePassed = false
@@ -281,7 +281,7 @@ enum W2ShellLaunchState {
         gatePassed = true
         // Services that read the database (App Lock settings) start only now.
         guard !BiometricAuth.isTestRunnerProcess else { return }
-        W2ShellActivityMonitor.install()
+        ActivityMonitor.install()
     }
 
     #if DEBUG
@@ -293,12 +293,12 @@ enum W2ShellLaunchState {
 
 /// What `applicationWillTerminate` does, as a testable unit.
 @MainActor
-enum W2ShellQuitWork {
+enum QuitWork {
     /// - Returns: true when the database was touched.
     @discardableResult
-    static func run(gatePassed: Bool = W2ShellLaunchState.gatePassed,
-                    registry: W2ShellWindowRegistry = .shared,
-                    drainQuickCaptures: () -> Void = { W2ShellQuickCaptureKeeper.drainWithoutWindow() },
+    static func run(gatePassed: Bool = LaunchState.gatePassed,
+                    registry: WindowRegistry = .shared,
+                    drainQuickCaptures: () -> Void = { QuickCaptureKeeper.drainWithoutWindow() },
                     finishDatabase: () -> Void = {
                         DatabaseManager.shared.purgeExpiredTrash()
                         // Stops the backup timer, refreshes planner stats,
@@ -322,9 +322,9 @@ enum W2ShellQuitWork {
 /// adopted — a window existed before). Before the launch gate it stays
 /// queued; the first journal window drains it when it appears.
 @MainActor
-enum W2ShellQuickCaptureKeeper {
-    static func deliver(registry: W2ShellWindowRegistry = .shared,
-                        gatePassed: Bool = W2ShellLaunchState.gatePassed) {
+enum QuickCaptureKeeper {
+    static func deliver(registry: WindowRegistry = .shared,
+                        gatePassed: Bool = LaunchState.gatePassed) {
         if let vm = registry.commandTarget(kind: .journal) {
             vm.drainQuickCaptureInbox()
         } else {
@@ -332,8 +332,8 @@ enum W2ShellQuickCaptureKeeper {
         }
     }
 
-    static func drainIfNoWindow(registry: W2ShellWindowRegistry = .shared,
-                                gatePassed: Bool = W2ShellLaunchState.gatePassed) {
+    static func drainIfNoWindow(registry: WindowRegistry = .shared,
+                                gatePassed: Bool = LaunchState.gatePassed) {
         guard QuickCaptureInbox.pendingCount > 0, gatePassed, !registry.hasLiveWindows else { return }
         drainWithoutWindow()
     }

@@ -13,7 +13,7 @@ struct ContentView: View {
     @State private var didRestoreSelection = false
     @State private var showLegacyImportOffer = false
     /// This window's menu commands (published with `focusedSceneValue`).
-    @State private var commands = W2ShellWindowCommands()
+    @State private var commands = WindowCommands()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The window's undo manager: Edit ▸ Undo / ⌘Z drive library actions.
     @Environment(\.undoManager) private var undoManager
@@ -49,7 +49,7 @@ struct ContentView: View {
         .onChange(of: undoManager) { _, manager in vm.attachUndoManager(manager) }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: vm.isZenMode)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: vm.showCommandPalette)
-        .onChange(of: vm.showCommandPalette) { _, open in if open { W2ShellTips.commandPaletteUsed() } }
+        .onChange(of: vm.showCommandPalette) { _, open in if open { AppTips.commandPaletteUsed() } }
         .tint(theme.accentColor)
         .preferredColorScheme(theme.colorScheme)
         .background(theme.backgroundColor)
@@ -76,13 +76,13 @@ struct ContentView: View {
             } else {
                 onboarding.evaluateOnLaunch(hasEntries: !vm.entries.isEmpty)
             }
-            // Quit asks every window (W2ShellWindowRegistry), not just the newest;
+            // Quit asks every window (WindowRegistry), not just the newest;
             // the Settings window edits the front journal window (`frontJournal`).
             // After the first frame: tag reconcile, trash purge, indexes and
             // the daily backup (off-main). Idempotent per database.
             DispatchQueue.main.async { vm.db.runDeferredMaintenance() }
             // Retire the pre-1.0 daily reminder once (no UI could turn it off).
-            W2ShellContentLaunch.runOnce(vm: vm)
+            FirstWindowSetup.runOnce(vm: vm)
         }
         .alert("Bring over your earlier journal?", isPresented: $showLegacyImportOffer) {
             Button("Choose Folder…") {
@@ -100,10 +100,10 @@ struct ContentView: View {
         } message: {
             Text("If you used Omega Journal downloaded from GitHub, you can import that journal into this one. You can also do this later in Settings › Data.")
         }
-        .modifier(W2ShellCommandPublishing(vm: vm, commands: commands, selection: $sidebarSelection,
+        .modifier(WindowCommandPublishing(vm: vm, commands: commands, selection: $sidebarSelection,
                                            showTemplatePicker: $showTemplatePicker))
-        .modifier(W2ShellWindowRegistration(vm: vm, commands: commands))
-        .modifier(W2ShellMainWindowTitle(vm: vm, selection: sidebarSelection))
+        .modifier(WindowRegistration(vm: vm, commands: commands))
+        .modifier(MainWindowTitle(vm: vm, selection: sidebarSelection))
         .modifier(ShellEntryCommands(vm: vm, selection: $sidebarSelection))
         .modifier(AskJournalPresenter(vm: vm, selection: $sidebarSelection))
         .modifier(ShellLifecycle(vm: vm, selection: $sidebarSelection, showTemplatePicker: $showTemplatePicker,
@@ -250,7 +250,7 @@ enum ShellEntryNavigation {
 
 /// Markdown drops and Quick Capture delivery, kept out of ContentView.body so
 /// the main view chain stays cheap for the type checker. Menu commands run on
-/// the focused window directly (`W2ShellWindowCommands`); the broadcast
+/// the focused window directly (`WindowCommands`); the broadcast
 /// receivers they replaced are gone.
 struct ShellEntryCommands: ViewModifier {
     var vm: JournalViewModel
@@ -266,7 +266,7 @@ struct ShellEntryCommands: ViewModifier {
                 return true
             }
             // Captures made before this window existed (launch gate) are queued;
-            // later ones are delivered to the window in front (`W2ShellQuickCaptureKeeper`).
+            // later ones are delivered to the window in front (`QuickCaptureKeeper`).
             .onAppear { vm.drainQuickCaptureInbox() }
     }
 }
@@ -289,7 +289,7 @@ struct ShellLifecycle: ViewModifier {
         }
         .onChange(of: selection) { _, next in
             if let next { storedSelection = next.storageKey }
-            if next == .hidden { W2ShellTips.hiddenEntriesOpened() }
+            if next == .hidden { AppTips.hiddenEntriesOpened() }
             // A bulk selection is meaningful only within the collection in
             // which it was made. Never carry it into another library/storage
             // destination or a reflective workspace.
@@ -308,9 +308,9 @@ struct ShellLifecycle: ViewModifier {
                 showTemplatePicker = true
             }
         }
-        // Hidden entries lock through `W2ShellWindowRegistry.lockHiddenEntriesEverywhere`
+        // Hidden entries lock through `WindowRegistry.lockHiddenEntriesEverywhere`
         // and every model reacts in `sessionDidChange`; quit flushes every
-        // window through `W2ShellWindowRegistry.flushAll` (`W2ShellQuitWork`).
+        // window through `WindowRegistry.flushAll` (`QuitWork`).
     }
 }
 

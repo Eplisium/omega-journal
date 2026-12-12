@@ -71,7 +71,7 @@ struct SidebarView: View {
                             vm.dropEntriesOnArchive(ids: ids)
                         }
                         row(.hidden)
-                            .w2ShellTip(W2ShellHiddenEntriesTip(), arrowEdge: .leading)
+                            .appTip(HiddenEntriesTip(), arrowEdge: .leading)
                         row(.trash)
                     }
 

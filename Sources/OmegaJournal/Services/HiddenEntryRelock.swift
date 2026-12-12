@@ -32,8 +32,8 @@ final class HiddenEntryRelock {
     var now: () -> Date = Date.init
     var sleep: (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     /// What a due relock does: lock hidden entries in every window (one lock
-    /// path, `W2ShellWindowRegistry.lockHiddenEntriesEverywhere`). Test seam.
-    var lockHiddenEntries: @MainActor () -> Void = { W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere() }
+    /// path, `WindowRegistry.lockHiddenEntriesEverywhere`). Test seam.
+    var lockHiddenEntries: @MainActor () -> Void = { WindowRegistry.shared.lockHiddenEntriesEverywhere() }
 
     private var timer: Task<Void, Never>?
     private(set) var lastArm = Date.distantPast

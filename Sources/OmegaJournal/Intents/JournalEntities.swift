@@ -186,7 +186,7 @@ struct TagQuery: EntityStringQuery {
 // MARK: - Bridge to the open journal
 
 /// What the entity queries read: the front window's model, found through
-/// `W2ShellWindowRegistry` (windows register once the launch gate adopted
+/// `WindowRegistry` (windows register once the launch gate adopted
 /// the key, so the database is open).
 @MainActor
 protocol IntentJournalSource: AnyObject {
@@ -203,7 +203,7 @@ enum IntentJournalBridge {
     /// window menu commands and Quick Capture use), else a one-entry window
     /// if that is all that is open. Every open window is registered, so
     /// closing one never cuts Siri off while another is still open.
-    static func source(in registry: W2ShellWindowRegistry) -> JournalViewModel? {
+    static func source(in registry: WindowRegistry) -> JournalViewModel? {
         registry.commandTarget(kind: .journal) ?? registry.commandTarget(kind: .entry)
     }
 

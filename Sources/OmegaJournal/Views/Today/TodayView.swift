@@ -170,7 +170,7 @@ struct TodayView: View {
                 // carries the one-time Ask tip.
                 if SmartAssist.availability.isAvailable {
                     Button {
-                        W2ShellTips.askJournalUsed()
+                        AppTips.askJournalUsed()
                         vm.windowRequests.send(.askJournal)
                     } label: {
                         Label("Ask…", systemImage: "sparkles")
@@ -180,7 +180,7 @@ struct TodayView: View {
                     .buttonStyle(.plain)
                     .help("Ask your journal (⌥⌘A)")
                     .accessibilityLabel("Ask your journal")
-                    .w2ShellTip(W2ShellAskJournalTip())
+                    .appTip(AskJournalTip())
                 }
             }
 

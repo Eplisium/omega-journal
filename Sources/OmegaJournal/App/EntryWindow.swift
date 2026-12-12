@@ -8,7 +8,7 @@ import OmegaJournalCore
 /// click in the list). It has its own launch gate — restored at launch, it
 /// must not touch the database before the key is adopted — its own model, and
 /// the same App Lock cover as the journal window.
-struct W2ShellEntryWindow: View {
+struct EntryWindow: View {
     static let sceneID = "entry"
     let entryId: String?
     @State private var gate = LaunchGate()
@@ -16,10 +16,10 @@ struct W2ShellEntryWindow: View {
     var body: some View {
         Group {
             if gate.isReady, let entryId {
-                W2ShellEntryWindowContent(entryId: entryId)
+                EntryWindowContent(entryId: entryId)
                     .appLockGate()
             } else if gate.isReady {
-                W2ShellEntryUnavailable()
+                EntryWindowUnavailable()
             } else {
                 ProgressView("Opening entry…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -30,7 +30,7 @@ struct W2ShellEntryWindow: View {
     }
 }
 
-struct W2ShellEntryUnavailable: View {
+struct EntryWindowUnavailable: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "doc.questionmark")
@@ -49,10 +49,10 @@ struct W2ShellEntryUnavailable: View {
     }
 }
 
-struct W2ShellEntryWindowContent: View {
+struct EntryWindowContent: View {
     let entryId: String
     @LazyState private var vm: JournalViewModel
-    @State private var commands = W2ShellWindowCommands(isEntryWindow: true)
+    @State private var commands = WindowCommands(isEntryWindow: true)
     private let theme = ThemeManager.shared
     @Environment(\.undoManager) private var undoManager
 
@@ -64,7 +64,7 @@ struct W2ShellEntryWindowContent: View {
     var body: some View {
         let entry = vm.entry(id: entryId)
         let title = WindowTitleFormat.compute(
-            section: entry.map { W2ShellEntryWindowContent.dateLine($0.createdAt) }, entryTitle: entry?.displayTitle,
+            section: entry.map { EntryWindowContent.dateLine($0.createdAt) }, entryTitle: entry?.displayTitle,
             entryIsHidden: entry?.isHidden ?? false, hiddenLocked: vm.hiddenLocked,
             isEditing: vm.editingEntryId == entryId, appLocked: AppLockManager.shared.isLocked)
         ZStack(alignment: .top) {
@@ -76,7 +76,7 @@ struct W2ShellEntryWindowContent: View {
                 ReadView(vm: vm, entry: entry)
                     .id(entry.id)
             } else {
-                W2ShellEntryUnavailable()
+                EntryWindowUnavailable()
             }
         }
         .modifier(WindowToastHost(vm: vm))
@@ -93,8 +93,8 @@ struct W2ShellEntryWindowContent: View {
             // launch housekeeping too (no-op once a journal window has).
             DispatchQueue.main.async { vm.db.runDeferredMaintenance() }
         }
-        .modifier(W2ShellCommandPublishing(vm: vm, commands: commands, entryId: entryId))
-        .modifier(W2ShellWindowRegistration(vm: vm, kind: .entry, commands: commands))
+        .modifier(WindowCommandPublishing(vm: vm, commands: commands, entryId: entryId))
+        .modifier(WindowRegistration(vm: vm, kind: .entry, commands: commands))
     }
 
     static func dateLine(_ date: Date) -> String {
@@ -109,7 +109,7 @@ struct W2ShellEntryWindowContent: View {
 /// entries' idle relock (`BiometricAuth.noteActivity`, which had no caller).
 /// A local monitor sees only this app's events and never reads key contents.
 @MainActor
-enum W2ShellActivityMonitor {
+enum ActivityMonitor {
     private static var monitor: Any?
     private static var lastNoted = Date.distantPast
     /// Events closer together than this are one interaction (cheap per keystroke).
