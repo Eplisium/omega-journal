@@ -173,6 +173,11 @@ final class JournalViewModel {
     /// manager once the shell attaches it, otherwise this one.
     @ObservationIgnored let ownUndoManager: UndoManager = JournalViewModel.makeOwnUndoManager()
     @ObservationIgnored weak var attachedUndoManager: UndoManager?
+    /// The registry this model's window registered with (peers: other
+    /// windows on the same database, see `JournalViewModel+Peers`).
+    @ObservationIgnored weak var windowRegistry: W2ShellWindowRegistry?
+    /// A peer reload is queued (`scheduleReloadOfPeers`).
+    @ObservationIgnored var peerReloadScheduled = false
     /// Undo history is bounded: an unbounded stack of id arrays only grows.
     static let maxUndoDepth = 50
     /// False until `init` finishes, so loading saved view state never
@@ -787,6 +792,13 @@ final class JournalViewModel {
     func startEditing(_ entry: JournalEntry) {
         flushPendingSave()
         selectedEntryId = entry.id
+        // Another window already edits this entry: bring that editor forward
+        // instead of opening a second one (two editors on one entry would be
+        // last-writer-wins).
+        if editingEntryId != entry.id, let peer = peerEditing(entry.id),
+           windowRegistry?.bringForward(peer) == true {
+            return
+        }
         if entry.isHidden && !isSessionUnlocked {
             Task {
                 guard await BiometricAuth.shared.authenticate() else { return }
@@ -889,6 +901,7 @@ final class JournalViewModel {
         hiddenEntries.removeAll { $0.id == draft.id }
         if selectedEntryId == draft.id { selectedEntryId = nil }
         newDraftId = nil
+        notifyPeers(changed: [draft.id])
         return true
     }
 
@@ -1002,6 +1015,14 @@ final class JournalViewModel {
     /// (queued or failed). Retries write the snapshot's tags, so without this
     /// a pending retry would bring the old tag back.
     func applyTagRewriteToUnsavedSnapshots(_ rewrite: SaveTagRewrite) {
+        applyTagRewriteLocally(rewrite)
+        // Other windows hold their own snapshots (and open editors) with the
+        // old tag: rewrite them now, and reload them after the rename lands.
+        for peer in peerModels { peer.applyTagRewriteLocally(rewrite) }
+        scheduleReloadOfPeers()
+    }
+
+    private func applyTagRewriteLocally(_ rewrite: SaveTagRewrite) {
         if var queued = pendingSave {
             queued.tags = rewrite.apply(to: queued.tags)
             pendingSave = queued
@@ -1044,6 +1065,7 @@ final class JournalViewModel {
         do {
             try writeEntrySnapshot(snapshot)
             unsavedSnapshots[snapshot.id] = nil
+            notifyPeers(changed: [snapshot.id])
             return true
         } catch {
             let reason = Self.saveFailureReason(for: error, db: db)

@@ -15,42 +15,45 @@ extension JournalViewModel {
         flushPendingSave()
     }
 
+    // Pin, favorite and mood write only their own column (`DatabaseManager+
+    // EntryFlags`), never this window's copy of the title and body: another
+    // window may have saved newer text that this copy doesn't have yet.
+
     func togglePin(_ entry: JournalEntry) {
         flushBeforeImmediateMutation()
-        guard var u = self.entry(id: entry.id) else { return }
-        let was = u.isPinned
-        u.isPinned.toggle(); u.updatedAt = Date()
-        guard db.saveEntry(u) else { return }
-        updateEntry(u)
-        let id = u.id
-        registerLibraryUndo(u.isPinned ? "Pin" : "Unpin") { $0.undoSetPinned(id: id, pinned: was) }
-        showToast(u.isPinned ? "Pinned" : "Unpinned")
+        guard let current = self.entry(id: entry.id) else { return }
+        let id = current.id, was = current.isPinned
+        guard db.setPinned(id: id, pinned: !was) else { return }
+        relocateEntries([id])
+        notifyPeers(changed: [id])
+        registerLibraryUndo(was ? "Unpin" : "Pin") { $0.undoSetPinned(id: id, pinned: was) }
+        showToast(was ? "Unpinned" : "Pinned")
     }
 
     func toggleFavorite(_ entry: JournalEntry) {
         flushBeforeImmediateMutation()
-        guard var u = self.entry(id: entry.id) else { return }
-        let was = u.isFavorite
-        u.isFavorite.toggle(); u.updatedAt = Date()
-        guard db.saveEntry(u) else { return }
-        updateEntry(u)
-        let id = u.id
-        registerLibraryUndo(u.isFavorite ? "Favorite" : "Unfavorite") { $0.undoSetFavorite(id: id, favorite: was) }
-        showToast(u.isFavorite ? "Added to favorites" : "Removed from favorites")
+        guard let current = self.entry(id: entry.id) else { return }
+        let id = current.id, was = current.isFavorite
+        guard db.setFavorite(id: id, favorite: !was) else { return }
+        relocateEntries([id])
+        notifyPeers(changed: [id])
+        registerLibraryUndo(was ? "Unfavorite" : "Favorite") { $0.undoSetFavorite(id: id, favorite: was) }
+        showToast(was ? "Removed from favorites" : "Added to favorites")
     }
 
     @discardableResult
     func setMood(_ mood: Mood, for entry: JournalEntry) -> Bool {
         flushBeforeImmediateMutation()
-        guard var u = self.entry(id: entry.id) else { return false }
-        let previous = u.mood
-        u.mood = mood; u.updatedAt = Date()
-        guard db.saveEntry(u) else { return false }
+        guard let current = self.entry(id: entry.id) else { return false }
+        let id = current.id, previous = current.mood
+        guard db.setMood(id: id, mood: mood) else { return false }
         // A later retry of an unsaved snapshot must not revert this mood.
-        unsavedSnapshots[u.id]?.mood = mood
-        updateEntry(u)
+        unsavedSnapshots[id]?.mood = mood
+        // A draft that has had a mood is no longer an untouched blank draft.
+        if id == newDraftId, mood != .neutral { newDraftId = nil }
+        relocateEntries([id])
+        notifyPeers(changed: [id])
         if previous != mood {
-            let id = u.id
             registerLibraryUndo("Change Mood") { $0.undoSetMood(id: id, mood: previous) }
         }
         return true
