@@ -79,6 +79,7 @@ extension DatabaseManager {
     @discardableResult
     func closeConnection(requireCheckpoint: Bool = false) -> Bool {
         finalizeCachedStatements()
+        schemaFacts.removeAll()
         guard let handle = db else { return true }
         // A read-only (query_only) journal must still be restorable.
         if requireCheckpoint { _ = sqlite3_exec(handle, "PRAGMA query_only=OFF;", nil, nil, nil) }
@@ -120,18 +121,18 @@ extension DatabaseManager {
     /// `execChecked` through the statement cache (hot writes).
     @discardableResult
     func execCheckedCached(_ sql: String, context: String, bind: (OpaquePointer?) -> Void) -> Bool {
-        // nil = done; otherwise SQLite's message, read before the reset.
-        let outcome = withCachedStatement(sql) { stmt -> String? in
+        // nil = done; otherwise why and SQLite's message, read before the reset.
+        let outcome = withCachedStatement(sql) { stmt -> (cause: SQLiteCause, detail: String)? in
             bind(stmt)
-            return sqlite3_step(stmt) == SQLITE_DONE ? nil : String(cString: sqlite3_errmsg(db))
+            return sqlite3_step(stmt) == SQLITE_DONE ? nil : (lastSQLiteCause, lastSQLiteDetail)
         }
         switch outcome {
         case nil:
-            reportError("\(context) failed to prepare")
+            report(.prepare(context: context))
             flagTransactionFailure()
             return false
-        case let message??:
-            reportError("\(context): \(message)")
+        case let failure??:
+            report(.write(context: context, cause: failure.cause), detail: failure.detail)
             flagTransactionFailure()
             return false
         case .some(nil):

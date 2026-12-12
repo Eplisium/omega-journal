@@ -140,22 +140,6 @@ nonisolated struct W1DataIndexSearchTests {
 struct W1DataSearchVMTests {
     init() { TestSharedEnvironment.pin() }
 
-    @Test("ftsRankedIds returns the same ids, in order, as fullTextSearch")
-    func rankedIdsMatchFullTextSearch() {
-        let (root, db) = DataSafetyTests.makeDB()
-        defer { try? FileManager.default.removeItem(at: root) }
-        for (i, title) in ["rain walk", "rain", "walk in the rain rain", "sun"].enumerated() {
-            var e = JournalEntry.new()
-            e.title = title
-            e.body = "body \(i)"
-            e.tags = i == 3 ? ["rain"] : []
-            db.saveEntry(e)
-        }
-        #expect(db.ftsRankedIds("rain") == db.fullTextSearch("rain").map(\.id))
-        #expect(db.ftsRankedIds("rain").count == 4)
-        #expect(db.ftsRankedIds("\"(") == db.fullTextSearch("\"(").map(\.id))
-    }
-
     @Test("typing path publishes the same results as refreshQuery")
     func backgroundSearchAgrees() async {
         let (root, db) = DataSafetyTests.makeDB()

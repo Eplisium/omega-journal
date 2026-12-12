@@ -151,8 +151,11 @@ nonisolated enum W2DataSnapshot {
     /// `JournalCrypto.encrypt`'s format (AES-GCM combined, no extra data) with an
     /// already-resolved key, so `decryptBackup`/restore open it unchanged.
     static func seal(_ data: Data, key: SymmetricKey) throws -> Data {
-        guard let combined = try? AES.GCM.seal(data, using: key).combined else { throw SnapshotError.seal }
-        return combined
+        do {
+            return try JournalCrypto.seal(data, key: key)
+        } catch {
+            throw SnapshotError.seal
+        }
     }
 
     /// Builds, seals and atomically writes a snapshot of `path` to `url`. The

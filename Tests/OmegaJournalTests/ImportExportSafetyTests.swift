@@ -219,7 +219,7 @@ struct ImportExportSafetyTests {
             #expect(db.fetchAllEntries(search: "zebra", scope: .active, journalId: jid).map(\.id) == [e.id])
             #expect(db.entryCount(scope: .active, journalId: jid) == 1)
             #expect(db.fetchScopes([(.active, .dateDesc)], journalId: jid)[.active]?.map(\.id) == [e.id])
-            #expect(db.fullTextSearch("zebra", scope: .active, journalId: jid).map(\.id) == [e.id])
+            #expect(db.ftsRankedIds("zebra", scope: .active, journalId: jid) == [e.id])
             #expect(db.tagsWithCounts(journalId: jid).map(\.tag) == ["t-\(jid.count)"])
         }
     }

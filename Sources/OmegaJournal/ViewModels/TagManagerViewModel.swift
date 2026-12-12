@@ -27,8 +27,7 @@ extension JournalViewModel {
     /// Renames a tag and its whole subtree; merges into an existing tag when the name is taken.
     func renameTagTree(_ old: String, to new: String) {
         flushBeforeImmediateMutation()
-        let n = db.renameTagTree(from: old, to: new)
-        guard n > 0 else {
+        guard let n = db.renameTagTree(from: old, to: new), n > 0 else {
             showToast("Couldn't rename “\(old)”", isError: true)
             return
         }
@@ -53,7 +52,11 @@ extension JournalViewModel {
 
     func deleteTagEverywhere(_ tag: String) {
         flushBeforeImmediateMutation()
-        for name in db.allTagNames() where TagPath.isSameOrDescendant(name, of: tag) { db.deleteTag(name) }
+        // One transaction for the whole tree: a failure part-way changes nothing.
+        guard db.deleteTagTree(tag) else {
+            showToast("Couldn't delete #\(tag) — nothing was changed", isError: true)
+            return
+        }
         filter.tags = filter.tags.filter { !TagPath.isSameOrDescendant($0, of: tag) }
         applyTagRewriteToUnsavedSnapshots(.delete(tag))
         reload()
@@ -74,9 +77,10 @@ extension JournalViewModel {
         flushBeforeImmediateMutation()
         guard let changed = db.bulkAddTag(ids: valid, tag: clean) else {
             showToast("Couldn't tag the entries — nothing was changed", isError: true)
-            reload(); return
+            reload()
+            return
         }
-        reload()
+        relocateEntries(valid)
         showToast(changed == 0 ? "Already tagged #\(clean)" : "Tagged \(changed) \(changed == 1 ? "entry" : "entries") with #\(clean)")
     }
 
@@ -84,10 +88,13 @@ extension JournalViewModel {
         let valid = ids.filter { id in entries.contains { $0.id == id } }
         guard !valid.isEmpty else { return }
         flushBeforeImmediateMutation()
-        for id in valid { db.setArchived(id: id, archived: true) }
+        guard db.inTransaction({ for id in valid { db.setArchived(id: id, archived: true) } }) else {
+            showToast("Couldn't archive the entries — nothing was changed", isError: true)
+            return
+        }
         pushUndo(.unarchive(ids: valid))
         registerLibraryUndo("Archive") { $0.undoSetArchived(ids: valid, archived: false) }
-        reload()
+        relocateEntries(valid)
         showToast("Archived \(valid.count) \(valid.count == 1 ? "entry" : "entries")", actionLabel: "Undo")
     }
 

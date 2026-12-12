@@ -14,22 +14,15 @@ extension DatabaseManager {
         guard !wanted.isEmpty else { return 0 }
         var deleted = 0
         let ok = inTransaction {
-            guard let stmt = try? prepare("SELECT id FROM entries WHERE deleted_at IS NOT NULL;") else {
-                flagTransactionFailure()
-                return
+            let trashed = query("SELECT id FROM entries WHERE deleted_at IS NOT NULL;", context: "hardDeleteTrashedEntries") {
+                $0.optionalText(0)
             }
-            var targets: [String] = []
-            let readsBefore = readFailureCount
-            forEachRow(stmt, context: "hardDeleteTrashedEntries") {
-                let id = String(cString: sqlite3_column_text(stmt, 0))
-                if wanted.contains(id) { targets.append(id) }
-            }
-            sqlite3_finalize(stmt)
-            guard readsBefore == readFailureCount else {
+            guard let trashed else {
                 flagTransactionFailure()
                 reportError("Couldn't read Trash — nothing was deleted.")
                 return
             }
+            let targets = trashed.filter(wanted.contains)
             for id in targets { hardDeleteEntry(id: id) }
             deleted = targets.count
         }

@@ -1,6 +1,5 @@
 import Foundation
 import CoreSpotlight
-import SQLite3
 import OmegaJournalCore
 import os
 
@@ -210,26 +209,4 @@ final class SpotlightIndexer {
 
     /// Test seam: await all operations submitted before this call.
     func waitForOperations() async { await tail?.value }
-}
-
-extension DatabaseManager {
-    /// nil means a failed or partial read, never an authoritative empty list.
-    func spotlightCandidates() -> [SpotlightPolicy.Candidate]? {
-        guard let stmt = prepareRead("SELECT id, title, is_hidden, deleted_at IS NOT NULL FROM entries;") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        let failures = readFailureCount
-        var out: [SpotlightPolicy.Candidate] = []
-        var invalid = false
-        forEachRow(stmt) {
-            guard let id = sqlite3_column_text(stmt, 0), let title = sqlite3_column_text(stmt, 1) else {
-                invalid = true
-                return
-            }
-            out.append(.init(id: String(cString: id), title: String(cString: title),
-                             isHidden: sqlite3_column_int(stmt, 2) != 0,
-                             isTrashed: sqlite3_column_int(stmt, 3) != 0))
-        }
-        if invalid { noteReadFailure("spotlightCandidates invalid row") }
-        return readFailureCount == failures ? out : nil
-    }
 }

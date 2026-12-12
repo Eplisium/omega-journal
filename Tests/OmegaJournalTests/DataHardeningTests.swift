@@ -82,7 +82,7 @@ struct DataHardeningFTSTests {
         #expect(try !DataHardeningEnv.fileContains(path, "quokkasecretalpha"), "plaintext body token still in DB file")
         #expect(try !DataHardeningEnv.fileContains(path, "zebrasecretbeta"), "plaintext body token still in DB file")
         // Title search still works after the rebuild.
-        #expect(db2.fullTextSearch("Upgrade").contains { $0.id == id })
+        #expect(db2.ftsRankedIds("Upgrade").contains(id))
     }
 
     @Test("a journal already on V12 that carries old body postings is purged by the next migration")
@@ -117,8 +117,8 @@ struct DataHardeningFTSTests {
         db2.checkpointForTesting()
         #expect(try !DataHardeningEnv.fileContains(path, "wombatsecretgamma"), "old FTS postings survived the purge migration")
         #expect(db2.fetchEntry(id: id)?.body == "encrypted at rest")
-        #expect(db2.fullTextSearch("Residue").contains { $0.id == id })
-        #expect(db2.fullTextSearch("keepme").contains { $0.id == id })
+        #expect(db2.ftsRankedIds("Residue").contains(id))
+        #expect(db2.ftsRankedIds("keepme").contains(id))
     }
 
     @Test("rebuilding the index (tag rename) also purges old postings, and still works mid-transaction")
@@ -136,8 +136,8 @@ struct DataHardeningFTSTests {
         // renameTag holds stepped statements while it rebuilds the index.
         db.renameTag(from: "oldtagname", to: "newtagname")
         #expect(db.fetchEntry(id: e.id)?.tags == ["newtagname"])
-        #expect(db.fullTextSearch("newtagname").contains { $0.id == e.id })
-        #expect(db.fullTextSearch("Rename").contains { $0.id == e.id })
+        #expect(db.ftsRankedIds("newtagname").contains(e.id))
+        #expect(db.ftsRankedIds("Rename").contains(e.id))
         db.vacuumForTesting()
         db.checkpointForTesting()
         #expect(try !DataHardeningEnv.fileContains(path, "dingosecretdelta"))
@@ -158,10 +158,10 @@ struct DataHardeningFTSTests {
         #expect(reopened.saveEntry(e))
         e.title = "Lynx morning"
         #expect(reopened.saveEntry(e))
-        #expect(reopened.fullTextSearch("Lynx").map(\.id) == [e.id])
-        #expect(reopened.fullTextSearch("Ocelot").isEmpty)
+        #expect(reopened.ftsRankedIds("Lynx") == [e.id])
+        #expect(reopened.ftsRankedIds("Ocelot").isEmpty)
         reopened.hardDeleteEntry(id: e.id)
-        #expect(reopened.fullTextSearch("Lynx").isEmpty)
+        #expect(reopened.ftsRankedIds("Lynx").isEmpty)
         #expect(reopened.scalarIntForTesting("SELECT COUNT(*) FROM entries_fts;") == 0)
     }
 
@@ -182,7 +182,7 @@ struct DataHardeningFTSTests {
             #expect(db.migrateToV13())
             #expect(db.endTransaction())
         }
-        #expect(Set(db.fullTextSearch("batch").map(\.id)) == Set(ids))
+        #expect(Set(db.ftsRankedIds("batch")) == Set(ids))
         #expect(db.scalarIntForTesting("SELECT COUNT(*) FROM entries_fts;") == 5)
         #expect(db.scalarIntForTesting("SELECT COUNT(*) FROM entries_fts_map;") == 5)
     }
@@ -221,9 +221,9 @@ struct DataHardeningGoalTests {
         #expect(goals.goals.first { $0.type == .dailyEntries }?.current == 1)
         #expect(goals.goals.first { $0.type == .weeklyEntries }?.current == 1)
         // The editor goal ring's call (default arguments) is session-aware too.
-        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date())) == 7)
+        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date()), includeHidden: BiometricAuth.shared.isAuthenticated) == 7)
         BiometricAuth.shared.setAuthenticatedForTesting(true)
-        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date())) == 407)
+        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date()), includeHidden: BiometricAuth.shared.isAuthenticated) == 407)
         auth.setAuthenticatedForTesting(true)
         #expect(GoalManager(db: db, auth: auth).goals.first { $0.type == .dailyWords }?.current == 407)
     }
@@ -607,7 +607,7 @@ struct DataHardeningTempFileTests {
         #expect(vm.importJSON(data: json) == 0)   // ids are never overwritten
         // Guard: the decrypted export (every body, hidden ones too) must not be
         // staged as a plaintext file a crash would leave in the temp folder.
-        let source = try Self.packageSource("Sources/OmegaJournal/Data/ImportService.swift")
+        let source = try Self.packageSource("Sources/OmegaJournal/ViewModels/JournalViewModel+Import.swift")
         let body = try #require(Self.functionBody(source, "func importEncryptedExport("))
         #expect(!body.contains("temporaryDirectory") && !body.contains(".write(to:"))
     }

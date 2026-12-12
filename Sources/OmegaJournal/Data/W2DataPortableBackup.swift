@@ -170,7 +170,7 @@ nonisolated enum W2DataPortableBackup {
         for row in rows {
             guard let url = DatabaseManager.attachmentFileURL(in: attachmentsDir, id: row.id, filename: row.filename),
                   let sealed = try? Data(contentsOf: url),
-                  (try? AES.GCM.open(AES.GCM.SealedBox(combined: sealed), using: key)) != nil else {
+                  (try? JournalCrypto.open(sealed, key: key)) != nil else {
                 missing += 1
                 continue
             }
@@ -214,12 +214,13 @@ nonisolated enum W2DataPortableBackup {
         guard sqlite3_exec(h, "BEGIN IMMEDIATE;", nil, nil, nil) == SQLITE_OK else { throw PortableError.damaged("the database is busy") }
         var unreadable = 0
         var failed = false
-        for t in ["entries", "entry_revisions"] where table(t) {
+        for sealedColumn in JournalCrypto.encryptedColumns where table(sealedColumn.table) {
+            let (t, c) = (sealedColumn.table, sealedColumn.column)
             var sel: OpaquePointer?
             var upd: OpaquePointer?
             defer { sqlite3_finalize(sel); sqlite3_finalize(upd) }
-            guard sqlite3_prepare_v2(h, "SELECT rowid, body_enc FROM \(t) WHERE body_enc IS NOT NULL;", -1, &sel, nil) == SQLITE_OK,
-                  sqlite3_prepare_v2(h, "UPDATE \(t) SET body_enc = ? WHERE rowid = ?;", -1, &upd, nil) == SQLITE_OK else {
+            guard sqlite3_prepare_v2(h, "SELECT rowid, \(c) FROM \(t) WHERE \(c) IS NOT NULL;", -1, &sel, nil) == SQLITE_OK,
+                  sqlite3_prepare_v2(h, "UPDATE \(t) SET \(c) = ? WHERE rowid = ?;", -1, &upd, nil) == SQLITE_OK else {
                 failed = true; break
             }
             var updates: [(Int64, Data)] = []
@@ -228,8 +229,7 @@ nonisolated enum W2DataPortableBackup {
                 let count = Int(sqlite3_column_bytes(sel, 1))
                 guard let bytes = sqlite3_column_blob(sel, 1), count > 0 else { continue }
                 let blob = Data(bytes: bytes, count: count)
-                guard let plain = try? AES.GCM.open(AES.GCM.SealedBox(combined: blob), using: source),
-                      let resealed = try? AES.GCM.seal(plain, using: target).combined else {
+                guard let resealed = try? JournalCrypto.reseal(blob, from: source, to: target) else {
                     unreadable += 1
                     continue
                 }
@@ -258,8 +258,7 @@ nonisolated enum W2DataPortableBackup {
                     guard let k = sqlite3_column_text(sel, 0), let v = sqlite3_column_text(sel, 1) else { continue }
                     let value = String(cString: v)
                     guard let blob = Data(base64Encoded: String(value.dropFirst(prefix.count))),
-                          let plain = try? AES.GCM.open(AES.GCM.SealedBox(combined: blob), using: source),
-                          let resealed = try? AES.GCM.seal(plain, using: target).combined else { unreadable += 1; continue }
+                          let resealed = try? JournalCrypto.reseal(blob, from: source, to: target) else { unreadable += 1; continue }
                     updates.append((String(cString: k), prefix + resealed.base64EncodedString()))
                 }
                 let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -349,9 +348,7 @@ extension DatabaseManager {
                 if sameKey {
                     bytes = a.sealed
                 } else {
-                    let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: a.sealed), using: sourceKey)
-                    guard let resealed = try AES.GCM.seal(plain, using: localKey).combined else { throw CocoaError(.coderInvalidValue) }
-                    bytes = resealed
+                    bytes = try JournalCrypto.reseal(a.sealed, from: sourceKey, to: localKey)
                 }
                 try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try bytes.write(to: url, options: .atomic)

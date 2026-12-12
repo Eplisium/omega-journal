@@ -6,22 +6,18 @@ extension DatabaseManager {
     // MARK: - Metrics
 
     func fetchMetrics(includeArchived: Bool = false) -> [CheckinMetric] {
-        guard tableExists("metrics"),
-              let stmt = prepareRead("SELECT id, name, kind, unit, icon, sort_order, is_builtin FROM metrics\(includeArchived ? "" : " WHERE is_archived = 0") ORDER BY sort_order, name;")
-        else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var out: [CheckinMetric] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            out.append(CheckinMetric(
-                id: String(cString: sqlite3_column_text(stmt, 0)),
-                name: String(cString: sqlite3_column_text(stmt, 1)),
-                kind: CheckinMetricKind(rawValue: String(cString: sqlite3_column_text(stmt, 2))) ?? .scale,
-                unit: String(cString: sqlite3_column_text(stmt, 3)),
-                sortOrder: Int(sqlite3_column_int(stmt, 5)),
-                isBuiltin: sqlite3_column_int(stmt, 6) != 0,
-                icon: String(cString: sqlite3_column_text(stmt, 4))))
-        }
-        return out
+        guard tableExists("metrics") else { return [] }
+        return query("SELECT id, name, kind, unit, icon, sort_order, is_builtin FROM metrics\(includeArchived ? "" : " WHERE is_archived = 0") ORDER BY sort_order, name;",
+                     context: "fetchMetrics") { row in
+            CheckinMetric(
+                id: row.text(0),
+                name: row.text(1),
+                kind: CheckinMetricKind(rawValue: row.text(2)) ?? .scale,
+                unit: row.text(3),
+                sortOrder: Int(row.int32(5)),
+                isBuiltin: row.bool(6),
+                icon: row.text(4))
+        } ?? []
     }
 
     @discardableResult
@@ -80,34 +76,22 @@ extension DatabaseManager {
     func fetchCheckinValues(fromDay: String? = nil) -> [CheckinValue] {
         guard tableExists("entry_metrics") else { return [] }
         let sql = "SELECT day, metric_id, value FROM entry_metrics" + (fromDay == nil ? "" : " WHERE day >= ?") + " ORDER BY day;"
-        guard let stmt = prepareRead(sql) else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        if let fromDay { bindText(stmt, index: 1, value: fromDay) }
-        var out: [CheckinValue] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            out.append(CheckinValue(day: String(cString: sqlite3_column_text(stmt, 0)),
-                                    metricId: String(cString: sqlite3_column_text(stmt, 1)),
-                                    value: sqlite3_column_double(stmt, 2)))
-        }
-        return out
+        return query(sql, context: "fetchCheckinValues", bind: { stmt in
+            if let fromDay { self.bindText(stmt, index: 1, value: fromDay) }
+        }) { row in
+            CheckinValue(day: row.text(0), metricId: row.text(1), value: row.double(2))
+        } ?? []
     }
 
     // MARK: - Habits
 
     func fetchHabits(includeArchived: Bool = false) -> [Habit] {
-        guard tableExists("habits"),
-              let stmt = prepareRead("SELECT id, name, icon, sort_order, is_archived FROM habits\(includeArchived ? "" : " WHERE is_archived = 0") ORDER BY sort_order, created_at;")
-        else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var out: [Habit] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            out.append(Habit(id: String(cString: sqlite3_column_text(stmt, 0)),
-                             name: String(cString: sqlite3_column_text(stmt, 1)),
-                             icon: String(cString: sqlite3_column_text(stmt, 2)),
-                             sortOrder: Int(sqlite3_column_int(stmt, 3)),
-                             isArchived: sqlite3_column_int(stmt, 4) != 0))
-        }
-        return out
+        guard tableExists("habits") else { return [] }
+        return query("SELECT id, name, icon, sort_order, is_archived FROM habits\(includeArchived ? "" : " WHERE is_archived = 0") ORDER BY sort_order, created_at;",
+                     context: "fetchHabits") { row in
+            Habit(id: row.text(0), name: row.text(1), icon: row.text(2),
+                  sortOrder: Int(row.int32(3)), isArchived: row.bool(4))
+        } ?? []
     }
 
     @discardableResult
@@ -125,13 +109,6 @@ extension DatabaseManager {
             sqlite3_bind_double(stmt, 5, Date().timeIntervalSince1970)
         }
         return ok ? habit : nil
-    }
-
-    @discardableResult
-    func archiveHabit(id: String, archived: Bool = true) -> Bool {
-        execChecked("UPDATE habits SET is_archived = ? WHERE id = ?;", context: "Archiving habit failed") { stmt in
-            sqlite3_bind_int(stmt, 1, archived ? 1 : 0); bindText(stmt, index: 2, value: id)
-        }
     }
 
     @discardableResult
@@ -158,13 +135,11 @@ extension DatabaseManager {
     func fetchHabitLog(fromDay: String? = nil) -> [String: Set<String>] {
         guard tableExists("habit_log") else { return [:] }
         let sql = "SELECT habit_id, day FROM habit_log" + (fromDay == nil ? "" : " WHERE day >= ?") + ";"
-        guard let stmt = prepareRead(sql) else { return [:] }
-        defer { sqlite3_finalize(stmt) }
-        if let fromDay { bindText(stmt, index: 1, value: fromDay) }
+        let pairs = query(sql, context: "fetchHabitLog", bind: { stmt in
+            if let fromDay { self.bindText(stmt, index: 1, value: fromDay) }
+        }) { row in (row.text(0), row.text(1)) } ?? []
         var out: [String: Set<String>] = [:]
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            out[String(cString: sqlite3_column_text(stmt, 0)), default: []].insert(String(cString: sqlite3_column_text(stmt, 1)))
-        }
+        for (habit, day) in pairs { out[habit, default: []].insert(day) }
         return out
     }
 }

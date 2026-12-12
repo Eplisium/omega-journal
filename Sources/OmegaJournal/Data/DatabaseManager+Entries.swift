@@ -7,16 +7,17 @@ extension DatabaseManager {
     // MARK: - Trash
 
     /// Permanently removes trashed entries older than `trashRetentionDays`.
-    func purgeExpiredTrash() {
+    /// Each entry is its own transaction (one bad row never blocks the rest).
+    /// Returns false when Trash couldn't be read or any delete failed.
+    @discardableResult
+    func purgeExpiredTrash() -> Bool {
         let cutoff = Date().addingTimeInterval(-Double(Self.trashRetentionDays) * 86_400).timeIntervalSince1970
-        guard let stmt = try? prepare("SELECT id FROM entries WHERE deleted_at IS NOT NULL AND deleted_at < ?;") else { return }
-        var ids: [String] = []
-        sqlite3_bind_double(stmt, 1, cutoff)
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            ids.append(String(cString: sqlite3_column_text(stmt, 0)))
-        }
-        sqlite3_finalize(stmt)
-        for id in ids { hardDeleteEntry(id: id) }
+        guard let ids = query("SELECT id FROM entries WHERE deleted_at IS NOT NULL AND deleted_at < ?;", context: "purgeExpiredTrash",
+                              bind: { sqlite3_bind_double($0, 1, cutoff) }, row: { $0.optionalText(0) })
+        else { return false }
+        var ok = true
+        for id in ids where !hardDeleteEntry(id: id) { ok = false }
+        return ok
     }
 
     // MARK: - CRUD (parameterized queries throughout)
@@ -30,10 +31,10 @@ extension DatabaseManager {
         case hidden     // hidden entries only (sidebar filter)
     }
 
-    // Column 2 is `body_enc` (the AES-GCM blob) since V8 — rowToEntry
-    // decrypts it. The legacy `body` text column is always empty on disk.
-    static let entryColumns =
-        "e.id, e.title, e.body_enc, e.mood, e.tags, e.created_at, e.updated_at, e.is_pinned, e.is_favorite, e.deleted_at, e.is_archived, e.word_count, e.is_hidden, e.body, e.journal_id"
+    // Generated from `EntryColumn` (positions = raw values). `body_enc` is the
+    // AES-GCM blob since V8 — rowToEntry decrypts it. The legacy `body` text
+    // column is always empty on disk except in unconverted rows.
+    static let entryColumns = EntryColumn.selectList
 
     func scopeClause(_ scope: EntryScope, journalId: String? = nil) -> String {
         let base: String
@@ -111,12 +112,9 @@ extension DatabaseManager {
         // ("ournal" in "Journal") is never dropped for lacking a body match.
         var ftsIDs = Set<String>()
         if let ftsQuery = sanitizeFTSQuery(search),
-           let stmt = prepareRead("SELECT f.entry_id FROM entries_fts f WHERE entries_fts MATCH ?;") {
-            defer { sqlite3_finalize(stmt) }
-            bindText(stmt, index: 1, value: ftsQuery)
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                ftsIDs.insert(String(cString: sqlite3_column_text(stmt, 0)))
-            }
+           let hits = query("SELECT f.entry_id FROM entries_fts f WHERE entries_fts MATCH ?;", context: "fetchAllEntries(search:)",
+                            bind: { self.bindText($0, index: 1, value: ftsQuery) }, row: { $0.optionalText(0) }) {
+            ftsIDs = Set(hits)
         }
         let allSQL = "SELECT \(Self.entryColumns) FROM entries e WHERE \(scopeSQL) \(orderBy);"
         guard let allStmt = prepareRead(allSQL) else { return [] }
@@ -141,41 +139,24 @@ extension DatabaseManager {
     /// (their list may be empty or cut short — never treat it as the truth).
     func fetchScopesChecked(_ requests: [(scope: EntryScope, sort: SortOrder)], journalId: String? = nil)
         -> (entries: [EntryScope: [JournalEntry]], failed: Set<EntryScope>) {
-        let failuresBefore = readFailureCount
-        let attachments = allAttachmentsByEntry()
-        let tags = allTagsByEntry()
+        let maps = trackingReads { (attachments: allAttachmentsByEntry(), tags: allTagsByEntry()) }
+        let (attachments, tags) = maps.value
         // Without the shared maps every scope would show wrong tags/attachments.
-        let mapsFailed = readFailureCount != failuresBefore
+        let mapsFailed = maps.failed
         var result: [EntryScope: [JournalEntry]] = [:]
         var failed: Set<EntryScope> = []
         result.reserveCapacity(requests.count)
         for request in requests {
-            let before = readFailureCount
             let sql = "SELECT \(Self.entryColumns) FROM entries e WHERE \(scopeClause(request.scope, journalId: journalId)) \(orderClause(request.sort));"
-            if let stmt = prepareRead(sql, context: "fetchScopes") {
+            let read = trackingReads { () -> [JournalEntry] in
+                guard let stmt = prepareRead(sql, context: "fetchScopes") else { return [] }
                 bindJournalFilter(stmt, journalId)
-                result[request.scope] = collectEntries(stmt, preloaded: (attachments, tags))
-            } else {
-                result[request.scope] = []
+                return collectEntries(stmt, preloaded: (attachments, tags))
             }
-            if mapsFailed || readFailureCount != before { failed.insert(request.scope) }
+            result[request.scope] = read.value
+            if mapsFailed || read.failed { failed.insert(request.scope) }
         }
         return (result, failed)
-    }
-
-    func fullTextSearch(_ query: String, scope: EntryScope = .active, journalId: String? = nil) -> [JournalEntry] {
-        guard let ftsQuery = sanitizeFTSQuery(query) else { return [] }
-        let sql = """
-            SELECT \(Self.entryColumns)
-            FROM entries e
-            INNER JOIN entries_fts f ON e.id = f.entry_id
-            WHERE entries_fts MATCH ? AND \(scopeClause(scope, journalId: journalId))
-            ORDER BY rank;
-        """
-        guard let stmt = prepareRead(sql) else { return [] }
-        bindText(stmt, index: 1, value: ftsQuery)
-        bindJournalFilter(stmt, journalId)
-        return collectEntries(stmt)
     }
 
     /// Entry ids of FTS hits (title/tags) in rank order, scope-filtered.
@@ -196,7 +177,7 @@ extension DatabaseManager {
         var ids: [String] = []
         while true {
             switch sqlite3_step(stmt) {
-            case SQLITE_ROW: ids.append(String(cString: sqlite3_column_text(stmt, 0)))
+            case SQLITE_ROW: if let id = SQLRow(stmt: stmt).optionalText(0) { ids.append(id) }
             case SQLITE_DONE: return ids
             default:
                 noteReadFailure(#function)
@@ -320,51 +301,46 @@ extension DatabaseManager {
     /// Every column except the encrypted body, plus that body's ciphertext
     /// (nil for a legacy plaintext row, whose text is already in `body`).
     /// `resolveBodies` turns the ciphertext into text.
+    ///
+    /// `word_count` is selected (the column list is one table with the
+    /// upserts) but deliberately NOT read: the in-memory count comes from the
+    /// decrypted body (`JournalEntry.wordCount`, memoized), so a stale stored
+    /// count can never disagree with the text on screen. The stored column
+    /// serves the SQL aggregates (goals, widget) only.
     func rowFields(_ stmt: OpaquePointer?) -> (entry: JournalEntry, sealed: Data?) {
-        let id = String(cString: sqlite3_column_text(stmt, 0))
-        let title = String(cString: sqlite3_column_text(stmt, 1))
-        // V8: the body is the AES-GCM blob in column 2 (`body_enc`). When it is
-        // NULL (a row the encryption migration hasn't converted) fall back to
-        // the legacy plaintext `body` (column 13) so text is never hidden.
-        // A failed decryption yields an empty body AND marks the entry
-        // unreadable: saveEntry then refuses to overwrite the ciphertext.
-        let sealed = blobAt(stmt, index: 2)
+        let row = SQLRow(stmt: stmt)
+        let id = row.text(.id)
+        // V8: the body is the AES-GCM blob (`body_enc`). When it is NULL (a
+        // row the encryption migration hasn't converted) fall back to the
+        // legacy plaintext `body` so text is never hidden. A failed
+        // decryption yields an empty body AND marks the entry unreadable:
+        // saveEntry then refuses to overwrite the ciphertext.
+        let sealed = row.blob(.bodyEnc)
         let body: String
         if sealed == nil {
             unreadableEntryIds.remove(id)
-            body = sqlite3_column_text(stmt, 13).map { String(cString: $0) } ?? ""
+            body = row.text(.body)
         } else {
             body = ""
         }
-        let mood = sqlite3_column_int(stmt, 3)
-        let tagsStr = String(cString: sqlite3_column_text(stmt, 4))
-        let createdAt = sqlite3_column_double(stmt, 5)
-        let updatedAt = sqlite3_column_double(stmt, 6)
-        let isPinned = sqlite3_column_int(stmt, 7) != 0
-        let isFavorite = sqlite3_column_int(stmt, 8) != 0
-        let deletedAt: Date? = sqlite3_column_type(stmt, 9) == SQLITE_NULL
-            ? nil
-            : Date(timeIntervalSince1970: sqlite3_column_double(stmt, 9))
-        let isArchived = sqlite3_column_int(stmt, 10) != 0
+        let deletedAt: Date? = row.isNull(.deletedAt) ? nil : Date(timeIntervalSince1970: row.double(.deletedAt))
 
         // In list context `collectEntries` overwrites this with the junction-table
         // result from `allTagsByEntry()`. For single-entry fetches (`fetchEntry`),
         // `fetchTagsForEntry` is called explicitly below. This text-column fallback
         // covers the rare case where the junction table has no rows yet.
-        let tags = tagsStr.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-
-        let isHidden = sqlite3_column_int(stmt, 12) != 0
-        let journalId = sqlite3_column_text(stmt, 14).map { String(cString: $0) } ?? JournalDefaults.defaultJournalId
+        let tags = row.text(.tags).split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let journalId = row.optionalText(.journalId) ?? JournalDefaults.defaultJournalId
 
         var entry = JournalEntry(
-            id: id, title: title, body: body,
-            mood: Mood(rawValue: Int(mood)) ?? .neutral,
+            id: id, title: row.text(.title), body: body,
+            mood: Mood(rawValue: Int(row.int32(.mood))) ?? .neutral,
             tags: tags,
-            createdAt: Date(timeIntervalSince1970: createdAt),
-            updatedAt: Date(timeIntervalSince1970: updatedAt),
-            isPinned: isPinned, isFavorite: isFavorite,
-            isArchived: isArchived, deletedAt: deletedAt,
-            isHidden: isHidden,
+            createdAt: Date(timeIntervalSince1970: row.double(.createdAt)),
+            updatedAt: Date(timeIntervalSince1970: row.double(.updatedAt)),
+            isPinned: row.bool(.isPinned), isFavorite: row.bool(.isFavorite),
+            isArchived: row.bool(.isArchived), deletedAt: deletedAt,
+            isHidden: row.bool(.isHidden),
             attachments: []
         )
         entry.journalId = journalId.isEmpty ? JournalDefaults.defaultJournalId : journalId
@@ -516,10 +492,10 @@ extension DatabaseManager {
         // The editor's count (stamp stripped, markdown word rules), so goals,
         // the goal ring and "sort by words" agree with what the user sees.
         let wordCount = entry.wordCount // memoized JournalEntry.countWords(body)
-        let readFailuresBefore = readFailureCount
-        let existing = existingBodyState(id: entry.id)
+        let precheck = trackingReads { existingBodyState(id: entry.id) }
+        let existing = precheck.value
         // Do not attempt any upsert, tag or FTS writes if the precheck failed.
-        guard readFailureCount == readFailuresBefore else {
+        guard !precheck.failed else {
             reportError("Save failed: could not check the stored entry. Please retry.")
             flagTransactionFailure()
             return
@@ -534,45 +510,27 @@ extension DatabaseManager {
                 reportError("This entry's stored text can't be decrypted, so the new text was NOT saved (the original is preserved). Restore the encryption key or a backup.")
             }
         }
-        let sql = preserveBody ? """
-        INSERT INTO entries (id, title, body_enc, mood, tags, created_at, updated_at, is_pinned, is_favorite, is_archived, deleted_at, word_count, is_hidden, journal_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-            title=excluded.title, mood=excluded.mood,
-            tags=excluded.tags, updated_at=excluded.updated_at,
-            is_pinned=excluded.is_pinned, is_favorite=excluded.is_favorite,
-            is_archived=excluded.is_archived, deleted_at=excluded.deleted_at,
-            is_hidden=excluded.is_hidden, journal_id=excluded.journal_id;
-        """ : """
-        INSERT INTO entries (id, title, body_enc, mood, tags, created_at, updated_at, is_pinned, is_favorite, is_archived, deleted_at, word_count, is_hidden, journal_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-            title=excluded.title, body='', body_enc=excluded.body_enc, mood=excluded.mood,
-            tags=excluded.tags, updated_at=excluded.updated_at,
-            is_pinned=excluded.is_pinned, is_favorite=excluded.is_favorite,
-            is_archived=excluded.is_archived, deleted_at=excluded.deleted_at,
-            word_count=excluded.word_count, is_hidden=excluded.is_hidden, journal_id=excluded.journal_id;
-        """
+        let sql = preserveBody ? EntryColumn.upsertPreservingBodySQL : EntryColumn.upsertReplacingBodySQL
         let sealedBody: Data
         do {
             sealedBody = try JournalCrypto.encryptString(entry.body)
         } catch {
             if let keyError = error as? JournalCrypto.KeyError { noteKeyError(keyError) }
-            reportError("Could not encrypt entry body — save aborted: \(error.localizedDescription)")
+            report(.encryptBody, detail: error.localizedDescription)
             flagTransactionFailure()
             return
         }
-        let saved = withCachedStatement(sql) { stmt -> String? in
+        let saved = withCachedStatement(sql) { stmt -> (cause: SQLiteCause, detail: String)? in
             bindEntryRow(stmt, entry, sealedBody: sealedBody, wordCount: wordCount)
-            return sqlite3_step(stmt) == SQLITE_DONE ? nil : String(cString: sqlite3_errmsg(db))
+            return sqlite3_step(stmt) == SQLITE_DONE ? nil : (lastSQLiteCause, lastSQLiteDetail)
         }
         switch saved {
         case nil:
-            reportError("Save failed to prepare: \(String(cString: sqlite3_errmsg(db)))")
+            report(.prepare(context: "Save"), detail: lastSQLiteDetail)
             flagTransactionFailure()
             return
-        case let message??:
-            reportError("Save failed: \(message)")
+        case let failure??:
+            report(.write(context: "Save failed", cause: failure.cause), detail: failure.detail)
             // Nothing (row, tags, FTS) should survive a failed upsert.
             flagTransactionFailure()
         case .some(nil):
@@ -587,29 +545,34 @@ extension DatabaseManager {
         updateFTS(entry)
     }
 
-    /// Binds one `entries` upsert row (placeholders 1…14, column order).
+    /// Binds one `entries` upsert row (placeholders from `EntryColumn.upsertOrder`).
     private func bindEntryRow(_ stmt: OpaquePointer, _ entry: JournalEntry, sealedBody: Data, wordCount: Int) {
-        // Placeholders follow column order: id, title, body_enc, mood, tags,
-        // created_at, updated_at, is_pinned, is_favorite, is_archived,
-        // deleted_at, word_count, is_hidden, journal_id (1…14).
-        bindText(stmt, index: 1, value: entry.id)
-        bindText(stmt, index: 2, value: entry.title)
-        bindBlob(stmt, index: 3, value: sealedBody)
-        sqlite3_bind_int(stmt, 4, Int32(entry.mood.rawValue))
-        bindText(stmt, index: 5, value: entry.tags.joined(separator: ","))
-        sqlite3_bind_double(stmt, 6, entry.createdAt.timeIntervalSince1970)
-        sqlite3_bind_double(stmt, 7, entry.updatedAt.timeIntervalSince1970)
-        sqlite3_bind_int(stmt, 8, entry.isPinned ? 1 : 0)
-        sqlite3_bind_int(stmt, 9, entry.isFavorite ? 1 : 0)
-        sqlite3_bind_int(stmt, 10, entry.isArchived ? 1 : 0)
-        if let deletedAt = entry.deletedAt {
-            sqlite3_bind_double(stmt, 11, deletedAt.timeIntervalSince1970)
-        } else {
-            sqlite3_bind_null(stmt, 11)
+        for column in EntryColumn.upsertOrder {
+            guard let index = column.bindIndex else { continue }
+            switch column {
+            case .id: bindText(stmt, index: index, value: entry.id)
+            case .title: bindText(stmt, index: index, value: entry.title)
+            case .bodyEnc: bindBlob(stmt, index: index, value: sealedBody)
+            case .mood: sqlite3_bind_int(stmt, index, Int32(entry.mood.rawValue))
+            case .tags: bindText(stmt, index: index, value: entry.tags.joined(separator: ","))
+            case .createdAt: sqlite3_bind_double(stmt, index, entry.createdAt.timeIntervalSince1970)
+            case .updatedAt: sqlite3_bind_double(stmt, index, entry.updatedAt.timeIntervalSince1970)
+            case .isPinned: sqlite3_bind_int(stmt, index, entry.isPinned ? 1 : 0)
+            case .isFavorite: sqlite3_bind_int(stmt, index, entry.isFavorite ? 1 : 0)
+            case .isArchived: sqlite3_bind_int(stmt, index, entry.isArchived ? 1 : 0)
+            case .deletedAt:
+                if let deletedAt = entry.deletedAt {
+                    sqlite3_bind_double(stmt, index, deletedAt.timeIntervalSince1970)
+                } else {
+                    sqlite3_bind_null(stmt, index)
+                }
+            case .wordCount: sqlite3_bind_int(stmt, index, Int32(wordCount))
+            case .isHidden: sqlite3_bind_int(stmt, index, entry.isHidden ? 1 : 0)
+            case .journalId:
+                bindText(stmt, index: index, value: entry.journalId.isEmpty ? JournalDefaults.defaultJournalId : entry.journalId)
+            case .body: continue   // never written (legacy fallback column)
+            }
         }
-        sqlite3_bind_int(stmt, 12, Int32(wordCount))
-        sqlite3_bind_int(stmt, 13, entry.isHidden ? 1 : 0)
-        bindText(stmt, index: 14, value: entry.journalId.isEmpty ? JournalDefaults.defaultJournalId : entry.journalId)
     }
 
     /// Moves an entry to the trash. Recoverable for `trashRetentionDays`.
@@ -655,9 +618,9 @@ extension DatabaseManager {
         // Attachment files are removed only AFTER the outermost COMMIT (see
         // deleteAttachment / pendingFileRemovals): a rolled-back delete must
         // not have already destroyed the files its restored rows point at.
-        let readsBefore = readFailureCount
-        let attachments = fetchAttachments(entryId: id)
-        guard readFailureCount == readsBefore else {
+        let read = trackingReads { fetchAttachments(entryId: id) }
+        let attachments = read.value
+        guard !read.failed else {
             flagTransactionFailure()
             reportError("Delete entry failed: could not read its attachments.")
             return endTransaction()
@@ -709,12 +672,14 @@ extension DatabaseManager {
         beginTransaction()
         var changed = 0
         for id in ids {
-            guard let stmt = try? prepare("SELECT title FROM entries WHERE id = ?;") else { flagTransactionFailure(); continue }
-            bindText(stmt, index: 1, value: id)
-            let title: String? = sqlite3_step(stmt) == SQLITE_ROW ? String(cString: sqlite3_column_text(stmt, 0)) : nil
-            sqlite3_finalize(stmt)
-            guard let title else { continue }
-            var tags = fetchTagsForEntry(id) ?? []
+            let titleRead = trackingReads {
+                scalarText("SELECT title FROM entries WHERE id = ?;", context: "bulkAddTag", bind: { self.bindText($0, index: 1, value: id) })
+            }
+            guard !titleRead.failed else { flagTransactionFailure(); continue }
+            guard let title = titleRead.value else { continue }
+            // A failed tag read must not look like "no tags": rewriting from []
+            // would drop the entry's other tags.
+            guard case .success(var tags) = fetchTagsForEntryChecked(id) else { flagTransactionFailure(); continue }
             if tags.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) { continue }
             tags.append(trimmed)
             let joined = tags.joined(separator: ",")
@@ -747,16 +712,19 @@ extension DatabaseManager {
         return endTransaction()
     }
 
-    func emptyTrash() {
+    /// Permanently deletes everything in Trash in one transaction. Returns
+    /// false when Trash couldn't be read (nothing deleted) or the delete
+    /// rolled back.
+    @discardableResult
+    func emptyTrash() -> Bool {
         // Ids only — decrypting every trashed body just to delete it is
         // wasteful and would be blocked by unreadable rows.
-        guard let stmt = try? prepare("SELECT id FROM entries WHERE deleted_at IS NOT NULL;") else { return }
-        var ids: [String] = []
-        while sqlite3_step(stmt) == SQLITE_ROW { ids.append(String(cString: sqlite3_column_text(stmt, 0))) }
-        sqlite3_finalize(stmt)
+        guard let ids = query("SELECT id FROM entries WHERE deleted_at IS NOT NULL;", context: "emptyTrash",
+                              row: { $0.optionalText(0) })
+        else { return false }
         beginTransaction()
-        defer { endTransaction() }
         for id in ids { hardDeleteEntry(id: id) }
+        return endTransaction()
     }
 
     func entryCount(scope: EntryScope = .active, journalId: String? = nil) -> Int {
@@ -785,9 +753,9 @@ extension DatabaseManager {
 
     /// Entry count since a timestamp — used by goal tracking. Ends at `until`
     /// (default: end of today) and skips hidden entries unless
-    /// `includeHidden` (default: the current biometric session).
-    func entryCount(since: Date, until: Date? = nil,
-                    includeHidden: Bool = BiometricAuth.shared.isAuthenticated) -> Int {
+    /// `includeHidden`. Callers pass the lock state explicitly: the data
+    /// layer never reads the biometric session itself.
+    func entryCount(since: Date, until: Date? = nil, includeHidden: Bool) -> Int {
         goalAggregate("SELECT COUNT(*) FROM entries WHERE \(goalWindowClause(includeHidden: includeHidden));",
                       since: since, until: until ?? Self.endOfToday())
     }
@@ -795,8 +763,7 @@ extension DatabaseManager {
     /// Sum of word counts since a timestamp — used by goal tracking and the
     /// editor goal ring. Reads the stored `word_count` column so no body text
     /// is loaded. Same window and hidden-entry rule as `entryCount(since:)`.
-    func wordCountSum(since: Date, until: Date? = nil,
-                      includeHidden: Bool = BiometricAuth.shared.isAuthenticated) -> Int {
+    func wordCountSum(since: Date, until: Date? = nil, includeHidden: Bool) -> Int {
         goalAggregate("SELECT COALESCE(SUM(word_count), 0) FROM entries WHERE \(goalWindowClause(includeHidden: includeHidden));",
                       since: since, until: until ?? Self.endOfToday())
     }

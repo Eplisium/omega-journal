@@ -96,10 +96,8 @@ extension DatabaseManager {
 
     /// True when the persistent FTS5 `secure-delete` option is on.
     var ftsSecureDeleteEnabled: Bool {
-        guard tableExists("entries_fts_config"),
-              let stmt = try? prepare("SELECT v FROM entries_fts_config WHERE k = 'secure-delete';") else { return false }
-        defer { sqlite3_finalize(stmt) }
-        return sqlite3_step(stmt) == SQLITE_ROW && sqlite3_column_int(stmt, 0) == 1
+        guard tableExists("entries_fts_config") else { return false }
+        return scalarInt("SELECT v FROM entries_fts_config WHERE k = 'secure-delete';", recordFailure: false) == 1
     }
 
     func enableFTSSecureDeleteIfSupported() {

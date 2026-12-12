@@ -91,16 +91,16 @@ extension DatabaseManager {
     func autoBackupInBackground(now: Date = Date()) async -> Bool {
         let today = Self.backupDayStamp(now)
         guard !backupInFlight, !isShutDown, !openFailed, !isReadOnly, db != nil,
-              getSetting("lastBackupDate", defaultValue: "") != today else { return false }
+              getSetting(Self.lastBackupDateKey, defaultValue: "") != today else { return false }
         let key: SymmetricKey
         do { key = try JournalCrypto.key() } catch {
-            reportError("Automatic backup skipped: the encryption key is unavailable")
+            report(.backupKeyUnavailable(automatic: true), detail: error.localizedDescription)
             return false
         }
         backupInFlight = true
         defer { backupInFlight = false }
         let path = dbPath
-        let url = backupsDirectory.appendingPathComponent("\(Self.dailyBackupPrefix)\(Self.fileStamp(now)).sqlite3")
+        let url = BackupKind.daily.fileURL(in: backupsDirectory, stamp: Self.fileStamp(now))
         let failure: String? = await Task.detached(priority: .utility) {
             do {
                 try W2DataSnapshot.writeSealedSnapshot(ofDatabaseAt: path, to: url, key: key)
@@ -112,12 +112,10 @@ extension DatabaseManager {
         // Quit (or a restore) may have closed the journal meanwhile.
         guard !isShutDown, db != nil else { return false }
         if let failure {
-            reportError("Automatic backup failed — will retry later: \(failure)")
+            report(.backup(automatic: true), detail: failure)
             return false
         }
-        pruneAutomaticBackups(in: backupsDirectory)
-        mirrorBackupToChosenFolder(url)
-        setSetting("lastBackupDate", value: today)
+        finishAutomaticBackup(url: url, today: today)
         return true
     }
 

@@ -23,30 +23,23 @@ extension DatabaseManager {
         beginTransaction()
         defer { endTransaction() }
         // 1. Ensure every entry's tags exist as junction rows, from BOTH stores.
-        var entryRows: [(id: String, legacy: [String], junction: [String])] = []
-        guard let fetchStmt = try? prepare("""
+        func parse(_ raw: String, separator: Character) -> [String] {
+            raw.split(separator: separator, omittingEmptySubsequences: true)
+                .map { String($0).trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        }
+        // A read that fails part-way reconciles nothing (never a partial set).
+        guard let entryRows = query("""
             SELECT e.id, IFNULL(e.tags, ''),
                    IFNULL((SELECT GROUP_CONCAT(t.name, '\u{1F}')
                            FROM entry_tags et JOIN tags t ON t.id = et.tag_id
                            WHERE et.entry_id = e.id), '')
             FROM entries e;
-            """) else { return }
-        defer { sqlite3_finalize(fetchStmt) }
-        while sqlite3_step(fetchStmt) == SQLITE_ROW {
-            let id = String(cString: sqlite3_column_text(fetchStmt, 0))
-            let legacyRaw = String(cString: sqlite3_column_text(fetchStmt, 1))
-            let junctionRaw = String(cString: sqlite3_column_text(fetchStmt, 2))
-            func parse(_ raw: String, separator: Character) -> [String] {
-                raw.split(separator: separator, omittingEmptySubsequences: true)
-                    .map { String($0).trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty }
-            }
-            // The text column is comma-separated; the junction concat uses an
-            // unlikely control character so tag names may contain commas.
-            entryRows.append((id,
-                              parse(legacyRaw, separator: ","),
-                              parse(junctionRaw, separator: "\u{1F}")))
-        }
+            """, context: "reconcileTagStorage", row: { row in
+                // The text column is comma-separated; the junction concat uses an
+                // unlikely control character so tag names may contain commas.
+                (id: row.text(0), legacy: parse(row.text(1), separator: ","), junction: parse(row.text(2), separator: "\u{1F}"))
+            }) else { return }
 
         var changedCount = 0
         for row in entryRows {
@@ -112,7 +105,7 @@ extension DatabaseManager {
             bindText(stmt, index: 1, value: entryId)
             var tags: [String] = []
             forEachRow(stmt, context: "fetchTagsForEntry") {
-                tags.append(String(cString: sqlite3_column_text(stmt, 0)))
+                tags.append(SQLRow(stmt: stmt).text(0))
             }
             return tags
         }
@@ -133,8 +126,8 @@ extension DatabaseManager {
         defer { sqlite3_finalize(stmt) }
         var map: [String: [String]] = [:]
         forEachRow(stmt, context: "allTagsByEntry") {
-            let entryId = String(cString: sqlite3_column_text(stmt, 0))
-            let name = String(cString: sqlite3_column_text(stmt, 1))
+            let entryId = SQLRow(stmt: stmt).text(0)
+            let name = SQLRow(stmt: stmt).text(1)
             map[entryId, default: []].append(name)
         }
         return map
@@ -162,7 +155,7 @@ extension DatabaseManager {
         var results: [(String, Int)] = []
         forEachRow(stmt, context: "tagsWithCounts") {
             results.append((
-                String(cString: sqlite3_column_text(stmt, 0)),
+                SQLRow(stmt: stmt).text(0),
                 Int(sqlite3_column_int(stmt, 1))
             ))
         }
@@ -171,109 +164,136 @@ extension DatabaseManager {
 
     /// `reindex: false` leaves the search-index rebuild to the caller (a tree
     /// rename rebuilds once after all its tags instead of once per tag).
-    func renameTag(from oldName: String, to newName: String, reindex: Bool = true) {
+    /// One transaction; returns false (everything rolled back) when any step
+    /// failed or `oldName` has no tag row. When nested, true only means
+    /// "accepted into the outer transaction".
+    @discardableResult
+    func renameTag(from oldName: String, to newName: String, reindex: Bool = true) -> Bool {
         // Renaming a tag to its own name must be a no-op: the merge path below
         // deletes the old tag row, which for a self-rename is the ONLY row — it
         // would sever every junction link and destroy the tag.
-        guard oldName != newName else { return }
-
+        guard oldName != newName else { return true }
         beginTransaction()
-        defer { endTransaction() }
+        let ok = applyTagRename(from: oldName, to: newName, reindex: reindex)
+        // Every early return rolls back, including the stray INSERT of `newName`.
+        if !ok { flagTransactionFailure() }
+        return endTransaction() && ok
+    }
 
+    private func applyTagRename(from oldName: String, to newName: String, reindex: Bool) -> Bool {
         // Ensure the new tag row exists (parameterized — no string interpolation).
-        execParameterized("INSERT OR IGNORE INTO tags (name) VALUES (?);", newName)
+        guard execChecked("INSERT OR IGNORE INTO tags (name) VALUES (?);", context: "Tag rename failed", bind: {
+                  self.bindText($0, index: 1, value: newName)
+              }),
+              let oldTagId = tagRowId(oldName), let newTagId = tagRowId(newName)
+        else { return false }
 
-        guard let oldIdStmt = try? prepare("SELECT id FROM tags WHERE name = ?;") else { return }
-        defer { sqlite3_finalize(oldIdStmt) }
-        bindText(oldIdStmt, index: 1, value: oldName)
-        guard sqlite3_step(oldIdStmt) == SQLITE_ROW else { return }
-        let oldTagId = sqlite3_column_int(oldIdStmt, 0)
+        // Re-point the junction table (link de-duplicated), then drop the old tag.
+        guard execChecked("UPDATE OR IGNORE entry_tags SET tag_id = ? WHERE tag_id = ?;", context: "Tag rename failed", bind: {
+                  sqlite3_bind_int64($0, 1, newTagId); sqlite3_bind_int64($0, 2, oldTagId)
+              }),
+              execChecked("DELETE FROM entry_tags WHERE tag_id = ?;", context: "Tag rename failed", bind: {
+                  sqlite3_bind_int64($0, 1, oldTagId)
+              }),
+              execChecked("DELETE FROM tags WHERE id = ?;", context: "Tag rename failed", bind: {
+                  sqlite3_bind_int64($0, 1, oldTagId)
+              }),
+              let affectedIds = entryIds(withTagRowId: newTagId)
+        else { return false }
 
-        guard let newIdStmt = try? prepare("SELECT id FROM tags WHERE name = ?;") else { return }
-        defer { sqlite3_finalize(newIdStmt) }
-        bindText(newIdStmt, index: 1, value: newName)
-        guard sqlite3_step(newIdStmt) == SQLITE_ROW else { return }
-        let newTagId = sqlite3_column_int(newIdStmt, 0)
-
-        // Re-point the junction table. `oldTagId`/`newTagId` are ints from SQLite
-        // itself, so interpolation here is safe; everything user-supplied is bound.
-        exec("UPDATE OR IGNORE entry_tags SET tag_id = \(newTagId) WHERE tag_id = \(oldTagId);")
-        exec("DELETE FROM entry_tags WHERE tag_id = \(oldTagId);")
-        exec("DELETE FROM tags WHERE id = \(oldTagId);")
-
-        // Fix the legacy `entries.tags` text column per-entry. SQL REPLACE() does a
-        // blind substring replace, so renaming "art"→"artwork" would corrupt "smart".
-        // Instead, fetch each affected entry, swap the exact tag token in Swift, and
-        // write it back with a parameterized UPDATE.
-        guard let affectedStmt = try? prepare("SELECT entry_id FROM entry_tags WHERE tag_id = ?;") else {
-            if reindex { rebuildFTS() }
-            return
-        }
-        defer { sqlite3_finalize(affectedStmt) }
-        sqlite3_bind_int(affectedStmt, 1, newTagId)
-        var affectedIds: [String] = []
-        while sqlite3_step(affectedStmt) == SQLITE_ROW {
-            affectedIds.append(String(cString: sqlite3_column_text(affectedStmt, 0)))
-        }
+        // Fix the legacy `entries.tags` text column per entry from the junction
+        // rows (never by SQL REPLACE(), which would turn "smart" into
+        // "smartwork" for art→artwork, and never by decrypting the body).
         for eid in affectedIds {
-            // Only the tag list is needed: read the junction rows directly
-            // (what fetchEntry would return) instead of decrypting the body.
-            let tags: [String]
-            if let junction = fetchTagsForEntry(eid) {
-                tags = junction
-            } else if let e = fetchEntry(id: eid) {
-                tags = e.tags
-            } else {
-                continue
-            }
+            // The entry carries `newName` now, so "no tags" here is a failed read.
+            guard let tags = fetchTagsForEntry(eid) else { return false }
             let rewritten = tags.map { $0 == oldName ? newName : $0 }
-            execParameterized("UPDATE entries SET tags = ? WHERE id = ?;",
-                              rewritten.joined(separator: ","), eid)
+            guard writeTagTextColumn(eid, rewritten, context: "Tag rename failed") else { return false }
         }
 
         // Rebuild FTS to reflect the renamed tag.
-        if reindex { rebuildFTS() }
+        return reindex ? rebuildFTS() : true
     }
 
-    func deleteTag(_ name: String) {
-        guard let stmt = try? prepare("SELECT id FROM tags WHERE name = ?;") else { return }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: name)
-        guard sqlite3_step(stmt) == SQLITE_ROW else { return }
-        let tagId = sqlite3_column_int(stmt, 0)
-
-        // Junction rows, the tag row, and every affected entry's text column
-        // must change together or not at all.
+    /// Deletes one tag from every entry (junction rows, tag row, text column and
+    /// search index) in one transaction. Returns false (rolled back) on any
+    /// failure; deleting a tag that has no row is a successful no-op.
+    @discardableResult
+    func deleteTag(_ name: String) -> Bool {
         beginTransaction()
-        defer { endTransaction() }
+        let ok = applyTagDelete(name)
+        if !ok { flagTransactionFailure() }
+        return endTransaction() && ok
+    }
 
-        // Collect affected entries before we sever the junction rows, so we can
-        // rewrite their `entries.tags` text column afterward.
-        guard let entryStmt = try? prepare("SELECT entry_id FROM entry_tags WHERE tag_id = ?;") else { return }
-        defer { sqlite3_finalize(entryStmt) }
-        sqlite3_bind_int(entryStmt, 1, tagId)
-        var entryIds: [String] = []
-        while sqlite3_step(entryStmt) == SQLITE_ROW {
-            entryIds.append(String(cString: sqlite3_column_text(entryStmt, 0)))
+    func applyTagDelete(_ name: String) -> Bool {
+        let lookup = trackingReads { tagRowId(name) }
+        guard !lookup.failed else { return false }
+        guard let tagId = lookup.value else { return true }
+
+        // Collect affected entries before severing the junction rows, so their
+        // `entries.tags` text column can be rewritten afterwards.
+        guard let affectedIds = entryIds(withTagRowId: tagId),
+              execChecked("DELETE FROM entry_tags WHERE tag_id = ?;", context: "Tag delete failed", bind: {
+                  sqlite3_bind_int64($0, 1, tagId)
+              }),
+              execChecked("DELETE FROM tags WHERE id = ?;", context: "Tag delete failed", bind: {
+                  sqlite3_bind_int64($0, 1, tagId)
+              })
+        else { return false }
+
+        for eid in affectedIds {
+            // Remaining tags from the junction (no body decryption); an entry
+            // may legitimately have none left.
+            guard case .success(let left) = fetchTagsForEntryChecked(eid) else { return false }
+            let remaining = left.filter { $0 != name }
+            guard writeTagTextColumn(eid, remaining, context: "Tag delete failed"),
+                  let title = entryTitle(eid)
+            else { return false }
+            updateFTS(Self.ftsProbe(id: eid, title: title, tags: remaining))
         }
+        return !transactionFailed
+    }
 
-        exec("DELETE FROM entry_tags WHERE tag_id = \(tagId);")
-        exec("DELETE FROM tags WHERE id = \(tagId);")
+    // MARK: Tag mutation helpers
 
-        // Rewrite the text column per-entry with a parameterized UPDATE.
-        for eid in entryIds {
-            guard let e = fetchEntry(id: eid) else { continue }
-            let newTags = e.tags.filter { $0 != name }
-            execParameterized("UPDATE entries SET tags = ? WHERE id = ?;",
-                              newTags.joined(separator: ","), eid)
-            if let e2 = fetchEntry(id: eid) { updateFTS(e2) }
+    /// `tags.id` for `name`; nil when there is no such row or the read failed
+    /// (a failure is also counted in `readFailureCount`).
+    private func tagRowId(_ name: String) -> Int64? {
+        scalarInt("SELECT id FROM tags WHERE name = ?;", context: "tagRowId", bind: { self.bindText($0, index: 1, value: name) })
+    }
+
+    /// Entry ids linked to a tag row, fully read (and the statement finalized)
+    /// before the caller writes; nil when the read failed.
+    private func entryIds(withTagRowId tagId: Int64) -> [String]? {
+        query("SELECT entry_id FROM entry_tags WHERE tag_id = ?;", context: "entryIds(withTagRowId:)",
+              bind: { sqlite3_bind_int64($0, 1, tagId) }, row: { $0.optionalText(0) })
+    }
+
+    /// The (plaintext) title for the search index; nil when missing or unreadable.
+    private func entryTitle(_ id: String) -> String? {
+        scalarText("SELECT title FROM entries WHERE id = ?;", context: "entryTitle", bind: { self.bindText($0, index: 1, value: id) })
+    }
+
+    private func writeTagTextColumn(_ id: String, _ tags: [String], context: String) -> Bool {
+        execChecked("UPDATE entries SET tags = ? WHERE id = ?;", context: context) { stmt in
+            bindText(stmt, index: 1, value: tags.joined(separator: ","))
+            bindText(stmt, index: 2, value: id)
         }
+    }
+
+    /// The fields `updateFTS` reads (id, title, tags); the body is never needed.
+    static func ftsProbe(id: String, title: String, tags: [String]) -> JournalEntry {
+        JournalEntry(id: id, title: title, body: "", mood: .neutral, tags: tags,
+                     createdAt: Date(), updatedAt: Date(), isPinned: false, isFavorite: false,
+                     isArchived: false, deletedAt: nil, isHidden: false, attachments: [])
     }
 
     /// Rebuilds the FTS index inside a transaction — the delete+insert pair
     /// must never be observed half-applied. Since V8 bodies are ciphertext, so
     /// the index only carries title and tags.
-    func rebuildFTS() {
+    @discardableResult
+    func rebuildFTS() -> Bool {
         reindexFTS()
     }
 }

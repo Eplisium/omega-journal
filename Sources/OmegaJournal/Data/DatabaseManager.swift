@@ -55,6 +55,8 @@ final class DatabaseManager {
         }
     }
     var pendingErrors: [String] = []
+    /// Messages already reported in the open transaction (see `reportError`).
+    var reportedInTransaction: Set<String> = []
 
     /// Reports a failed write. Reporting never changes control flow — inside a
     /// transaction the failure is also flagged for rollback; outside one the
@@ -63,6 +65,12 @@ final class DatabaseManager {
         // Messages can quote file names or SQLite text: private in the log.
         OmegaLog.database.error("\(message, privacy: .private)")
         lastErrorMessage = message
+        // One operation, one toast: inside a transaction the same failure
+        // (e.g. every row of an import hitting the same full disk) is shown
+        // once; the outermost endTransaction resets this.
+        if transactionDepth > 0 {
+            guard reportedInTransaction.insert(message).inserted else { return }
+        }
         if let onError {
             onError(message)
         } else {
@@ -115,14 +123,14 @@ final class DatabaseManager {
     @discardableResult
     func execChecked(_ sql: String, context: String, bind: (OpaquePointer?) -> Void) -> Bool {
         guard let stmt = try? prepare(sql) else {
-            reportError("\(context) failed to prepare")
+            report(.prepare(context: context), detail: lastSQLiteDetail)
             flagTransactionFailure()
             return false
         }
         defer { sqlite3_finalize(stmt) }
         bind(stmt)
         if sqlite3_step(stmt) != SQLITE_DONE {
-            reportError("\(context): \(String(cString: sqlite3_errmsg(db)))")
+            report(.write(context: context, cause: lastSQLiteCause), detail: lastSQLiteDetail)
             flagTransactionFailure()
             return false
         }
@@ -267,6 +275,7 @@ final class DatabaseManager {
         // Another file may be opened here (restore, import): nothing cached
         // from the previous one may be reused.
         clearBodyCache()
+        schemaFacts.removeAll()
         // Statements belong to the connection being replaced.
         finalizeCachedStatements()
         openFailed = false
@@ -276,9 +285,9 @@ final class DatabaseManager {
             let msg = String(cString: sqlite3_errmsg(db))
             openFailed = true
             isReadOnly = true
-            let message = "Failed to open database: \(msg)"
-            startupError = message
-            reportError(message)
+            let failure = DataFailure.open(cause: lastSQLiteCause)
+            startupError = failure.message
+            report(failure, detail: msg)
             return
         }
         exec("PRAGMA busy_timeout=5000;")
@@ -311,31 +320,59 @@ final class DatabaseManager {
     /// Fails CLOSED: when the question can't be answered (closed connection,
     /// prepare or step error) the answer is "yes", so a key lookup failure is
     /// never taken as permission to mint a fresh key over encrypted data.
+    ///
+    /// Counts every place the journal key seals data — each column in
+    /// `JournalCrypto.encryptedColumns` (entry bodies AND version history)
+    /// plus `enc1:` settings — not just entry bodies. A journal holding only
+    /// revisions or sealed settings would otherwise look empty, and a fresh
+    /// key would orphan them. This only ever turns a "no" into a "yes", so
+    /// the guard can get stricter, never looser.
     func hasEncryptedRows() -> Bool {
         func unknown() -> Bool {
             OmegaLog.encryption.error("Couldn't check for encrypted entries; assuming they exist")
             return true
         }
         guard db != nil else { return unknown() }
-        // A brand-new file (no `entries` table yet) provably holds nothing.
-        switch schemaHasEntriesTable() {
+        for sealed in JournalCrypto.encryptedColumns {
+            // A table that doesn't exist yet (brand-new file) provably holds nothing.
+            switch schemaHasTable(sealed.table) {
+            case .some(false): continue
+            case .none: return unknown()
+            case .some(true): break
+            }
+            switch anyRow("SELECT 1 FROM \(sealed.table) WHERE \(sealed.column) IS NOT NULL LIMIT 1;") {
+            case .some(true): return true
+            case .some(false): continue
+            case .none: return unknown()
+            }
+        }
+        let prefix = Self.encryptedSettingPrefix
+        switch schemaHasTable("settings") {
         case .some(false): return false
         case .none: return unknown()
         case .some(true): break
         }
-        guard let stmt = try? prepare("SELECT 1 FROM entries WHERE body_enc IS NOT NULL LIMIT 1;") else { return unknown() }
+        return anyRow("SELECT 1 FROM settings WHERE substr(value, 1, \(prefix.count)) = '\(prefix)' LIMIT 1;") ?? unknown()
+    }
+
+    /// Whether `sql` yields a row; nil when the question can't be answered.
+    private func anyRow(_ sql: String) -> Bool? {
+        guard let stmt = try? prepare(sql) else { return nil }
         defer { sqlite3_finalize(stmt) }
         switch sqlite3_step(stmt) {
         case SQLITE_ROW: return true
         case SQLITE_DONE: return false
-        default: return unknown()
+        default: return nil
         }
     }
 
-    /// Whether the schema has an `entries` table; nil when that can't be read.
-    private func schemaHasEntriesTable() -> Bool? {
-        guard let stmt = try? prepare("SELECT 1 FROM sqlite_temp_master WHERE name = 'entries' UNION ALL SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = 'entries';") else { return nil }
+    /// Whether the schema (temp or main) has a table or view `name`; nil
+    /// when that can't be read. Uncached on purpose: the mint guard must
+    /// see the live schema.
+    private func schemaHasTable(_ name: String) -> Bool? {
+        guard let stmt = try? prepare("SELECT 1 FROM sqlite_temp_master WHERE name = ?1 UNION ALL SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?1;") else { return nil }
         defer { sqlite3_finalize(stmt) }
+        bindText(stmt, index: 1, value: name)
         switch sqlite3_step(stmt) {
         case SQLITE_ROW: return true
         case SQLITE_DONE: return false
@@ -354,6 +391,8 @@ final class DatabaseManager {
     /// reopened.
     /// Bounded (least-recently-used, byte budget) — see `W2DataBodyCache`.
     let bodyCache = W2DataBodyCache()
+    /// Cached schema probes (see `SchemaFacts`, DatabaseManager+Query).
+    var schemaFacts = SchemaFacts()
 
     // MARK: - SQL Helpers
 
@@ -361,11 +400,12 @@ final class DatabaseManager {
     /// only need the result when they branch on it.
     @discardableResult
     func exec(_ sql: String) -> Bool {
+        if SchemaFacts.isSchemaChange(sql) { schemaFacts.removeAll() }
         var err: UnsafeMutablePointer<CChar>?
         if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
             let msg = err.map { String(cString: $0) } ?? "unknown"
             sqlite3_free(err)
-            reportError("SQLite exec error: \(msg)")
+            report(.statement(cause: lastSQLiteCause), detail: msg)
             flagTransactionFailure()
             return false
         }
@@ -390,7 +430,7 @@ final class DatabaseManager {
         let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         let bound = value.withUnsafeBytes { raw in sqlite3_bind_blob(stmt, index, raw.baseAddress, Int32(raw.count), SQLITE_TRANSIENT) }
         if bound != SQLITE_OK {
-            reportError("Blob bind failed: \(String(cString: sqlite3_errmsg(db)))")
+            report(.write(context: "Couldn't store encrypted data", cause: lastSQLiteCause), detail: lastSQLiteDetail)
         }
     }
 
@@ -463,11 +503,12 @@ final class DatabaseManager {
         } else {
             committed = sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK
             if !committed {
-                reportError("Commit failed: \(String(cString: sqlite3_errmsg(db)))")
+                report(.commit(cause: lastSQLiteCause), detail: lastSQLiteDetail)
                 _ = sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
             }
         }
         transactionFailed = false
+        reportedInTransaction.removeAll()
         let files = pendingFileRemovals
         pendingFileRemovals.removeAll()
         if committed {
@@ -523,20 +564,14 @@ final class DatabaseManager {
     }
 
     func rawBodyEncForTesting(id: String) -> Data? {
-        guard let stmt = try? prepare("SELECT body_enc FROM entries WHERE id = ?;") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: id)
-        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
-        return blobAt(stmt, index: 0)
+        queryFirst("SELECT body_enc FROM entries WHERE id = ?;", recordFailure: false,
+                   bind: { self.bindText($0, index: 1, value: id) }) { $0.blob(0) } ?? nil
     }
 
     func scalarIntForTesting(_ sql: String) -> Int {
-        guard let stmt = try? prepare(sql) else { return -1 }
-        defer { sqlite3_finalize(stmt) }
-        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : -1
+        scalarInt(sql, recordFailure: false).map(Int.init) ?? -1
     }
 
-    func setSchemaVersionForTesting(_ v: Int) { _ = setSchemaVersion(v) }
 
     func setAttachmentsDirectoryForTesting(_ path: String) {
         attachmentsDir = path

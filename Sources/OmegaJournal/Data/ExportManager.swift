@@ -62,22 +62,6 @@ enum ExportManager {
         let dataBase64: String
     }
 
-    /// Decoded attachment payload ready to hand to `DatabaseManager.saveAttachment`.
-    struct DecodedAttachment: Equatable {
-        let filename: String
-        let mimeType: String
-        let data: Data
-    }
-
-    /// Attachments carried by a JSON entry; entries from older files, or with
-    /// undecodable payloads, yield fewer/no attachments rather than failing.
-    static func decodeAttachments(_ entry: JSONEntry) -> [DecodedAttachment] {
-        (entry.attachments ?? []).compactMap { a in
-            guard let data = Data(base64Encoded: a.dataBase64) else { return nil }
-            return DecodedAttachment(filename: a.filename, mimeType: a.mimeType, data: data)
-        }
-    }
-
     /// Bump when the JSON layout changes. v3 = adds isHidden; v4 = adds formatVersion;
     /// v5 = optional per-entry attachments (older files stay importable);
     /// v6 = optional revisions; v7 = optional `archive` section (notebooks,
@@ -354,41 +338,11 @@ enum ExportManager {
         return entries.count
     }
 
-    /// Full flow for a menu/Settings button: gathers the scope from the whole
-    /// journal, asks to unlock when hidden entries are in it (leaving them out
-    /// if that's cancelled), then asks where to save.
+    /// Menu/Settings entry point kept for existing callers; the flow (unlock
+    /// prompt, save panel, toast) lives in `JournalViewModel.exportBook(scope:)`.
     @MainActor
     static func exportEPUB(vm: JournalViewModel, scope: EPUBScope) {
-        Task { @MainActor in
-            var all = vm.db.fetchAllEntriesForExport()
-            var seen = Set<String>()
-            all.removeAll { !seen.insert($0.id).inserted }
-            let probe = epubEntries(all, scope: scope, includeHidden: true)
-            var includeHidden = BiometricAuth.shared.isAuthenticated
-            if probe.entries.contains(where: \.isHidden), !includeHidden {
-                includeHidden = await BiometricAuth.shared.authenticate()
-            }
-            let (entries, omitted) = epubEntries(all, scope: scope, includeHidden: includeHidden)
-            guard !entries.isEmpty else {
-                vm.showToast(omitted > 0 ? "Nothing to export — every entry here is hidden" : "Nothing to export", isError: true)
-                return
-            }
-            let panel = NSSavePanel()
-            panel.title = "Export Book"
-            panel.message = "Save these entries as an EPUB book for Apple Books or any e-reader."
-            panel.allowedContentTypes = [UTType(filenameExtension: "epub") ?? .data]
-            panel.nameFieldStringValue = scope.bookTitle.replacingOccurrences(of: "/", with: "-") + ".epub"
-            panel.canCreateDirectories = true
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            do {
-                let n = try exportEPUB(entries, to: url, title: scope.bookTitle, attachmentData: { vm.db.readAttachmentData($0) })
-                vm.showToast("Book saved with \(n) \(n == 1 ? "entry" : "entries")" + (omitted > 0 ? " — \(omitted) hidden not included" : ""),
-                             isError: omitted > 0)
-                NSWorkspace.shared.activateFileViewerSelecting([url])
-            } catch {
-                vm.showToast("Export failed: \(error.localizedDescription)", isError: true)
-            }
-        }
+        vm.exportBook(scope: scope)
     }
 
     // MARK: PDF Export

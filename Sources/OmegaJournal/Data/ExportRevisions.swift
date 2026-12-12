@@ -15,8 +15,6 @@ extension ExportManager {
 extension DatabaseManager {
     /// Revisions of `entry` for export (decrypted).
     func exportRevisions(for entry: JournalEntry) -> [ExportManager.JSONRevision] {
-        revisions(entryId: entry.id).compactMap { r in
-            revisionBody(id: r.id).map { ExportManager.JSONRevision(createdAt: r.createdAt, title: r.title, body: $0, isAuto: r.isAuto) }
-        }
+        exportRevisionsCounted(for: entry).revisions
     }
 }

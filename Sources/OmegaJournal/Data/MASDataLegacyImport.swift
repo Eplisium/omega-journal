@@ -51,16 +51,14 @@ extension DatabaseManager {
         var preImportSnapshot: URL? = nil
     }
 
-    nonisolated static let preImportBackupPrefix = "pre-import_"
+    nonisolated static let preImportBackupPrefix = BackupKind.preImport.prefix
 
     /// True when the journal holds no entries (active, archived, hidden or
     /// trashed) and no check-in data. Any failure to count counts as
     /// "not empty" — an import must never replace data it couldn't see.
     func isJournalEmptyForImport() -> Bool {
         for table in ["entries", "entry_metrics", "habit_log"] {
-            guard let stmt = try? prepare("SELECT COUNT(*) FROM \(table);") else { return false }
-            defer { sqlite3_finalize(stmt) }
-            guard sqlite3_step(stmt) == SQLITE_ROW, sqlite3_column_int64(stmt, 0) == 0 else { return false }
+            guard scalarInt("SELECT COUNT(*) FROM \(table);", recordFailure: false) == 0 else { return false }
         }
         return true
     }
@@ -115,11 +113,11 @@ extension DatabaseManager {
         //    hold notebooks, templates and settings the user made here. Keep a
         //    sealed copy as a "Before import" backup (never deleted by the
         //    import) before anything is replaced, like restoreBackup does.
-        let snapshotURL = backupsDirectory.appendingPathComponent("\(Self.preImportBackupPrefix)\(Self.fileStamp(Date())).sqlite3")
+        let snapshotURL = BackupKind.preImport.fileURL(in: backupsDirectory, stamp: Self.fileStamp(Date()))
         guard snapshotDatabase(to: snapshotURL) else {
             throw LegacyImportError.failed("Couldn't save a copy of the current journal first.")
         }
-        cleanupOldBackups(in: backupsDirectory, prefix: Self.preImportBackupPrefix, keep: 3)
+        cleanupOldBackups(in: backupsDirectory, kind: .preImport)
 
         // 3. Swap: put the empty journal aside, move the staged one in.
         let aside = dbPath + ".pre-import"
@@ -182,7 +180,7 @@ extension DatabaseManager {
         encryptionKeyError = nil
         JournalCrypto.resetKeyFailureCache()
         reconcileTagStorage()
-        summary.entries = Int(scalarInt("SELECT COUNT(*) FROM entries WHERE deleted_at IS NULL;"))
+        summary.entries = Int(scalarInt("SELECT COUNT(*) FROM entries WHERE deleted_at IS NULL;", recordFailure: false) ?? 0)
         return summary
     }
 
@@ -190,21 +188,11 @@ extension DatabaseManager {
     /// the current key. A wrong key fails every row; a single damaged row in
     /// an otherwise readable journal must not block the import.
     func encryptedBodiesDecrypt() -> Bool {
-        guard let stmt = try? prepare("SELECT body_enc FROM entries WHERE body_enc IS NOT NULL LIMIT 50;") else { return false }
-        defer { sqlite3_finalize(stmt) }
-        var sawEncrypted = false
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            guard let sealed = blobAt(stmt, index: 0) else { continue }
-            sawEncrypted = true
-            if (try? JournalCrypto.decrypt(sealed)) != nil { return true }
-        }
-        return !sawEncrypted
-    }
-
-    private func scalarInt(_ sql: String) -> Int64 {
-        guard let stmt = try? prepare(sql) else { return 0 }
-        defer { sqlite3_finalize(stmt) }
-        return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int64(stmt, 0) : 0
+        guard let sealed = query("SELECT body_enc FROM entries WHERE body_enc IS NOT NULL LIMIT 50;", context: "encryptedBodiesDecrypt",
+                                 recordFailure: false, row: { $0.blob(0) })
+        else { return false }
+        if sealed.contains(where: { (try? JournalCrypto.decrypt($0)) != nil }) { return true }
+        return sealed.isEmpty
     }
 
     /// Folds a staged copy's WAL into its main file (closing the last

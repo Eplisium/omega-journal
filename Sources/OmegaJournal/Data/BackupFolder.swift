@@ -10,14 +10,7 @@ nonisolated struct BackupInfo: Identifiable, Equatable {
     let date: Date
     let bytes: Int64
     let isExternal: Bool
-    var kind: String {
-        let n = url.lastPathComponent
-        if n.hasPrefix("pre-migration_") { return "Before upgrade" }
-        if n.hasPrefix("pre-restore_") { return "Before restore" }
-        if n.hasPrefix(DatabaseManager.preImportBackupPrefix) { return "Before import" }
-        if n.hasPrefix(DatabaseManager.manualBackupPrefix) { return "Manual backup" }
-        return "Daily backup"
-    }
+    var kind: String { BackupKind.of(fileName: url.lastPathComponent).label }
 }
 
 nonisolated struct BackupVerification: Equatable {
@@ -112,8 +105,8 @@ extension DatabaseManager {
                 guard !Self.samePath(dest, source) else { return }
                 try? fm.removeItem(at: dest)
                 try fm.copyItem(at: source, to: dest)
-                if source.lastPathComponent.hasPrefix(Self.manualBackupPrefix) {
-                    cleanupOldBackups(in: folder, prefix: Self.manualBackupPrefix, keep: Self.manualBackupsToKeep)
+                if source.lastPathComponent.hasPrefix(BackupKind.manual.prefix) {
+                    cleanupOldBackups(in: folder, kind: .manual)
                 } else {
                     pruneAutomaticBackups(in: folder)
                 }
@@ -187,16 +180,11 @@ extension DatabaseManager {
 
     /// `PRAGMA integrity_check` + `foreign_key_check` on the live database. "ok" when healthy.
     func integrityReport() -> (ok: Bool, details: [String]) {
-        var lines: [String] = []
-        if let stmt = try? prepare("PRAGMA integrity_check;") {
-            while sqlite3_step(stmt) == SQLITE_ROW, let c = sqlite3_column_text(stmt, 0) { lines.append(String(cString: c)) }
-            sqlite3_finalize(stmt)
-        } else { lines.append("Could not run the integrity check.") }
+        // A check that can't run (or stops part-way) is never reported as healthy.
+        var lines = query("PRAGMA integrity_check;", context: "integrityReport", recordFailure: false) { $0.optionalText(0) }
+            ?? ["Could not run the integrity check."]
         let healthy = lines == ["ok"]
-        if let stmt = try? prepare("PRAGMA foreign_key_check;") {
-            var violations = 0
-            while sqlite3_step(stmt) == SQLITE_ROW { violations += 1 }
-            sqlite3_finalize(stmt)
+        if let violations = query("PRAGMA foreign_key_check;", context: "integrityReport", recordFailure: false, row: { _ in true })?.count {
             if violations > 0 { lines.append("\(violations) broken reference(s) found.") }
             return (healthy && violations == 0, lines)
         }

@@ -170,16 +170,16 @@ struct DataLayerTests {
         #expect(file.formatVersion == ExportManager.formatVersion)
         let je = try #require(file.entries.first)
         #expect(je.isHidden == true)
-        let atts = ExportManager.decodeAttachments(je)
+        let atts = ImportPipeline.pending(from: je).attachments
         #expect(atts.count == 1)
-        #expect(atts[0].filename == "blob.bin" && atts[0].mimeType == "application/octet-stream")
-        #expect(atts[0].data == payload)
+        #expect(atts[0].name == "blob.bin" && atts[0].mimeType == "application/octet-stream")
+        #expect(atts[0].load() == payload)
 
         // Re-import into a fresh database.
         let (root2, db2) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root2) }
         db2.saveEntry(stored)
-        for a in atts { _ = db2.saveAttachment(entryId: stored.id, data: a.data, filename: a.filename, mimeType: a.mimeType) }
+        for a in atts { _ = db2.saveAttachment(entryId: stored.id, data: a.load() ?? Data(), filename: a.name, mimeType: a.mimeType) }
         let got = try #require(db2.fetchAttachments(entryId: stored.id).first)
         #expect(db2.readAttachmentData(got) == payload)
     }
@@ -195,7 +195,7 @@ struct DataLayerTests {
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
         let file = try dec.decode(ExportManager.JSONExport.self, from: Data(json.utf8))
         #expect(file.formatVersion == nil)
-        #expect(ExportManager.decodeAttachments(file.entries[0]).isEmpty)
+        #expect(ImportPipeline.pending(from: file.entries[0]).attachments.isEmpty)
     }
 
     // MARK: VM wiring

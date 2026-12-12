@@ -78,18 +78,17 @@ extension DatabaseManager {
     /// Tables carried by the archive section, parents before children.
     static let archiveTables = ["journals", "templates", "metrics", "entry_metrics", "habits", "habit_log"]
 
-    /// Settings that must not travel: device paths/bookmarks, backup
-    /// bookkeeping, this database file's own upgrade bookkeeping, and anything
-    /// sealed with this Mac's key or quoting entry text (recent searches).
-    static let nonPortableSettingKeys: Set<String> = [
-        backupFolderKey, backupFolderBookmarkKey, "lastBackupDate", RecentSearches.settingKey,
-        migrationCleanupKey,
-    ]
-
+    /// Whether a setting travels in an export / is applied from an archive.
+    /// Never a value sealed with this Mac's key. A key in `SettingKey.registry`
+    /// follows its explicit portable flag (device paths/bookmarks, backup and
+    /// upgrade bookkeeping and recent searches are registered local). A key
+    /// nobody registered (an older or newer build's) keeps the legacy rule —
+    /// it travels unless its name looks like a secret — so the exported set
+    /// is exactly what it was before the registry.
     static func isPortableSetting(key: String, value: String) -> Bool {
-        if nonPortableSettingKeys.contains(key) || value.hasPrefix(encryptedSettingPrefix) { return false }
-        let lowered = key.lowercased()
-        return !["bookmark", "password", "secret", "token", "passphrase"].contains { lowered.contains($0) }
+        guard !value.hasPrefix(encryptedSettingPrefix) else { return false }
+        if let info = SettingKey.info(for: key) { return info.portable }
+        return !SettingKey.looksSecret(key)
     }
 
     /// Everything except entries, read for a full export.
@@ -145,16 +144,7 @@ extension DatabaseManager {
         }
     }
 
-    /// Column names of `table` (empty when it doesn't exist).
-    func columnNames(_ table: String) -> [String] {
-        guard let stmt = try? prepare("PRAGMA table_info(\(table));") else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var names: [String] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if let c = sqlite3_column_text(stmt, 1) { names.append(String(cString: c)) }
-        }
-        return names
-    }
+    // `columnNames(_:)` lives with the query helpers (DatabaseManager+Query).
 
     /// Inserts the archive's table rows and settings that are not already
     /// here. Never overwrites a local row or setting, so importing the same

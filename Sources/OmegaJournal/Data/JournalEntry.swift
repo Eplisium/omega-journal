@@ -62,7 +62,6 @@ nonisolated struct JournalEntry: Identifiable, Hashable {
         guard !body.isEmpty else { return 0 }
         return MarkdownLogic.wordCount(EntryStampCodec.split(body).rest)
     }
-    var characterCount: Int { body.count }
 
     var readingMinutes: Int { OmegaCore.readingMinutes(forWordCount: wordCount) }
     var readingTime: String {
@@ -80,10 +79,6 @@ nonisolated struct JournalEntry: Identifiable, Hashable {
     /// their first block, paragraphs and items are separated by " · ", tasks
     /// read ○/✓, place stamps hidden).
     var preview: String { MarkdownPlainPreview.entryPreview(body: body) }
-
-    var bodyAsAttributed: AttributedString {
-        MarkdownRenderer.render(body)
-    }
 
     /// Days elapsed since the entry was moved to the trash.
     var daysInTrash: Int {
