@@ -15,6 +15,77 @@ extension JournalViewModel {
         let titles: [String]
     }
 
+    // MARK: - Memoised Insights snapshots
+
+    /// Hash of every journal field an `InsightsSnapshot` reads (order-free).
+    nonisolated static func insightsJournalFingerprint(_ journal: [JournalEntry]) -> Int {
+        var mix = 0
+        for entry in journal {
+            var h = Hasher()
+            h.combine(entry.id)
+            h.combine(entry.createdAt)
+            h.combine(entry.updatedAt)
+            h.combine(entry.isHidden)
+            h.combine(entry.mood)
+            h.combine(entry.title)
+            mix ^= h.finalize()
+        }
+        var acc = Hasher()
+        acc.combine(journal.count)
+        acc.combine(mix)
+        return acc.finalize()
+    }
+
+    func insightsSnapshotKey(reference: Date = Date(), calendar: Calendar = .current) -> InsightsSnapshotKey {
+        InsightsSnapshotKey(period: analyticsPeriod, visibility: effectiveAnalyticsVisibility,
+                            privateLocked: hiddenLocked, day: calendar.startOfDay(for: reference),
+                            journal: Self.insightsJournalFingerprint(entries))
+    }
+
+    /// The Insights snapshot for the current period, privacy scope and
+    /// journal content, rebuilt only when one of those changes. A result
+    /// derived while unlocked never answers for the locked scope: the lock
+    /// state and the effective visibility are part of the key.
+    func insightsSnapshot(reference: Date = Date()) -> InsightsSnapshot {
+        let key = insightsSnapshotKey(reference: reference)
+        let snapshot = insightsThemeCache.snapshots.value(for: key) {
+            InsightsSnapshot.make(vm: self, reference: reference)
+        }
+        insightsThemeCache.latestSnapshot = snapshot
+        return snapshot
+    }
+
+    /// The snapshot last handed to the Insights page (nil before the first).
+    var latestInsightsSnapshot: InsightsSnapshot? { insightsThemeCache.latestSnapshot }
+
+    /// Smart Insights for `snapshot`'s entries plus the current check-ins.
+    func smartInsightsSnapshot(for snapshot: InsightsSnapshot, store: CheckinStore,
+                               reference: Date = Date(), calendar: Calendar = .current) -> SmartInsightsSnapshot {
+        let key = SmartInsightsKey(content: snapshot.contentFingerprint, visibility: snapshot.visibility,
+                                   privateLocked: hiddenLocked, day: calendar.startOfDay(for: reference),
+                                   checkins: store.smartInsightsFingerprint)
+        return insightsThemeCache.smart.value(for: key) {
+            SmartInsightsSnapshot.make(
+                records: Self.smartInsightsRecords(snapshot.entries),
+                metrics: store.smartInsightsMetrics,
+                sleepValues: store.series(CheckinMetric.sleepId),
+                habits: store.smartInsightsHabits,
+                today: reference, calendar: calendar
+            )
+        }
+    }
+
+    /// Share of habits done per start-of-day (the heatmap's dot overlay).
+    func insightsHabitCompletion(store: CheckinStore, calendar: Calendar = .current) -> [Date: Double] {
+        insightsThemeCache.habitCompletion.value(for: store.smartInsightsFingerprint) {
+            var out: [Date: Double] = [:]
+            for (key, share) in store.dailyHabitCompletion {
+                if let day = DayKey.date(from: key) { out[calendar.startOfDay(for: day)] = share }
+            }
+            return out
+        }
+    }
+
     // MARK: - On This Day
 
     /// The privacy-aware memory surface used by Today and reflection pages.

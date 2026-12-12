@@ -1,13 +1,14 @@
 import Foundation
 import OmegaJournalCore
 
-// MARK: - Insights snapshot (computed once per render)
+// MARK: - Insights snapshot (memoised on the ViewModel)
 //
 // `vm.scopedAnalyticsEntries` re-filters the whole journal on every access and
 // `JournalEntry.wordCount` re-tokenises the body on every access. The Insights
 // workspace used to read both through ~30 computed properties per render (and
 // again on every chart hover callback). Everything Insights shows is now
-// derived exactly once into this value and passed down.
+// derived exactly once into this value and passed down; the ViewModel
+// memoises it (`insightsSnapshot()`), and each section gets only its slice.
 
 struct InsightsSnapshot {
     let period: AnalyticsPeriod
@@ -37,6 +38,8 @@ struct InsightsSnapshot {
     let mostProductiveHour: String?
     /// Changes whenever an included entry is added, removed or edited.
     let contentFingerprint: Int
+    /// Whether the all-time reflective scope has any entry (Year in review).
+    let hasReflectiveHistory: Bool
 
     var averageMood: Mood? {
         averageMoodValue.map { Mood(rawValue: Int($0.rounded())) ?? .neutral }
@@ -168,6 +171,7 @@ struct InsightsSnapshot {
             records, period: .allTime, visibility: visibility,
             relativeTo: reference, calendar: calendar
         ).map(\.date)
+        hasReflectiveHistory = !reflectiveDays.isEmpty
         streak = StreakCalculator.dailyStreak(writingDays: Set(reflectiveDays), today: reference, calendar: calendar)
         mostProductiveDay = ActivityStats.mostProductiveWeekday(samples)
         mostProductiveHour = ActivityStats.mostProductiveHour(samples).map(ActivityStats.hourLabel)

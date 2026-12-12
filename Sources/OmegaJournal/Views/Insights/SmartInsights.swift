@@ -43,6 +43,12 @@ nonisolated struct ThemeSnapshot: Equatable, Sendable {
 /// entry. Keyed by the content fingerprint of the included entries AND by
 /// whether private entries were readable, so a result derived while unlocked
 /// can never answer for the locked scope.
+///
+/// It also memoises the page's derived values (the VM's only Insights cache
+/// slot, `@ObservationIgnored`): the last few `InsightsSnapshot`s and
+/// `SmartInsightsSnapshot`s and the heatmap habit overlay, each under a key
+/// that covers everything it reads plus the lock state. Unrelated VM changes
+/// and period switches back to a period already shown reuse the same values.
 struct InsightsThemeCache {
     struct Key: Hashable {
         let fingerprint: Int
@@ -60,6 +66,60 @@ struct InsightsThemeCache {
         if values.updateValue(snapshot, forKey: key) == nil { order.append(key) }
         while order.count > Self.capacity { values[order.removeFirst()] = nil }
     }
+
+    // MARK: Derived-value memo
+
+    var snapshots = InsightsMemo<InsightsSnapshotKey, InsightsSnapshot>(capacity: 4)
+    var smart = InsightsMemo<SmartInsightsKey, SmartInsightsSnapshot>(capacity: 4)
+    var habitCompletion = InsightsMemo<Int, [Date: Double]>(capacity: 1)
+    /// The snapshot most recently handed to the page. Drill-through and hover
+    /// callbacks read it, so a section that skipped a redraw never acts on
+    /// the values it captured earlier.
+    var latestSnapshot: InsightsSnapshot?
+}
+
+/// A tiny least-recently-stored memo.
+struct InsightsMemo<Key: Hashable, Value> {
+    let capacity: Int
+    private var values: [Key: Value] = [:]
+    /// Oldest first.
+    private var order: [Key] = []
+    /// How many values were computed (not served from the memo); a test seam.
+    private(set) var misses = 0
+
+    init(capacity: Int) { self.capacity = max(1, capacity) }
+
+    mutating func value(for key: Key, orMake make: () -> Value) -> Value {
+        if let hit = values[key] { return hit }
+        let made = make()
+        misses += 1
+        if values.updateValue(made, forKey: key) == nil { order.append(key) }
+        while order.count > capacity { values[order.removeFirst()] = nil }
+        return made
+    }
+}
+
+/// Everything an `InsightsSnapshot` reads from the ViewModel.
+struct InsightsSnapshotKey: Hashable {
+    let period: AnalyticsPeriod
+    /// Effective (auth-gated) visibility, not the stored preference.
+    let visibility: AnalyticsVisibility
+    let privateLocked: Bool
+    /// Start of the reference day: periods, streaks and "today" are day-based.
+    let day: Date
+    /// Ids, dates, privacy flags, moods, titles and edit times of the whole
+    /// active journal.
+    let journal: Int
+}
+
+/// Everything a `SmartInsightsSnapshot` reads.
+struct SmartInsightsKey: Hashable {
+    /// `InsightsSnapshot.contentFingerprint` of the scoped entries.
+    let content: Int
+    let visibility: AnalyticsVisibility
+    let privateLocked: Bool
+    let day: Date
+    let checkins: Int
 }
 
 extension CheckinStore {
