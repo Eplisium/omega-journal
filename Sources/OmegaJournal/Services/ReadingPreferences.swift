@@ -58,7 +58,7 @@ enum ReadingPreferences {
         }
     }
 
-    // MARK: Shared text column (reader and editor) — W2 editor
+    // MARK: Shared text column (reader and editor)
 
     /// One font family for reading and writing ("" = not chosen: each mode
     /// keeps its older per-mode setting).

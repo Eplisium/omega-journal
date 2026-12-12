@@ -10,7 +10,7 @@ import OmegaJournalCore
 struct BacklinksPanel: View {
     var vm: JournalViewModel
     let entry: JournalEntry
-    /// The reader shows Graph in its More menu instead (W2 editor).
+    /// The reader shows Graph in its More menu instead.
     var showsGraphButton: Bool = true
     var onShowGraph: () -> Void
 
