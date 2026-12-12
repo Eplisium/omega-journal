@@ -27,8 +27,8 @@ The app's default theme stays on its own tuned colors (accent `#9D6BFF`, backgro
 
 **Files:**
 - `packaging/AppIcon-1024.png` — app icon master (transparent, macOS 824px grid with
-  shadow). `make_icon.swift` turns it into `AppIcon.icns` on every build; replace this
-  PNG to change the icon.
+  shadow). `oj_make_icon` (`scripts/lib/oj-packaging.sh`, sips + iconutil) turns it into
+  `AppIcon.icns` on every build; replace this PNG to change the icon.
 - `docs/icon.png` — 512px icon for docs and the web.
 - `docs/banner.jpg` — README / website header.
 

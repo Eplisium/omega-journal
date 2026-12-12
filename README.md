@@ -461,12 +461,12 @@ SQLite  ←→  JournalViewModel  ←→  SwiftUI
 
 Key implementation areas:
 
-- [`DatabaseManager.swift`](Sources/OmegaJournal/Data/DatabaseManager.swift) and `DatabaseManager+*.swift`: connection, migrations, entries, tags, notebooks, FTS, attachments, check-ins, backups.
-- [`JournalViewModel.swift`](Sources/OmegaJournal/ViewModels/JournalViewModel.swift) and extensions: published state, mutations, imports, search, reflection.
+- [`DatabaseManager.swift`](Sources/OmegaJournal/Data/DatabaseManager.swift) and `DatabaseManager+*.swift`: the data-layer facade (migrations, entries, tags, notebooks, FTS, attachments, check-ins, backups) over one [`DatabaseConnection`](Sources/OmegaJournal/Data/DatabaseConnection.swift) and its repositories.
+- [`JournalViewModel.swift`](Sources/OmegaJournal/ViewModels/JournalViewModel.swift) and extensions: one model per window (state, mutations, imports, search, reflection), with [`EditorSession`](Sources/OmegaJournal/ViewModels/EditorSession.swift) and [`SaveQueue`](Sources/OmegaJournal/ViewModels/SaveQueue.swift) for the open editor and autosave.
 - [`EditorView.swift`](Sources/OmegaJournal/Views/Editor/EditorView.swift), [`MarkdownTextEditor.swift`](Sources/OmegaJournal/Views/Editor/MarkdownTextEditor.swift), and [`ReadView.swift`](Sources/OmegaJournal/Views/Reading/ReadView.swift): writing and reading.
 - [`Encryption.swift`](Sources/OmegaJournal/Data/Encryption.swift), [`BiometricAuth.swift`](Sources/OmegaJournal/Services/BiometricAuth.swift), and [`BackupRestorePanel.swift`](Sources/OmegaJournal/Views/Settings/BackupRestorePanel.swift): encryption, hidden authentication, safety/settings UI.
 - [`InsightsWorkspaceView.swift`](Sources/OmegaJournal/Views/Insights/InsightsWorkspaceView.swift) and [`SmartInsightsSections.swift`](Sources/OmegaJournal/Views/Insights/SmartInsightsSections.swift): active analytics dashboard.
-- [`Package.swift`](Package.swift): libraries, app and widget executables, and test target; Swift 6 language mode with main-actor default isolation for the app; no third-party package dependencies.
+- [`Package.swift`](Package.swift): libraries, app and widget executables, and the two test targets; Swift 6 language mode with main-actor default isolation for the app; no third-party package dependencies.
 
 Apple frameworks provide SwiftUI/AppKit, SQLite3, CryptoKit/Security, LocalAuthentication, NaturalLanguage, and system integrations. FoundationModels (writing help, Ask your journal) and Speech (memo transcription) are used only on macOS 26+, on-device; MapKit, CoreLocation, EventKit and Photos back the opt-in Add context sources and the Map.
 
@@ -485,7 +485,7 @@ bash build_app.sh
 
 The test suite uses **Swift Testing**, not XCTest. Coverage includes core parsing/rendering, search, organization, encryption, data safety, archive/trash lifecycle, autosave/export round-trips, tag reconciliation, revisions, reflection calculations, migrations from every schema since V9, packaging and the release scripts.
 
-**Never run database tests against a personal journal.** A suite that may reach a `.shared` singleton calls `TestSharedEnvironment.pin()` first, which points `OMEGA_JOURNAL_TEST_DATABASE_PATH` and `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH` at a per-run temp folder; a test that counts rows builds its own `DatabaseManager(databasePath:attachmentsPath:)`. Wait for autosave with `TestWait.until { … }` / `TestWait.pendingAutosave(vm)`, not fixed sleeps. [AGENTS.md](AGENTS.md) documents the deeper architecture rules: flushing pending autosave before immediate mutations, transactional multi-statement writes, keeping tag stores synchronized, and idempotent migrations.
+**Never run database tests against a personal journal.** Inside a test run the app points `OMEGA_JOURNAL_TEST_DATABASE_PATH` and `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH` at a per-run temp folder before anything opens the database (`TestRunnerIsolation`); a test that counts rows uses its own journal (`withTestJournal` / `TestJournal`). Pure logic tests live in `Tests/OmegaJournalCoreTests`. Wait for autosave with `TestWait.until { … }` / `TestWait.pendingAutosave(vm)`, not fixed sleeps. [AGENTS.md](AGENTS.md) documents the deeper architecture rules: flushing pending autosave before immediate mutations, transactional multi-statement writes, keeping tag stores synchronized, and idempotent migrations. [docs/architecture.md](docs/architecture.md) maps the layers.
 
 Please report security issues privately — see [SECURITY.md](SECURITY.md).
 

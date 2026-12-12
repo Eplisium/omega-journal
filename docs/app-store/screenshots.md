@@ -30,15 +30,15 @@ UI itself real (Guideline 2.3.3: screenshots must show the app in use).
 
 ## How to produce them
 
-The demo seeder lives in the Hermes skill:
-`~/.hermes/skills/software-development/omega-journal-development/scripts/seed_demo_journal.py`.
-It refuses any path containing `Application Support/OmegaJournal`. Use the **direct** dev build
+The demo seeder (`seed_demo_journal.py`) is maintainer tooling that is not part of this
+repository; any script that writes made-up entries into the demo database works the same way.
+The seeder must refuse any path containing `Application Support/OmegaJournal`. Use the **direct** dev build
 for screenshots; it looks identical to the App Store build and isn't sandboxed, so the demo database
 can live in a scratch folder.
 
 ```bash
-cd ~/OmegaJournal && bash build_app.sh
-D=~/.hermes/cache/scratch/oj-appstore-shots && rm -rf "$D" && mkdir -p "$D"
+bash build_app.sh   # from the repository root
+D="$(mktemp -d)/oj-appstore-shots" && mkdir -p "$D"
 APP="Omega Journal.app/Contents/MacOS/OmegaJournal"
 
 # 1. Create the demo schema (test mode = ephemeral key; real journal and Keychain untouched)
@@ -46,7 +46,7 @@ OMEGA_JOURNAL_TEST_DATABASE_PATH="$D/journal.sqlite3" OMEGA_JOURNAL_TEST_ATTACHM
 sleep 8; kill %1
 
 # 2. Seed synthetic entries
-python3 ~/.hermes/skills/software-development/omega-journal-development/scripts/seed_demo_journal.py "$D/journal.sqlite3"
+python3 path/to/seed_demo_journal.py "$D/journal.sqlite3"
 
 # 3. Relaunch on the demo journal
 OMEGA_JOURNAL_TEST_DATABASE_PATH="$D/journal.sqlite3" OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH="$D/att" "$APP" &
