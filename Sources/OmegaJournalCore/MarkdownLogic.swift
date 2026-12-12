@@ -525,7 +525,11 @@ extension MarkdownLogic {
     /// - Empty selection: `` ` ``, `(`, `[` insert a pair when the next character is blank/closer
     ///   (never after a backtick, so ``` fences still work); typing a closer skips over it.
     public static func autoPairEdit(typed: Character, in text: String, selection: NSRange) -> MarkdownTypingEdit? {
-        let ns = text as NSString
+        autoPairEdit(typed: typed, in: text as NSString, selection: selection)
+    }
+
+    /// `autoPairEdit(typed:in:selection:)` over the text view's live string (no copy).
+    public static func autoPairEdit(typed: Character, in ns: NSString, selection: NSRange) -> MarkdownTypingEdit? {
         guard selection.location != NSNotFound, NSMaxRange(selection) <= ns.length else { return nil }
 
         if selection.length > 0 {

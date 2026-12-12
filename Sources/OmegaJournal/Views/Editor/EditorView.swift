@@ -118,13 +118,7 @@ struct EditorView: View {
     }
 
     private var palette: MarkdownEditorPalette {
-        MarkdownEditorPalette(
-            text: NSColor(theme.bodyTextColor),
-            muted: NSColor(theme.secondaryTextColor),
-            accent: NSColor(theme.accentColor),
-            code: NSColor(theme.accentColor).blended(withFraction: 0.35, of: .systemOrange) ?? .systemOrange,
-            link: NSColor(theme.accentColor),
-            tag: NSColor(theme.accentColor).withAlphaComponent(0.85))
+        MarkdownEditorPalette(bodyText: theme.bodyTextColor, secondaryText: theme.secondaryTextColor, accent: theme.accentColor)
     }
 
     private var renderStyle: MarkdownRenderStyle {

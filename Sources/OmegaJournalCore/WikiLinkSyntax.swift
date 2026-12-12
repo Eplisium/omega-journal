@@ -104,7 +104,11 @@ extension MarkdownLogic {
 
     /// When the caret sits inside an unfinished `[[partial` on its line, the range/text of the partial.
     public static func wikiCompletionContext(in text: String, caret: Int) -> MarkdownWikiCompletion? {
-        let ns = text as NSString
+        wikiCompletionContext(in: text as NSString, caret: caret)
+    }
+
+    /// `wikiCompletionContext(in:caret:)` over the text view's live string (no copy).
+    public static func wikiCompletionContext(in ns: NSString, caret: Int) -> MarkdownWikiCompletion? {
         guard caret >= 2, caret <= ns.length else { return nil }
         let lineStart = ns.lineRange(for: NSRange(location: caret, length: 0)).location
         var i = caret - 1
