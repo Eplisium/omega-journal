@@ -244,6 +244,24 @@ extension MarkdownEditorPalette {
                   code: accentNS.blended(withFraction: 0.35, of: .systemOrange) ?? .systemOrange,
                   link: accentNS, tag: accentNS.withAlphaComponent(0.85))
     }
+
+    private struct ThemeKey: Hashable { let body: Color, secondary: Color, accent: Color, scheme: ColorScheme }
+    @MainActor private static var cache: [ThemeKey: MarkdownEditorPalette] = [:]
+    /// Palettes built (tests).
+    @MainActor private(set) static var builds = 0
+
+    /// `init(bodyText:secondaryText:accent:)`, built once per set of theme colours and
+    /// appearance (a dynamic `Color` may convert differently in light and dark).
+    @MainActor static func cached(bodyText: Color, secondaryText: Color, accent: Color,
+                                  colorScheme: ColorScheme) -> MarkdownEditorPalette {
+        let key = ThemeKey(body: bodyText, secondary: secondaryText, accent: accent, scheme: colorScheme)
+        if let hit = cache[key] { return hit }
+        if cache.count > 16 { cache.removeAll() }   // themes are few; never grows unbounded
+        let made = MarkdownEditorPalette(bodyText: bodyText, secondaryText: secondaryText, accent: accent)
+        cache[key] = made
+        builds += 1
+        return made
+    }
 }
 
 /// What the highlighter's attributes depend on. A change means a full restyle;
