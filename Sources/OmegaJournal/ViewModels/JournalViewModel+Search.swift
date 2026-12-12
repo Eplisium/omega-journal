@@ -6,24 +6,10 @@ import OmegaJournalCore
 extension JournalViewModel {
     // MARK: - Saved searches
 
+    /// Legacy saved searches are read once and promoted to smart folders on
+    /// load (`SmartFolderViewModel`); this writes the remaining list back.
     func persistSavedSearches() {
         db.setSetting(SavedSearchStore.settingKey, value: SavedSearchStore.encode(savedSearches))
-    }
-
-    /// Saves the current search box + first tag/mood filter under `name`
-    /// (the legacy saved-search record, promoted to a smart folder on load).
-    /// A same-named search is replaced; an empty search with no filter is
-    /// ignored. The list's "Save this search" saves the FULL filter instead:
-    /// see `saveSearchAsSmartFolder(name:replacingExisting:)`.
-    func saveCurrentSearch(name: String) {
-        let new = SavedSearch(
-            name: name, query: searchText,
-            tag: filter.tags.sorted().first,
-            mood: filter.moods.sorted { $0.rawValue < $1.rawValue }.first?.label)
-        let updated = SavedSearchStore.adding(new, to: savedSearches)
-        guard updated != savedSearches else { return }
-        savedSearches = updated
-        persistSavedSearches()
     }
 
     // MARK: - Save this search (smart folder)
@@ -98,20 +84,6 @@ extension JournalViewModel {
                       isError: true)
         }
         return .saved(folder)
-    }
-
-    func deleteSavedSearch(_ s: SavedSearch) {
-        savedSearches.removeAll { $0.id == s.id }
-        persistSavedSearches()
-    }
-
-    func applySavedSearch(_ s: SavedSearch) {
-        var f = EntryFilter.empty
-        if let tag = s.tag { f.tags = [tag] }
-        if let label = s.mood, let m = Mood.allCases.first(where: { $0.label == label }) { f.moods = [m] }
-        filter = f
-        searchText = s.query
-        refreshQuery()
     }
 
     // MARK: - Links

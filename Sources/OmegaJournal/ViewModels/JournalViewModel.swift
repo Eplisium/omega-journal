@@ -62,6 +62,19 @@ final class JournalViewModel {
             db.setSetting(Self.sortOrderSettingKey, value: sortOrder.rawValue)
         }
     }
+    /// Editor and reader font size in points, stored as an Int under
+    /// `SettingKey.editorFontSize`. A stored, observed property (it used to
+    /// read SQLite on every access and never notify), so a change re-renders
+    /// every reader and editor showing it, in every window.
+    var editorFontSize: Double = 15 {
+        didSet {
+            guard editorFontSize != oldValue, !adoptingSharedPreference else { return }
+            db.setInt(SettingKey.editorFontSize, Int(editorFontSize))
+            for peer in peerModels { peer.adoptEditorFontSize(editorFontSize) }
+        }
+    }
+    /// Set while a loaded or peer value is applied: it is already stored.
+    @ObservationIgnored var adoptingSharedPreference = false
     var filter: EntryFilter = .empty {
         didSet {
             guard persistsViewState, filter != oldValue else { return }
@@ -275,6 +288,7 @@ final class JournalViewModel {
             filter = saved
         }
         savedSearches = SavedSearchStore.decode(db.getSetting(SavedSearchStore.settingKey))
+        adoptEditorFontSize(Double(db.getSetting(SettingKey.editorFontSize, defaultValue: "15")) ?? 15)
     }
 
     // MARK: - Loading
@@ -766,10 +780,6 @@ final class JournalViewModel {
     }
 
     // MARK: - Selection & editing
-
-    func toggleSelection(_ entry: JournalEntry) {
-        selectedEntryId = (selectedEntryId == entry.id) ? nil : entry.id
-    }
 
     func select(_ entry: JournalEntry) { selectedEntryId = entry.id }
 

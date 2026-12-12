@@ -179,6 +179,21 @@ struct CrossWindowConsistencyTests {
         #expect(f.db.fetchEntry(id: f.entryId)?.body == "unsaved in B")
     }
 
+    @Test("the editor font size is observed, stored under the same key and shared with other windows")
+    func editorFontSizePreference() throws {
+        let f = Self.makeFixture(registered: true)
+        defer { f.tearDown() }
+        #expect(f.a.editorFontSize == 15)
+        let flag = FontChangeFlag()
+        withObservationTracking { _ = f.b.editorFontSize } onChange: { flag.set() }
+        f.a.editorFontSize = 18
+        #expect(f.db.getSetting(SettingKey.editorFontSize) == "18")
+        #expect(SettingKey.editorFontSize == "editorFontSize")
+        #expect(f.b.editorFontSize == 18)
+        #expect(flag.fired)
+        #expect(JournalViewModel(database: f.db).editorFontSize == 18)
+    }
+
     @Test("editing an entry another window is editing brings that window forward")
     func secondEditorBringsFirstForward() throws {
         let f = Self.makeFixture(registered: true)
@@ -206,4 +221,11 @@ struct CrossWindowConsistencyTests {
         f.b.stopEditing()
         f.a.stopEditing()
     }
+}
+
+nonisolated private final class FontChangeFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.withLock { value = true } }
+    var fired: Bool { lock.withLock { value } }
 }

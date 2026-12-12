@@ -4,7 +4,7 @@ import Testing
 import OmegaJournalCore
 @testable import OmegaJournal
 
-@Suite("VM saved searches, backlinks, reviews", .serialized)
+@Suite("VM backlinks, reviews", .serialized)
 @MainActor
 struct VMFeaturesTests {
     private static func isolate() throws {
@@ -17,32 +17,6 @@ struct VMFeaturesTests {
             vm.db.hardDeleteEntry(id: e.id)
         }
         vm.db.setSetting(SavedSearchStore.settingKey, value: "")
-    }
-
-    @MainActor
-    @Test("saved searches save, apply, persist, delete")
-    func savedSearches() throws {
-        try Self.isolate()
-        let vm = JournalViewModel()
-        vm.db.setSetting(SavedSearchStore.settingKey, value: "")
-        vm.searchText = "garden"
-        vm.filter.tags = ["vmftest"]
-        vm.filter.moods = [.good]
-        vm.saveCurrentSearch(name: "Garden good")
-        #expect(vm.savedSearches.count == 1)
-        let s = vm.savedSearches[0]
-        #expect(s.query == "garden" && s.tag == "vmftest" && s.mood == "Good")
-
-        vm.searchText = ""; vm.filter = .empty
-        vm.applySavedSearch(s)
-        #expect(vm.searchText == "garden" && vm.filter.tags == ["vmftest"] && vm.filter.moods == [.good])
-
-        let vm2 = JournalViewModel()
-        #expect(vm2.savedSearches == [s])
-        vm2.deleteSavedSearch(s)
-        #expect(vm2.savedSearches.isEmpty)
-        #expect(SavedSearchStore.decode(vm2.db.getSetting(SavedSearchStore.settingKey)).isEmpty)
-        cleanup(vm2)
     }
 
     @MainActor

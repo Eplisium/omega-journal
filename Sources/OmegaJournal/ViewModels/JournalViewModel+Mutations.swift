@@ -326,12 +326,6 @@ extension JournalViewModel {
                                                actionLabel: "Undo"))
     }
 
-    /// Legacy name retained for existing callers. All bulk "Delete" actions
-    /// outside Trash are recoverable moves to Trash.
-    func bulkDelete() {
-        bulkMoveToTrash()
-    }
-
     func bulkArchive() {
         flushBeforeImmediateMutation()
         let ids = selectedIDs(in: entries)

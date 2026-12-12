@@ -5,12 +5,6 @@ import OmegaJournalCore
 extension JournalViewModel {
     // MARK: - Stats
 
-    var moodThisWeek: [Mood: Int] {
-        let w = Date().addingTimeInterval(-7 * 24 * 3600)
-        var c: [Mood: Int] = [:]
-        for e in entries where e.createdAt >= w { c[e.mood, default: 0] += 1 }
-        return c
-    }
     /// Entries whose body-derived stats (words, reading time) may be shown:
     /// while hidden entries are locked they contribute title/mood/date only.
     var bodyStatsEntries: [JournalEntry] {
@@ -78,8 +72,6 @@ extension JournalViewModel {
     var writingStreak: Int { streakSummary.current }
     var longestStreak: Int { streakSummary.longest }
     var streakUnit: String { streakSummary.unit }
-    /// Gentle "welcome back" copy, owned by Core so all views share one voice.
-    var welcomeBackMessage: String { StreakCopy.welcomeBack(daysAway: streakSummary.daysSinceLastEntry) }
 
     var entriesThisMonth: Int {
         let cal = Calendar.current
@@ -120,13 +112,6 @@ extension JournalViewModel {
     /// Words written per day over the last `days`, for the writing-volume chart.
     func wordsPerDay(days: Int = 30) -> [WordPoint] {
         ActivityStats.wordsPerDay(activitySamples, days: days).map { WordPoint(date: $0.date, words: $0.words) }
-    }
-
-    /// Entry counts per weekday (Sun…Sat) for the weekday-rhythm chart.
-    var entriesByWeekday: [WeekdayCount] {
-        let cal = Calendar.current
-        let counts = ActivityStats.countsByWeekday(activitySamples, calendar: cal)
-        return (1...7).map { WeekdayCount(weekday: $0, symbol: cal.shortWeekdaySymbols[$0 - 1], count: counts[$0] ?? 0) }
     }
 }
 
