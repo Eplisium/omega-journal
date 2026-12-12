@@ -353,6 +353,7 @@ struct ReaderAttachments: View {
     let onRemove: (Attachment) -> Void
 
     private let theme = ThemeManager.shared
+    @Environment(\.displayScale) private var displayScale
 
     /// Row thumbnail side, in points.
     static let thumbnailSide: CGFloat = 44
@@ -417,27 +418,18 @@ struct ReaderAttachments: View {
         .background(RoundedRectangle(cornerRadius: 8).fill(theme.cardColor.opacity(0.4)))
     }
 
-    /// Capped, cached thumbnail so re-rendering doesn't re-decrypt and decode
-    /// full-size photos every time.
+    /// Image thumbnail through the app's one async, lock-purged cache (the
+    /// 44pt frame is reserved while it loads); a file icon otherwise, or when
+    /// the image can't be decoded.
     @ViewBuilder
     private func thumbnail(_ attachment: Attachment) -> some View {
-        if attachment.isImage, let image = Self.legacyThumbnail(attachment, db: vm.db) {
-            Image(nsImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+        let maxPixel = Int((Self.thumbnailSide * max(displayScale, 1)).rounded(.up))
+        if attachment.isImage, !W2BrowseThumbnailCache.shared.hasFailed(id: attachment.id, maxPixel: maxPixel) {
+            W2BrowseAttachmentThumbnail(attachment: attachment, db: vm.db, side: Self.thumbnailSide,
+                                        isHidden: isHidden, cornerRadius: 6)
         } else {
             fileIcon
         }
-    }
-
-    private static func legacyThumbnail(_ attachment: Attachment, db: DatabaseManager) -> NSImage? {
-        if let hit = AttachmentPreview.cached(attachment.id) { return hit }
-        guard let data = db.readAttachmentData(attachment),
-              let image = AttachmentPreview.thumbnail(from: data, maxPixel: 132) else { return nil }
-        AttachmentPreview.store(image, for: attachment.id)
-        return image
     }
 
     private var fileIcon: some View {

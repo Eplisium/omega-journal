@@ -11,6 +11,7 @@ struct EditorPreviewPane: View, Equatable {
     /// Debounced copy of the body (`EditorView.previewText`).
     let markdown: String
     let attachments: [Attachment]
+    let isHidden: Bool
     /// (source line, new width) for the inline image resize menu.
     let onResizeImage: (Int, Int?) -> Void
 
@@ -24,6 +25,7 @@ struct EditorPreviewPane: View, Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool {
         MainActor.assumeIsolated {
             a.vm === b.vm && a.title == b.title && a.markdown == b.markdown && a.attachments == b.attachments
+                && a.isHidden == b.isHidden
         }
     }
 
@@ -47,7 +49,7 @@ struct EditorPreviewPane: View, Equatable {
                                                     editorFontSize: vm.editorFontSize, textFamily: textFamilyRaw,
                                                     legacyFontDesign: readingFontDesign),
                                      textColor: theme.bodyTextColor,
-                                     attachments: attachments, db: vm.db,
+                                     attachments: attachments, db: vm.db, isHidden: isHidden,
                                      onResizeImage: onResizeImage,
                                      titlesGeneration: link.generation)
                 }

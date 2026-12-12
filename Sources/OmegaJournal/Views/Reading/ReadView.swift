@@ -69,7 +69,7 @@ struct ReadView: View {
                         let link = W2EditReaderCache.linkableTitles(vm)
                         MarkdownBodyView(markdown: parts.rest, style: renderStyle(titles: link.titles),
                                          textColor: theme.bodyTextColor, lineSpacing: bodyLineSpacing,
-                                         attachments: entry.attachments, db: vm.db,
+                                         attachments: entry.attachments, db: vm.db, isHidden: entry.isHidden,
                                          onResizeImage: isTrash ? nil : { line, width in resizeImage(atLine: line, width: width) },
                                          titlesGeneration: link.generation)
                             .id("reader-body")

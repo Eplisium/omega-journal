@@ -11,6 +11,8 @@ struct MarkdownBodyView: View {
     /// Attachments of the entry, so inline image references can resolve. Empty = images show as placeholders.
     var attachments: [Attachment] = []
     var db: DatabaseManager? = nil
+    /// The entry is hidden (inline images are not kept once the session locks).
+    var isHidden: Bool = false
     /// (source line, new width) — nil disables the resize menu (e.g. trash).
     var onResizeImage: ((Int, Int?) -> Void)? = nil
     /// Generation of `style.resolvedLinkTitles` (`W2EditReaderCache`). Non-nil
@@ -27,7 +29,7 @@ struct MarkdownBodyView: View {
                     if let db {
                         InlineAttachmentImage(
                             attachment: attachments.first { $0.filename == ref.filename && $0.isImage },
-                            alt: ref.alt, requestedWidth: ref.width, db: db,
+                            alt: ref.alt, requestedWidth: ref.width, db: db, isHidden: isHidden,
                             onResize: onResizeImage.map { cb in { width in cb(line, width) } })
                     } else {
                         Text(ref.alt.isEmpty ? "[image: \(ref.filename)]" : "[image: \(ref.alt)]")

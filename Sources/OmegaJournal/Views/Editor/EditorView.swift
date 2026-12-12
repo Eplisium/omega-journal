@@ -600,6 +600,7 @@ struct EditorView: View {
 
     private var previewPane: some View {
         EditorPreviewPane(vm: vm, title: title, markdown: previewText, attachments: entry.attachments,
+                          isHidden: entry.isHidden,
                           onResizeImage: { line, width in
                               if let updated = ImageRefs.resizing(body: body_, lineIndex: line, width: width) { setBody(updated) }
                           })
