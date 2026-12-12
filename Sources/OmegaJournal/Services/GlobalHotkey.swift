@@ -12,7 +12,11 @@ final class GlobalHotkey {
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
     func syncRegistration() {
-        Self.isEnabled ? register() : unregister()
+        if Self.isEnabled {
+            register()
+        } else {
+            unregister()
+        }
     }
 
     private func register() {

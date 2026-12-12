@@ -353,6 +353,8 @@ public enum AppleJournalImport {
         var skipped = 0
         for path in layout.entryPaths {
             guard let data = read(path) else { skipped += 1; continue }
+            // A page with a stray invalid byte still imports, with U+FFFD in its place.
+            // swiftlint:disable:next optional_data_string_conversion
             let html = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
             let page = parsePage(html: html, fileName: (path as NSString).lastPathComponent)
             guard let record = Self.record(page: page, pagePath: path, layout: layout, read: read,

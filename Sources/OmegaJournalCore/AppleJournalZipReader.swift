@@ -130,6 +130,8 @@ public struct AppleJournalZipReader {
             var offset = UInt64(d.u32(at: q + 42))
             guard q + 46 + nameLen + extraLen + commentLen <= d.count else { throw AppleJournalZipError.corrupt("directory entry") }
             let nameData = d.subdata(in: (q + 46)..<(q + 46 + nameLen))
+            // A name with an invalid byte (non-UTF-8 zip tool) is kept, repaired, not dropped.
+            // swiftlint:disable:next optional_data_string_conversion
             let name = String(data: nameData, encoding: .utf8) ?? String(decoding: nameData, as: UTF8.self)
             // ZIP64 extended info (0x0001): only the fields saturated in the record follow.
             var x = q + 46 + nameLen
