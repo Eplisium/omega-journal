@@ -286,26 +286,7 @@ struct CalendarView: View {
     }
 
     private func summaryMetric(value: String, label: String, icon: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(OmegaTheme.font(.bodyLarge, .medium))
-                .foregroundColor(theme.accentColor)
-                .frame(width: OmegaTheme.scaled(24), height: OmegaTheme.scaled(24))
-                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous).fill(theme.accentColor.opacity(0.12)))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(value)
-                    .font(OmegaTheme.font(.bodyLarge, .bold, design: .rounded))
-                    .foregroundColor(theme.titleTextColor)
-                    .lineLimit(1)
-                Text(label)
-                    .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        OmegaMetricTile(value: value, label: label, icon: icon, tint: theme.accentColor, size: .compact)
     }
 
     // MARK: - Month mode
@@ -496,10 +477,7 @@ struct CalendarView: View {
                     // Weekday as the caption, the date as a one-line title
                     // ("Sunday" / "Nov 29, 2026") — "Sunday, November 29, 2026"
                     // wrapped mid-date in the fixed-width inspector.
-                    Text(heading.caption.uppercased())
-                        .font(OmegaTheme.font(.meta, .semibold))
-                        .tracking(0.8)
-                        .foregroundColor(theme.secondaryTextColor)
+                    OmegaEyebrow(verbatim: heading.caption, tracking: 0.8)
                     Text(heading.title)
                         .font(OmegaTheme.font(.heading, .bold, design: .serif))
                         .foregroundColor(theme.titleTextColor)

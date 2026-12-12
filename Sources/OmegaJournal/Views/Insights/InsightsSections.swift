@@ -161,28 +161,28 @@ struct InsightsHeroSection: View, Equatable {
     var body: some View {
         let _ = probe?.hit(.hero)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
-            ReflectionMetric(
+            OmegaMetricTile(
                 value: "\(writingDays)",
                 label: writingDays == 1 ? "Writing day" : "Writing days",
                 detail: UIInsightsCopy.writingDaysDetail(writingDays: writingDays, periodDays: periodDayCount),
                 icon: "calendar.badge.checkmark",
                 tint: theme.accentColor
             )
-            ReflectionMetric(
+            OmegaMetricTile(
                 value: wordCount.formatted(),
                 label: "Words written",
                 detail: UIInsightsCopy.wordsDetail(entryCount: entryCount, averagePerEntry: averageWordsPerEntry),
                 icon: "text.word.spacing",
                 tint: .teal
             )
-            ReflectionMetric(
+            OmegaMetricTile(
                 value: averageMood.map { "\($0.face) \($0.label)" } ?? "—",
                 label: "Average mood",
                 detail: UIInsightsCopy.moodDetail(checkIns: checkInCount),
                 icon: "face.smiling",
                 tint: theme.warningColor
             )
-            ReflectionMetric(
+            OmegaMetricTile(
                 value: bestDay.map { UIInsightsCopy.words($0.words) } ?? "—",
                 label: "Best day",
                 detail: bestDay.map { $0.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }

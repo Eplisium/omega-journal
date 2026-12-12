@@ -47,17 +47,17 @@ struct SidebarView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    section("TODAY") {
+                    section("Today") {
                         row(.today)
                     }
 
-                    disclosureSection("LIBRARY", isExpanded: $libraryExpanded) {
+                    disclosureSection("Library", isExpanded: $libraryExpanded) {
                         row(.all, badge: vm.entries.count)
                         row(.favorites, badge: vm.favoriteCount)
                         row(.thisWeek, badge: vm.entriesThisWeek)
                     }
 
-                    disclosureSection("REFLECT", isExpanded: $reflectExpanded) {
+                    disclosureSection("Reflect", isExpanded: $reflectExpanded) {
                         row(.calendar)
                         row(.map)
                         row(.insights)
@@ -72,7 +72,7 @@ struct SidebarView: View {
 
                     // Storage sits above the open-ended lists so Archive / Hidden /
                     // Trash never get pushed below the fold by a long tag list.
-                    disclosureSection("STORAGE", isExpanded: $storageExpanded) {
+                    disclosureSection("Storage", isExpanded: $storageExpanded) {
                         row(.archive, badge: vm.archivedEntries.count, dropTargetId: "archive") { ids in
                             vm.dropEntriesOnArchive(ids: ids)
                         }
@@ -81,7 +81,7 @@ struct SidebarView: View {
                         row(.trash, badge: vm.trashedEntries.count)
                     }
 
-                    disclosureSection("MOODS", isExpanded: $moodsExpanded) {
+                    disclosureSection("Moods", isExpanded: $moodsExpanded) {
                         ForEach(Mood.allCases) { mood in
                             let count = vm.moodCounts[mood] ?? 0
                             if count > 0 { row(.mood(mood), badge: count) }
@@ -218,7 +218,7 @@ struct SidebarView: View {
     // MARK: Notebooks
 
     private var notebooksSection: some View {
-        disclosureSection("NOTEBOOKS", isExpanded: $notebooksExpanded, trailing: {
+        disclosureSection("Notebooks", isExpanded: $notebooksExpanded, trailing: {
             sectionAddButton("New notebook") { journalDraft = JournalDraft(journal: nil) }
         }) {
             notebookRow(nil)
@@ -267,7 +267,7 @@ struct SidebarView: View {
     // MARK: Smart folders
 
     private var pinnedSection: some View {
-        section("PINNED") {
+        section("Pinned") {
             ForEach(vm.smartFolders.filter(\.isPinned)) { folder in
                 row(.smartFolder(folder.id), badge: vm.smartFolderCounts[folder.id] ?? 0)
                     .contextMenu { folderMenu(folder) }
@@ -287,7 +287,7 @@ struct SidebarView: View {
     }
 
     private var smartFoldersSection: some View {
-        disclosureSection("SMART FOLDERS", isExpanded: $smartExpanded, trailing: {
+        disclosureSection("Smart folders", isExpanded: $smartExpanded, trailing: {
             sectionAddButton("New smart folder") { smartFolderDraft = SmartFolder(name: "") }
         }) {
             if vm.smartFolders.isEmpty {
@@ -306,7 +306,7 @@ struct SidebarView: View {
     // MARK: Tags (nested, colored, drop targets)
 
     private var tagsSection: some View {
-        disclosureSection("TAGS", isExpanded: $tagsExpanded, trailing: {
+        disclosureSection("Tags", isExpanded: $tagsExpanded, trailing: {
             sectionAddButton("Manage tags", icon: "slider.horizontal.3") { showTagManager = true }
         }) {
             ForEach(visibleTagNodes) { node in
@@ -417,10 +417,7 @@ struct SidebarView: View {
 
     private var goalsCard: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("TODAY'S GOALS")
-                .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.secondaryTextColor)
-                .tracking(0.7)
+            OmegaEyebrow("Today's goals")
                 .padding(.horizontal, OmegaTheme.Spacing.xs)
 
             ForEach(goals.goals.filter { $0.type == .dailyWords || $0.type == .dailyEntries }) { goal in
@@ -507,10 +504,7 @@ struct SidebarView: View {
     @ViewBuilder
     private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title)
-                .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.secondaryTextColor)
-                .tracking(0.7)
+            OmegaEyebrow(verbatim: title)
                 .padding(.horizontal, OmegaTheme.Spacing.s)
                 .padding(.top, OmegaTheme.Spacing.ms)
                 .padding(.bottom, OmegaTheme.Spacing.xs)
@@ -529,10 +523,7 @@ struct SidebarView: View {
                     withAnimation(OmegaTheme.Motion.quick.animation(reduceMotion: reduceMotion)) { isExpanded.wrappedValue.toggle() }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(title)
-                            .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(theme.secondaryTextColor)
-                            .tracking(0.7)
+                        OmegaEyebrow(verbatim: title)
                         Image(systemName: "chevron.right")
                             .font(OmegaTheme.font(.meta, .bold))
                             .foregroundColor(theme.secondaryTextColor)

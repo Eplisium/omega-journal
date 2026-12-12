@@ -8,68 +8,15 @@ struct InsightSection<Content: View>: View {
     let title: String
     let subtitle: String
     @ViewBuilder let content: Content
-    private let theme = ThemeManager.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(OmegaTheme.font(.heading, .semibold, design: .serif))
-                    .foregroundColor(theme.titleTextColor)
-                Text(subtitle)
-                    .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.secondaryTextColor)
-            }
+            OmegaSectionHeader(title: title, subtitle: subtitle, style: .serif)
             content
         }
         .padding(OmegaTheme.Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .ojPanel(fill: 0.44)
-    }
-}
-
-struct ReflectionMetric: View {
-    /// Shared tile height (base points): value + label + one detail line.
-    static let minHeight: CGFloat = 78
-
-    let value: String
-    let label: String
-    let detail: String
-    let icon: String
-    let tint: Color
-    private let theme = ThemeManager.shared
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(OmegaTheme.font(.heading, .medium))
-                .foregroundColor(tint)
-                .frame(width: OmegaTheme.scaled(33), height: OmegaTheme.scaled(33))
-                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous).fill(tint.opacity(0.14)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(value)
-                    .font(OmegaTheme.font(.heading, .bold, design: .rounded))
-                    .foregroundColor(theme.titleTextColor)
-                    .lineLimit(1)
-                Text(label)
-                    .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.bodyTextColor)
-                    .lineLimit(1)
-                // One line on every tile, so the row of four keeps one height
-                // (a 2-line detail made "Words written" taller than its peers).
-                Text(detail)
-                    .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .omegaTooltip(detail)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(OmegaTheme.Spacing.ml)
-        .frame(maxWidth: .infinity, minHeight: OmegaTheme.scaled(Self.minHeight), alignment: .leading)
-        .ojPanel(fill: 0.48)
-        .accessibilityElement(children: .combine)
     }
 }
 

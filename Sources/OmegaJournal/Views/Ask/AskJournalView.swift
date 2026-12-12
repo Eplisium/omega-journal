@@ -270,9 +270,7 @@ struct AskJournalView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Answer: \(answer)")
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("SOURCES")
-                        .font(OmegaTheme.font(.meta, .semibold)).tracking(0.6)
-                        .foregroundColor(theme.secondaryTextColor)
+                    OmegaEyebrow("Sources", tracking: 0.6)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(sources) { source in sourceRow(source) }
                 }

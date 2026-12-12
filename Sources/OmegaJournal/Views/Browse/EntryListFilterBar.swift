@@ -17,10 +17,7 @@ struct FilterBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("FILTERS")
-                    .font(OmegaTheme.font(.meta, .semibold))
-                    .tracking(0.7)
-                    .foregroundColor(theme.secondaryTextColor)
+                OmegaEyebrow("Filters")
                 Spacer()
                 if vm.filter.isActive {
                     Button("Clear filters") { vm.filter = .empty }

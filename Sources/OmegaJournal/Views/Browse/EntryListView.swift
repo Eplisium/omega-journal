@@ -440,10 +440,7 @@ struct EntryListView: View {
                     .font(OmegaTheme.font(.meta))
                     .foregroundColor(theme.accentColor)
             }
-            Text(section.title.uppercased())
-                .font(OmegaTheme.font(.meta, .semibold))
-                .tracking(0.7)
-                .foregroundColor(theme.secondaryTextColor)
+            OmegaEyebrow(verbatim: section.title)
             Text("\(section.entries.count)")
                 .font(OmegaTheme.font(.meta, design: .rounded))
                 .foregroundColor(theme.secondaryTextColor.opacity(0.6))
