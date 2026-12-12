@@ -7,7 +7,7 @@ import Foundation
 /// `timeout` of each other build one prefix ("th" → This Week); after a pause
 /// the prefix restarts. Pressing the same letter again cycles through the
 /// destinations that start with it.
-public struct W2BrowseTypeSelect: Sendable {
+public struct TypeSelect: Sendable {
     public static let timeout: TimeInterval = 1.0
 
     public private(set) var buffer = ""

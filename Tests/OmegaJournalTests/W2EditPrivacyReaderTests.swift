@@ -14,11 +14,11 @@ struct W2EditPrivacyReaderTests {
 
     @Test("hidden entries reach assist only while unlocked AND opted in", .lockState)
     func hiddenRule() {
-        #expect(!W2EditAssistPrivacy.allowsHidden(unlocked: false, optedIn: false))
-        #expect(!W2EditAssistPrivacy.allowsHidden(unlocked: true, optedIn: false))
-        #expect(!W2EditAssistPrivacy.allowsHidden(unlocked: false, optedIn: true))
-        #expect(W2EditAssistPrivacy.allowsHidden(unlocked: true, optedIn: true))
-        #expect(W2EditAssistPrivacy.mayUse(isHidden: false, unlocked: false, optedIn: false))
+        #expect(!AssistPrivacy.allowsHidden(unlocked: false, optedIn: false))
+        #expect(!AssistPrivacy.allowsHidden(unlocked: true, optedIn: false))
+        #expect(!AssistPrivacy.allowsHidden(unlocked: false, optedIn: true))
+        #expect(AssistPrivacy.allowsHidden(unlocked: true, optedIn: true))
+        #expect(AssistPrivacy.mayUse(isHidden: false, unlocked: false, optedIn: false))
     }
 
     @Test("writing help refuses a hidden entry unless the rule allows it", .lockState)
@@ -72,8 +72,8 @@ struct W2EditPrivacyReaderTests {
         #expect(prompt.components(separatedBy: "<entry>").count == 2)
         #expect(prompt.components(separatedBy: "</entry>").count == 2, "the excerpt closed its block")
         #expect(prompt.hasSuffix("Question: what happened?"))
-        #expect(AskJournalPrompt.instructions.contains(W2EditAssistPrivacy.dataOnlyInstruction))
-        #expect(W2EditAssistPrivacy.defuse("a <ENTRY> b") == "a < entry> b")
+        #expect(AskJournalPrompt.instructions.contains(AssistPrivacy.dataOnlyInstruction))
+        #expect(AssistPrivacy.defuse("a <ENTRY> b") == "a < entry> b")
     }
 
     @Test("the Ask panel says which notebooks it searches", .lockState)
@@ -195,7 +195,7 @@ struct W2EditPrivacyReaderTests {
         #expect(ReadingPreferences.readerDesign(family: "", legacy: "monospaced") == .monospaced)
         #expect(ReadingPreferences.editorFontChoice(family: "mono", legacy: "serif") == .mono)
         #expect(ReadingPreferences.editorFontChoice(family: "", legacy: "serif") == .serif)
-        for width in W2EditLineWidth.allCases {
+        for width in ReadingLineWidth.allCases {
             #expect(ReadingPreferences.readerTextWidth(lineWidth: width.rawValue, legacyMaxWidth: 900)
                     == ReadingPreferences.editorTextWidth(lineWidth: width.rawValue, legacyColumn: 0, legacyMaxWidth: 900))
         }
@@ -204,7 +204,7 @@ struct W2EditPrivacyReaderTests {
         #expect(ReadingPreferences.editorTextWidth(lineWidth: "", legacyColumn: 0, legacyMaxWidth: 760)
                 == ReadingPreferences.readerTextWidth(lineWidth: "", legacyMaxWidth: 760))
         #expect(ReadingPreferences.readerFrameWidth(lineWidth: "", legacyMaxWidth: 760) == 760)
-        #expect(abs(W2EditTextColumn.textScale(editorFontSize: 16) - 1) < 0.0001)
+        #expect(abs(ReadingTextColumn.textScale(editorFontSize: 16) - 1) < 0.0001)
     }
 
     @Test("the reader's text scale follows the editor's text size")
@@ -296,7 +296,7 @@ extension DataSafetyTests {
                 // `@Sendable`: `run` starts the job on the task's executor (off the main
                 // actor on Swift 6.3), and a closure that inherits this suite's
                 // @MainActor isolation traps on its runtime isolation check there.
-                try await W2EditCancellableRecognition.run { @Sendable (_: @escaping @Sendable (Result<String, Error>) -> Void) in
+                try await CancellableRecognition.run { @Sendable (_: @escaping @Sendable (Result<String, Error>) -> Void) in
                     // Never finishes on its own.
                     probe.lock.withLock { probe.started = true }
                     return { @Sendable in probe.lock.withLock { probe.cancelled = true } }
@@ -313,7 +313,7 @@ extension DataSafetyTests {
 
         @Test("a finished job delivers its result once")
         func deliversOnce() async throws {
-            let value = try await W2EditCancellableRecognition.run { finish in
+            let value = try await CancellableRecognition.run { finish in
                 finish(.success("first"))
                 finish(.success("second"))
                 return {}
@@ -329,7 +329,7 @@ extension DataSafetyTests {
                     probe.url = url
                     probe.existedWhileRunning = FileManager.default.fileExists(atPath: url.path)
                 }
-                return try await W2EditCancellableRecognition.run { @Sendable (_: @escaping @Sendable (Result<String, Error>) -> Void) in
+                return try await CancellableRecognition.run { @Sendable (_: @escaping @Sendable (Result<String, Error>) -> Void) in
                     { @Sendable in probe.lock.withLock { probe.cancelled = true } }
                 }
             }, checksAccess: false)

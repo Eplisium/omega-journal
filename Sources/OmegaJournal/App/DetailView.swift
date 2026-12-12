@@ -111,14 +111,14 @@ struct DetailView: View {
 
                 // Quick actions
                 HStack(spacing: 10) {
-                    quickAction("square.and.pencil", "New Entry", W2ShellShortcutMap.display(for: .newEntry)) { vm.createEntry() }
-                    quickAction("doc.badge.plus", "Template", W2ShellShortcutMap.display(for: .newFromTemplate)) {
+                    quickAction("square.and.pencil", "New Entry", ShortcutMap.display(for: .newEntry)) { vm.createEntry() }
+                    quickAction("doc.badge.plus", "Template", ShortcutMap.display(for: .newFromTemplate)) {
                         // This window only (a broadcast opened the picker in every window).
                         vm.windowRequests.send(.templatePicker)
                     }
-                    quickAction("command", "Commands", W2ShellShortcutMap.display(for: .commandPalette)) { vm.showCommandPalette = true }
+                    quickAction("command", "Commands", ShortcutMap.display(for: .commandPalette)) { vm.showCommandPalette = true }
                         .w2ShellTip(W2ShellCommandPaletteTip(), arrowEdge: .top)
-                    quickAction("calendar", "Calendar", W2ShellShortcutMap.display(for: .showCalendar)) { selection = .calendar }
+                    quickAction("calendar", "Calendar", ShortcutMap.display(for: .showCalendar)) { selection = .calendar }
                 }
 
                 // At most one tip a day (TipKit display frequency), each shown once.

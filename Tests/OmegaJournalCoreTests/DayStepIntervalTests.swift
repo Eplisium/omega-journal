@@ -64,8 +64,8 @@ struct DayStepIntervalTests {
         let now = Self.at(2019, 9, 8, 12)
         let tomorrowEarly = Self.at(2019, 9, 9, 0, 30)
         let time = tomorrowEarly.formatted(Date.FormatStyle(locale: c.locale!, calendar: c, timeZone: c.timeZone).hour().minute())
-        #expect(UIRowMetaFormat.dateText(for: tomorrowEarly, now: now, calendar: c, locale: c.locale!) != time)
-        #expect(UIRowMetaFormat.dateText(for: Self.at(2019, 9, 8, 23, 30), now: now, calendar: c, locale: c.locale!)
+        #expect(RowMetaFormat.dateText(for: tomorrowEarly, now: now, calendar: c, locale: c.locale!) != time)
+        #expect(RowMetaFormat.dateText(for: Self.at(2019, 9, 8, 23, 30), now: now, calendar: c, locale: c.locale!)
                 == Self.at(2019, 9, 8, 23, 30).formatted(Date.FormatStyle(locale: c.locale!, calendar: c, timeZone: c.timeZone).hour().minute()))
     }
 

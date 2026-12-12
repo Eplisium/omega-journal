@@ -10,7 +10,7 @@ import Foundation
 /// tap gesture that fires on every click and route it by the event's click
 /// count: the first click selects at once, the second click of a
 /// double-click opens the editor (the entry is already selected by then).
-public enum W2BrowseRowClick: Equatable, Sendable {
+public enum RowClickRouting: Equatable, Sendable {
     case select
     case toggleBulk
     case edit
@@ -19,7 +19,7 @@ public enum W2BrowseRowClick: Equatable, Sendable {
     /// - Parameters:
     ///   - clickCount: `NSEvent.clickCount` of the click (1, 2, 3…); 0 or
     ///     unknown (keyboard/accessibility activation) counts as a single click.
-    public static func action(clickCount: Int, isBulkSelecting: Bool, isTrash: Bool) -> W2BrowseRowClick {
+    public static func action(clickCount: Int, isBulkSelecting: Bool, isTrash: Bool) -> RowClickRouting {
         // In bulk mode every click toggles — rapid on/off clicks must not be
         // swallowed as a "double-click".
         if isBulkSelecting { return .toggleBulk }

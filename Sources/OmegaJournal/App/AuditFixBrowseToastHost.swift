@@ -55,7 +55,7 @@ struct WindowToastHost: ViewModifier {
                 ZStack(alignment: .top) {
                     if stack.isFrontmost(hostID, owner: owner), let toast = vm.toast {
                         ToastView(toast: toast,
-                                  undoShortcutActive: W2ShellToastAnnouncement.undoShortcutActive(
+                                  undoShortcutActive: ToastAnnouncement.undoShortcutActive(
                                       hasAction: toast.actionLabel != nil, isEditing: vm.isEditing,
                                       paletteOpen: vm.showCommandPalette)) { Self.handleAction(toast, vm: vm) }
                             .padding(.top, 14)
@@ -76,7 +76,7 @@ struct WindowToastHost: ViewModifier {
 
     /// Text VoiceOver speaks for a toast.
     static func announcement(for toast: JournalViewModel.Toast) -> String {
-        W2ShellToastAnnouncement.text(message: toast.message, actionLabel: toast.actionLabel, isError: toast.isError)
+        ToastAnnouncement.text(message: toast.message, actionLabel: toast.actionLabel, isError: toast.isError)
     }
 
     static func announce(_ toast: JournalViewModel.Toast) {

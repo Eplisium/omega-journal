@@ -7,7 +7,7 @@ import Foundation
 /// Markdown body — the palette showed "- [ ] Call mom - [x] Water the plants".
 /// Falls back to the raw body when a term only occurs in Markdown syntax
 /// (e.g. searching "[x]"), so a matching entry never loses its snippet.
-public enum W2BrowseSnippet {
+public enum PlainSearchSnippet {
     public static func forRecord(_ record: SearchQuery.Record, terms: [String], hiddenLocked: Bool,
                                  radius: Int = 56) -> SearchSnippet? {
         if record.isHidden && hiddenLocked { return nil }

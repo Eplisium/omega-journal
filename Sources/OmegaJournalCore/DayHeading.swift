@@ -6,7 +6,7 @@ import Foundation
 /// caption and a short date as the title ("SUNDAY" / "Nov 29, 2026"). The old
 /// one-line "Sunday, November 29, 2026" wrapped mid-date in the fixed-width
 /// inspector. The full date stays the accessibility label.
-public struct W2BrowseDayHeading: Equatable, Sendable {
+public struct DayHeading: Equatable, Sendable {
     public let caption: String
     public let title: String
 

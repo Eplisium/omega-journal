@@ -8,7 +8,7 @@ import Foundation
 // command acts on exactly one window (it used to be a NotificationCenter
 // broadcast that every window obeyed: Pin toggled twice with two windows).
 
-public struct W2ShellEntryCommandState: Equatable, Sendable {
+public struct EntryCommandState: Equatable, Sendable {
     /// An entry is selected (in a journal window) or shown (in an entry window).
     public var hasEntry: Bool
     public var isTrashed: Bool
@@ -39,11 +39,11 @@ public struct W2ShellEntryCommandState: Equatable, Sendable {
     }
 
     /// No window focused (Settings, the Quick Capture popover, no window).
-    public static let none = W2ShellEntryCommandState()
+    public static let none = EntryCommandState()
 
     private var actionableEntry: Bool { hasEntry && !isTrashed }
 
-    public func title(for id: W2ShellMenuCommandID) -> String {
+    public func title(for id: MenuCommandID) -> String {
         switch id {
         case .newEntry: "New Entry"
         case .newFromTemplate: "New from Template…"
@@ -90,7 +90,7 @@ public struct W2ShellEntryCommandState: Equatable, Sendable {
 
     /// Whether the command can run in this window right now. App-wide
     /// commands (New Entry, Today, Lock…) are decided by `isAppWide` instead.
-    public func isEnabled(_ id: W2ShellMenuCommandID) -> Bool {
+    public func isEnabled(_ id: MenuCommandID) -> Bool {
         switch id {
         case .newEntry, .newFromTemplate, .newFromPrompt, .importEntries,
              .showToday, .showJournal, .showCalendar, .showInsights, .lockHiddenEntries:
@@ -131,7 +131,7 @@ public struct W2ShellEntryCommandState: Equatable, Sendable {
     /// Commands that still make sense with no journal window focused (the
     /// Settings window or Quick Capture popover is key): they go to the most
     /// recently used journal window.
-    public static func isAppWide(_ id: W2ShellMenuCommandID) -> Bool {
+    public static func isAppWide(_ id: MenuCommandID) -> Bool {
         switch id {
         case .newEntry, .newFromTemplate, .newFromPrompt, .importEntries,
              .showToday, .showJournal, .showCalendar, .showInsights, .lockHiddenEntries:
@@ -147,7 +147,7 @@ public struct W2ShellEntryCommandState: Equatable, Sendable {
 /// What a journal window calls itself in the title bar, the Window menu and
 /// Mission Control. A locked hidden entry is "Hidden entry"; while App Lock is
 /// on, no entry title is exposed at all.
-public struct W2ShellWindowTitle: Equatable, Sendable {
+public struct WindowTitleFormat: Equatable, Sendable {
     public var title: String
     public var subtitle: String
 
@@ -165,10 +165,10 @@ public struct W2ShellWindowTitle: Equatable, Sendable {
     ///   - entryIsHidden / hiddenLocked: masks a hidden entry's title.
     ///   - appLocked: App Lock is covering the window.
     public static func compute(section: String?, entryTitle: String?, entryIsHidden: Bool,
-                               hiddenLocked: Bool, isEditing: Bool, appLocked: Bool) -> W2ShellWindowTitle {
-        if appLocked { return W2ShellWindowTitle(title: appName, subtitle: "Locked") }
+                               hiddenLocked: Bool, isEditing: Bool, appLocked: Bool) -> WindowTitleFormat {
+        if appLocked { return WindowTitleFormat(title: appName, subtitle: "Locked") }
         let sectionTitle = (section?.isEmpty == false) ? section! : appName
-        guard let entryTitle else { return W2ShellWindowTitle(title: sectionTitle, subtitle: "") }
+        guard let entryTitle else { return WindowTitleFormat(title: sectionTitle, subtitle: "") }
         let shown: String
         if entryIsHidden && hiddenLocked {
             shown = hiddenEntryTitle
@@ -177,6 +177,6 @@ public struct W2ShellWindowTitle: Equatable, Sendable {
             shown = trimmed.isEmpty ? "Untitled" : trimmed
         }
         let subtitle = isEditing ? "Editing · \(sectionTitle)" : sectionTitle
-        return W2ShellWindowTitle(title: shown, subtitle: subtitle)
+        return WindowTitleFormat(title: shown, subtitle: subtitle)
     }
 }

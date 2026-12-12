@@ -6,7 +6,7 @@ import Foundation
 // every entry. Now the backlinks list appears only when something links here,
 // and unlinked mentions surface as one quiet link only when there are some.
 
-public struct UIBacklinksPresentation: Equatable, Sendable {
+public struct BacklinksPresentation: Equatable, Sendable {
     /// Show the "Linked from" list.
     public let showsLinkedFrom: Bool
     /// Heading for the list, e.g. "Linked from 3 entries".

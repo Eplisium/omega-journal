@@ -581,8 +581,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
             let removed = affectedCharRange.length > 0 && NSMaxRange(affectedCharRange) <= ns.length
                 ? ns.substring(with: affectedCharRange) : ""
             noteEdit(range: affectedCharRange, replacementLength: (replacementString as NSString?)?.length ?? 0,
-                     fenceSensitive: W2EditFenceScan.hasFenceCharacter(removed)
-                        || W2EditFenceScan.hasFenceCharacter(replacementString ?? ""))
+                     fenceSensitive: FenceScan.hasFenceCharacter(removed)
+                        || FenceScan.hasFenceCharacter(replacementString ?? ""))
             return true
         }
 
@@ -617,13 +617,13 @@ struct MarkdownTextEditor: NSViewRepresentable {
             var ranges = lastCodeRanges
             for e in pendingEdits {
                 if let last = ranges.last, NSMaxRange(last) == textLen, e.loc + e.oldLen >= last.location { return nil }
-                guard let moved = W2EditFenceScan.shift(ranges, editAt: e.loc, oldLength: e.oldLen,
+                guard let moved = FenceScan.shift(ranges, editAt: e.loc, oldLength: e.oldLen,
                                                         newLength: e.newLen) else { return nil }
                 ranges = moved
                 textLen += e.newLen - e.oldLen
             }
             guard textLen == ns.length else { return nil }
-            if W2EditFenceScan.hasFenceCharacter(ns.substring(with: ns.lineRange(for: dirty))) { return nil }
+            if FenceScan.hasFenceCharacter(ns.substring(with: ns.lineRange(for: dirty))) { return nil }
             return ranges
         }
 

@@ -11,7 +11,7 @@ import Foundation
 // twice: its shape (`photos/<one safe name>`) and where it really lands on disk
 // (inside the export's `photos/` folder after resolving symlinks).
 
-public enum MASSandboxDayOneImport {
+public enum DayOneSandboxImport {
     public static let photosFolderName = "photos"
 
     /// What to do about photos for the picked file or folder.

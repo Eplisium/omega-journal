@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// keeps the app (and the item) running. Reads the setting directly —
     /// never through an observed App property (see `QuickCapturePresence`).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        W2ShellLifecyclePolicy.terminatesAfterLastWindowClosed(
+        AppLifecyclePolicy.terminatesAfterLastWindowClosed(
             quickCaptureInMenuBar: QuickCapturePresence.read(.standard))
     }
 

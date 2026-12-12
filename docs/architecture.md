@@ -124,7 +124,7 @@ read-only with an explanation.
 - The only networking code the app owns is the update check: direct channel only, off by
   default, one ephemeral HTTPS GET to the GitHub Releases API at most daily, state in
   UserDefaults. The pure parts (semver, JSON, trusted hosts, schedule) are in
-  `OmegaJournalCore/W2EngUpdatePolicy.swift` and tested without a network. MapKit (the Map
+  `OmegaJournalCore/UpdatePolicy.swift` and tested without a network. MapKit (the Map
   and Add context's place lookup) talks to Apple. No journal content leaves the Mac unless
   the user exports, shares or prints. `packaging/PrivacyInfo.xcprivacy` declares no
   tracking and no collected data.

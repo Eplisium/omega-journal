@@ -15,15 +15,15 @@ struct SpotlightSafetyTests {
     func failedReadPurges() async {
         let indexer = SpotlightIndexer(purgeStore: SpotlightMemoryPurgeStore())
         indexer.enabledOverride = true
-        var calls: [W2EditSpotlightDiff] = []
+        var calls: [SpotlightDiff] = []
         indexer.applyOverride = { calls.append($0) }
         await indexer.reindexNow { [self.candidate("a")] }
         await indexer.reindexNow { nil }
         #expect(calls.count == 2)
-        #expect(calls.last == W2EditSpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
+        #expect(calls.last == SpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
         #expect(indexer.indexed == nil)
         await indexer.reindexNow { [self.candidate("a", hidden: true)] }
-        #expect(calls.last == W2EditSpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
+        #expect(calls.last == SpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
         #expect(indexer.indexed == [:])
     }
 
@@ -31,7 +31,7 @@ struct SpotlightSafetyTests {
     func failedApplyRetries() async {
         let indexer = SpotlightIndexer(purgeStore: SpotlightMemoryPurgeStore())
         indexer.enabledOverride = true
-        var calls: [W2EditSpotlightDiff] = []
+        var calls: [SpotlightDiff] = []
         var fail = true
         indexer.throwingApplyOverride = { diff in
             calls.append(diff)
@@ -51,7 +51,7 @@ struct SpotlightSafetyTests {
         let indexer = SpotlightIndexer(purgeStore: SpotlightMemoryPurgeStore())
         indexer.enabledOverride = true
         let gate = SpotlightTestGate()
-        var calls: [W2EditSpotlightDiff] = []
+        var calls: [SpotlightDiff] = []
         indexer.applyOverride = { diff in
             calls.append(diff)
             if !diff.upserts.isEmpty { await gate.pause() }
@@ -64,7 +64,7 @@ struct SpotlightSafetyTests {
         await first.value
         await indexer.waitForOperations()
         #expect(calls.count == 2)
-        #expect(calls.last == W2EditSpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
+        #expect(calls.last == SpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
         #expect(indexer.indexed == nil)
     }
 
@@ -74,7 +74,7 @@ struct SpotlightSafetyTests {
         indexer.enabledOverride = true
         indexer.delay = .seconds(3600)
         let gate = SpotlightTestGate()
-        var calls: [W2EditSpotlightDiff] = []
+        var calls: [SpotlightDiff] = []
         indexer.applyOverride = { diff in
             calls.append(diff)
             if !diff.upserts.isEmpty { await gate.pause() }
@@ -86,7 +86,7 @@ struct SpotlightSafetyTests {
         await first.value
         await indexer.waitForOperations()
         #expect(calls.count == 2)
-        #expect(calls.last == W2EditSpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
+        #expect(calls.last == SpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
         await indexer.reindexNow { [self.candidate("a", hidden: !trashed, trashed: trashed)] }
         #expect(indexer.indexed == [:])
         indexer.removeAll() // cancel the long debounce; the fake handles the purge
@@ -201,7 +201,7 @@ struct SpotlightSafetyTests {
     @Test("A pending failed purge blocks new index writes")
     func failedPurgeBlocksIndexing() async {
         let store = SpotlightMemoryPurgeStore()
-        var calls: [W2EditSpotlightDiff] = []
+        var calls: [SpotlightDiff] = []
         let indexer = SpotlightIndexer(purgeStore: store, apply: { diff in
             calls.append(diff)
             throw Failure.platform

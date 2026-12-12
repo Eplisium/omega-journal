@@ -55,7 +55,7 @@ struct BacklinksPanel: View {
     private var hasTitle: Bool { !entry.title.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        let presentation = UIBacklinksPresentation(backlinkCount: backlinks.count,
+        let presentation = BacklinksPresentation(backlinkCount: backlinks.count,
                                                    mentionCount: mentions?.count, hasTitle: hasTitle)
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.s) {
             Divider().opacity(0.15)
@@ -104,7 +104,7 @@ struct BacklinksPanel: View {
     }
 
     /// One quiet line: the mentions link (only when there are some) and Graph.
-    private func footer(_ presentation: UIBacklinksPresentation) -> some View {
+    private func footer(_ presentation: BacklinksPresentation) -> some View {
         HStack(spacing: OmegaTheme.Spacing.m) {
             if let title = presentation.mentionsLinkTitle {
                 Button {

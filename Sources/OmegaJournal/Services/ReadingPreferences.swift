@@ -69,41 +69,41 @@ enum ReadingPreferences {
     /// Reader body font design: the shared family when chosen, else the
     /// older reader-only setting.
     static func readerDesign(family: String, legacy: String) -> Font.Design {
-        W2EditTextFamily(rawValue: family)?.readerDesign ?? fontDesign(from: legacy)
+        ReadingTextFamily(rawValue: family)?.readerDesign ?? fontDesign(from: legacy)
     }
 
     /// Editor body font: the shared family when chosen, else the older
     /// editor-only setting.
     static func editorFontChoice(family: String, legacy: String) -> EditorFontChoice {
-        W2EditTextFamily(rawValue: family)?.editorChoice ?? EditorFontChoice(rawValue: legacy) ?? .system
+        ReadingTextFamily(rawValue: family)?.editorChoice ?? EditorFontChoice(rawValue: legacy) ?? .system
     }
 
     /// Width of the text itself (points) in the reader.
     static func readerTextWidth(lineWidth: String, legacyMaxWidth: Double) -> Double {
-        if let w = W2EditLineWidth(rawValue: lineWidth) { return w.textWidth }
-        return clampedWidth(legacyMaxWidth) - 2 * W2EditTextColumn.edgeInset
+        if let w = ReadingLineWidth(rawValue: lineWidth) { return w.textWidth }
+        return clampedWidth(legacyMaxWidth) - 2 * ReadingTextColumn.edgeInset
     }
 
     /// The reader frame (text + its side insets).
     static func readerFrameWidth(lineWidth: String, legacyMaxWidth: Double) -> Double {
-        readerTextWidth(lineWidth: lineWidth, legacyMaxWidth: legacyMaxWidth) + 2 * W2EditTextColumn.edgeInset
+        readerTextWidth(lineWidth: lineWidth, legacyMaxWidth: legacyMaxWidth) + 2 * ReadingTextColumn.edgeInset
     }
 
     /// Width of the text itself in the editor. A chosen shared width wins;
     /// else the editor's own column setting; else ("fill") the reader's
     /// width, so switching Read ↔ Edit keeps the text where it was.
     static func editorTextWidth(lineWidth: String, legacyColumn: Double, legacyMaxWidth: Double) -> Double {
-        if let w = W2EditLineWidth(rawValue: lineWidth) { return w.textWidth }
+        if let w = ReadingLineWidth(rawValue: lineWidth) { return w.textWidth }
         let col = WritingFocusLogic.clampedColumnWidth(legacyColumn)
         if col > 0 { return col }
         return readerTextWidth(lineWidth: "", legacyMaxWidth: legacyMaxWidth)
     }
 }
 
-// `W2EditTextFamily`, `W2EditLineWidth` and `W2EditTextColumn` are pure and
+// `ReadingTextFamily`, `ReadingLineWidth` and `ReadingTextColumn` are pure and
 // live in OmegaJournalCore (TextColumnPreferences.swift); only the SwiftUI
 // font design stays in the app target.
-extension W2EditTextFamily {
+extension ReadingTextFamily {
     var readerDesign: Font.Design {
         switch self {
         case .newYork: .serif

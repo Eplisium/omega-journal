@@ -33,7 +33,7 @@ struct W1IntegrationWiringTests {
     func moodFaces() {
         #expect(Mood.bad.emoji == "🙁")
         for m in Mood.allCases { #expect(m.emoji == m.face) }
-        #expect(ReviewGenerator.moodEmoji.dropFirst().elementsEqual(UIMoodGlyph.faces))
+        #expect(ReviewGenerator.moodEmoji.dropFirst().elementsEqual(MoodGlyph.faces))
     }
 
     @Test("a body that isn't valid UTF-8 is reported unreadable, not shown with replacement characters")

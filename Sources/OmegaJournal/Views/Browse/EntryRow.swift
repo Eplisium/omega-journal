@@ -161,7 +161,7 @@ struct EntryRow: View {
                 .lineLimit(1)
             Spacer(minLength: 2)
             if density == .compact {
-                Text(UIRowMetaFormat.dateText(for: entry.createdAt))
+                Text(RowMetaFormat.dateText(for: entry.createdAt))
                     .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor.opacity(0.8))
                     // The title truncates instead; the date never wraps.
                     .lineLimit(1).fixedSize()
@@ -222,7 +222,7 @@ struct EntryRow: View {
                 .lineLimit(1)
                 .fixedSize()
             if candidate.showsWordCount {
-                Text("· \(UIRowMetaFormat.wordCountText(entry.wordCount))")
+                Text("· \(RowMetaFormat.wordCountText(entry.wordCount))")
                     .font(OmegaTheme.font(.meta))
                     .foregroundStyle(theme.secondaryTextColor.opacity(0.6))
                     .lineLimit(1)
@@ -239,8 +239,8 @@ struct EntryRow: View {
     func metaDateText(_ style: RowsMetaLayout.DateStyle) -> String {
         if isTrash { return trashLabel }
         switch style {
-        case .dateAndTime: return UIRowMetaFormat.dateText(for: entry.createdAt, includeTime: true)
-        case .dateOnly: return UIRowMetaFormat.dateText(for: entry.createdAt)
+        case .dateAndTime: return RowMetaFormat.dateText(for: entry.createdAt, includeTime: true)
+        case .dateOnly: return RowMetaFormat.dateText(for: entry.createdAt)
         }
     }
 
@@ -301,7 +301,7 @@ struct EntryRow: View {
     }
 
     func handleClick(clickCount: Int) {
-        switch W2BrowseRowClick.action(clickCount: clickCount, isBulkSelecting: isBulkSelecting, isTrash: isTrash) {
+        switch RowClickRouting.action(clickCount: clickCount, isBulkSelecting: isBulkSelecting, isTrash: isTrash) {
         case .toggleBulk: vm.toggleBulkSelection(entry.id)
         // Clicking never deselects: the selection stays put so the reader
         // pane doesn't vanish on an accidental re-click.

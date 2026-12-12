@@ -127,7 +127,7 @@ struct CalendarDayInspector: View {
         let mood = CalendarMonthSnapshot.averageMood(entries)
         let metrics = ReflectionDayMetrics.summary(entryCount: entries.count, words: words, readingMinutes: readingMinutes)
         let dateTitle = selectedDay.formatted(date: .complete, time: .omitted)
-        let heading = W2BrowseDayHeading(date: selectedDay, calendar: calendar)
+        let heading = DayHeading(date: selectedDay, calendar: calendar)
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 10) {

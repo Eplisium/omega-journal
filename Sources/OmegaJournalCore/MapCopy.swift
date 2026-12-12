@@ -1,7 +1,7 @@
 import Foundation
 
 /// Map workspace copy (pure, testable).
-public enum W2BrowseMapCopy {
+public enum MapCopy {
     public static let emptyTitle = "Add a place to an entry to see it here"
 
     /// Explains how places reach the map; names entries that have a place

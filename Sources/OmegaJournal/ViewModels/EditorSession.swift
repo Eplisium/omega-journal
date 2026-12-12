@@ -108,7 +108,7 @@ final class EditorSession {
     func isDiscardableDraftContent(_ entry: JournalEntry) -> Bool {
         if Self.isBlank(entry) { return true }
         guard let auto = autoContextDraft, auto.id == entry.id else { return false }
-        return W2EditDraftRules.isAutoContextOnly(
+        return DraftRules.isAutoContextOnly(
             title: entry.title, body: entry.body, tags: entry.tags,
             moodIsDefault: entry.mood == .neutral, hasAttachments: !entry.attachments.isEmpty,
             autoContextBody: auto.body)

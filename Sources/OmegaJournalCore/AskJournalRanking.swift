@@ -171,7 +171,7 @@ public enum AskJournalPrompt {
         with its number in square brackets, like [1] or [2]. If the excerpts don't answer the question, \
         say that you couldn't find it in the journal. Keep it brief, warm and plain: at most four sentences. \
         Never invent events, people or dates. \
-        \(W2EditAssistPrivacy.dataOnlyInstruction)
+        \(AssistPrivacy.dataOnlyInstruction)
         """
 
     /// Each excerpt sits in its own `<entry>` block (journal text is data,
@@ -181,7 +181,7 @@ public enum AskJournalPrompt {
         var out = "Journal excerpts:\n"
         for s in sources {
             let body = "[\(s.number)] \(s.title) — \(dateText(s.createdAt))\n\(s.excerpt)"
-            out += "\n" + W2EditAssistPrivacy.entryBlock(body) + "\n"
+            out += "\n" + AssistPrivacy.entryBlock(body) + "\n"
         }
         out += "\nQuestion: \(AssistResponseParser.oneLine(question))"
         return out

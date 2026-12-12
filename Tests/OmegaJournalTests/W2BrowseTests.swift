@@ -9,7 +9,7 @@ import OmegaJournalCore
 
 @Suite("W2 browse · row click routing")
 struct W2BrowseRowClickTests {
-    typealias C = W2BrowseRowClick
+    typealias C = RowClickRouting
 
     @Test("the first click selects at once; the second opens the editor")
     func singleThenDouble() {
@@ -218,7 +218,7 @@ struct W2BrowseSurfaceCopyTests {
     @Test("day inspector heading: weekday caption + a short one-line date")
     func dayHeading() {
         let date = Self.utc.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12))!
-        let h = W2BrowseDayHeading(date: date, calendar: Self.utc, locale: Locale(identifier: "en_US"))
+        let h = DayHeading(date: date, calendar: Self.utc, locale: Locale(identifier: "en_US"))
         #expect(h.caption == "Sunday")
         #expect(h.title == "Nov 29, 2026")
         // The old single line was "Sunday, November 29, 2026" (wrapped mid-date).
@@ -230,13 +230,13 @@ struct W2BrowseSurfaceCopyTests {
         let cal = Self.utc
         func day(_ d: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 11, day: d, hour: 9))! }
         // Week of Sun Nov 1: days 2 (avg 4) and 3 (avg 2) → 3. Week of Nov 8: day 10 (5) → 5.
-        let weeks = W2BrowseMoodSeries.weekly([(day(10), 5), (day(2), 4), (day(3), 2)], calendar: cal)
+        let weeks = MoodSeries.weekly([(day(10), 5), (day(2), 4), (day(3), 2)], calendar: cal)
         #expect(weeks.count == 2)
         #expect(weeks[0].start == cal.date(from: DateComponents(year: 2026, month: 11, day: 1))!)
         #expect(weeks[0].average == 3)
         #expect(weeks[0].days == 2)
         #expect(weeks[1].average == 5)
-        #expect(W2BrowseMoodSeries.weekly([], calendar: cal).isEmpty)
+        #expect(MoodSeries.weekly([], calendar: cal).isEmpty)
     }
 
     @Test("mood series has a spoken summary for VoiceOver")
@@ -244,25 +244,25 @@ struct W2BrowseSurfaceCopyTests {
         let cal = Self.utc
         let d1 = cal.date(from: DateComponents(year: 2026, month: 11, day: 2))!
         let d2 = cal.date(from: DateComponents(year: 2026, month: 11, day: 16))!
-        let weeks = W2BrowseMoodSeries.weekly([(d1, 3), (d2, 4.4)], calendar: cal)
+        let weeks = MoodSeries.weekly([(d1, 3), (d2, 4.4)], calendar: cal)
         let label: (Int) -> String = { ["", "Awful", "Bad", "Okay", "Good", "Great"][$0] }
-        #expect(W2BrowseMoodSeries.summary(weeks, label: label) == "Mood over time: weekly average from Okay to Good across 2 weeks.")
-        #expect(W2BrowseMoodSeries.summary([], label: label) == "No mood check-ins in this period.")
+        #expect(MoodSeries.summary(weeks, label: label) == "Mood over time: weekly average from Okay to Good across 2 weeks.")
+        #expect(MoodSeries.summary([], label: label) == "No mood check-ins in this period.")
     }
 
     @Test("words-written detail fits one tile line")
     func wordsDetailShort() {
-        let s = UIInsightsCopy.wordsDetail(entryCount: 9, averagePerEntry: 16, locale: Locale(identifier: "en_US"))
+        let s = InsightsCopy.wordsDetail(entryCount: 9, averagePerEntry: 16, locale: Locale(identifier: "en_US"))
         #expect(s == "9 entries · ~16 each")
         #expect(s.count <= 24)
     }
 
     @Test("map empty state explains how places get there")
     func mapEmpty() {
-        #expect(W2BrowseMapCopy.emptyTitle == "Add a place to an entry to see it here")
-        #expect(W2BrowseMapCopy.emptyMessage(namedOnly: 0).contains("Add context"))
-        #expect(W2BrowseMapCopy.emptyMessage(namedOnly: 1).hasPrefix("1 entry names a place"))
-        #expect(W2BrowseMapCopy.emptyMessage(namedOnly: 3).hasPrefix("3 entries name a place"))
+        #expect(MapCopy.emptyTitle == "Add a place to an entry to see it here")
+        #expect(MapCopy.emptyMessage(namedOnly: 0).contains("Add context"))
+        #expect(MapCopy.emptyMessage(namedOnly: 1).hasPrefix("1 entry names a place"))
+        #expect(MapCopy.emptyMessage(namedOnly: 3).hasPrefix("3 entries name a place"))
     }
 }
 
@@ -274,16 +274,16 @@ struct W2BrowseTypeSelectTests {
 
     @Test("typing a prefix jumps to the first match")
     func prefix() {
-        var t = W2BrowseTypeSelect()
+        var t = TypeSelect()
         #expect(t.type("c", at: 0, titles: titles, current: 0) == 4)
-        var u = W2BrowseTypeSelect()
+        var u = TypeSelect()
         #expect(u.type("t", at: 0, titles: titles, current: nil) == 0)
         #expect(u.type("h", at: 0.2, titles: titles, current: 0) == 3) // "th" → This Week
     }
 
     @Test("repeating a letter cycles through matches")
     func cycles() {
-        var t = W2BrowseTypeSelect()
+        var t = TypeSelect()
         let a = t.type("t", at: 0, titles: titles, current: nil)!
         let b = t.type("t", at: 0.3, titles: titles, current: a)!
         let c = t.type("t", at: 0.6, titles: titles, current: b)!
@@ -293,12 +293,12 @@ struct W2BrowseTypeSelectTests {
 
     @Test("a pause restarts the prefix; tags match without '#'; case/diacritics folded")
     func resetAndFold() {
-        var t = W2BrowseTypeSelect()
+        var t = TypeSelect()
         #expect(t.type("m", at: 0, titles: titles, current: nil) == 6)
         #expect(t.type("I", at: 5, titles: titles, current: 6) == 5)
-        var u = W2BrowseTypeSelect()
+        var u = TypeSelect()
         #expect(u.type("tra", at: 0, titles: titles, current: nil) == 7)
-        var v = W2BrowseTypeSelect()
+        var v = TypeSelect()
         #expect(v.type("é", at: 0, titles: ["Écrire", "Map"], current: nil) == 0)
         #expect(v.type("z", at: 3, titles: titles, current: nil) == nil)
     }
@@ -336,23 +336,23 @@ struct W2BrowseTokenTests {
 
     @Test("prominent buttons go opaque in an inactive window, only when prominent")
     func inactiveSolid() {
-        #expect(W2BrowseProminentContrast.usesSolidFill(windowIsActive: false, isProminent: true))
-        #expect(!W2BrowseProminentContrast.usesSolidFill(windowIsActive: true, isProminent: true))
-        #expect(!W2BrowseProminentContrast.usesSolidFill(windowIsActive: false, isProminent: false))
+        #expect(ProminentButtonContrast.usesSolidFill(windowIsActive: false, isProminent: true))
+        #expect(!ProminentButtonContrast.usesSolidFill(windowIsActive: true, isProminent: true))
+        #expect(!ProminentButtonContrast.usesSolidFill(windowIsActive: false, isProminent: false))
     }
 
     @Test("every preset's prominent label keeps ≥ 4.5:1 on its opaque accent")
     func presetContrast() throws {
         for preset in ThemePresets.all {
             let accent = try #require(ThemeRGB(hex: preset.accent))
-            #expect(W2BrowseProminentContrast.ratio(accent: accent) >= ContrastChecker.minimumBodyRatio,
+            #expect(ProminentButtonContrast.ratio(accent: accent) >= ContrastChecker.minimumBodyRatio,
                     "\(preset.name) accent \(preset.accent)")
         }
         // The bug: white label on the inactive grey glass (~#d4d4d4) on Paper.
         let paperAccent = try #require(ThemeRGB(hex: "#6b3fd6"))
         #expect(ContrastChecker.ratio(.white, try #require(ThemeRGB(hex: "#d4d4d4"))) < 2)
-        #expect(W2BrowseProminentContrast.label(on: paperAccent) == ThemeRGB.white)
-        #expect(W2BrowseProminentContrast.ratio(accent: paperAccent) >= 4.5)
+        #expect(ProminentButtonContrast.label(on: paperAccent) == ThemeRGB.white)
+        #expect(ProminentButtonContrast.ratio(accent: paperAccent) >= 4.5)
     }
 }
 
@@ -368,7 +368,7 @@ struct W2BrowseSnippetTests {
     @Test("snippets come from plain text: no task brackets, headings or stamps")
     func plain() throws {
         let body = "## Today\n- [ ] Call mom\n- [x] Water the plants\n\n<!-- stamp: loc=Lisbon;geo=38.7,-9.1 -->"
-        let s = try #require(W2BrowseSnippet.forRecord(Self.record(body), terms: ["call"], hiddenLocked: false))
+        let s = try #require(PlainSearchSnippet.forRecord(Self.record(body), terms: ["call"], hiddenLocked: false))
         #expect(!s.text.contains("[ ]"))
         #expect(!s.text.contains("[x]"))
         #expect(!s.text.contains("##"))
@@ -380,13 +380,13 @@ struct W2BrowseSnippetTests {
 
     @Test("a term found only in Markdown syntax still gets a snippet (raw fallback)")
     func fallback() {
-        let s = W2BrowseSnippet.forRecord(Self.record("- [x] done"), terms: ["[x]"], hiddenLocked: false)
+        let s = PlainSearchSnippet.forRecord(Self.record("- [x] done"), terms: ["[x]"], hiddenLocked: false)
         #expect(s?.text.contains("[x]") == true)
     }
 
     @Test("locked hidden entries never get a snippet")
     func masked() {
-        #expect(W2BrowseSnippet.forRecord(Self.record("secret call", hidden: true), terms: ["call"], hiddenLocked: true) == nil)
-        #expect(W2BrowseSnippet.forRecord(Self.record("secret call", hidden: true), terms: ["call"], hiddenLocked: false) != nil)
+        #expect(PlainSearchSnippet.forRecord(Self.record("secret call", hidden: true), terms: ["call"], hiddenLocked: true) == nil)
+        #expect(PlainSearchSnippet.forRecord(Self.record("secret call", hidden: true), terms: ["call"], hiddenLocked: false) != nil)
     }
 }

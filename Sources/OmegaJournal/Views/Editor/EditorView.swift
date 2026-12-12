@@ -91,7 +91,7 @@ struct EditorView: View {
     /// The shared family (Settings › Reading or the editor's View menu) wins
     /// over the editor-only font choice.
     private var fontChoice: EditorFontChoice {
-        W2EditTextFamily(rawValue: textFamilyRaw)?.editorChoice ?? EditorFontChoice.from(raw: fontChoiceRaw)
+        ReadingTextFamily(rawValue: textFamilyRaw)?.editorChoice ?? EditorFontChoice.from(raw: fontChoiceRaw)
     }
     /// Width of the text itself, shared with the reader (`ReadingPreferences`).
     private var textColumnWidth: Double {
@@ -99,7 +99,7 @@ struct EditorView: View {
                                            legacyMaxWidth: readingMaxWidth)
     }
     /// The text column as `MarkdownTextEditor` measures it (with line padding).
-    private var editorColumn: Double { textColumnWidth + 2 * W2EditTextColumn.lineFragmentPadding }
+    private var editorColumn: Double { textColumnWidth + 2 * ReadingTextColumn.lineFragmentPadding }
     private var editorNSFont: NSFont { ReadingPreferences.editorFont(fontChoice, size: fontSize) }
 
     static let fontSizes: [Double] = [13, 15, 17, 19, 22]
@@ -476,8 +476,8 @@ struct EditorView: View {
                 .accessibilityLabel("Entry title")
                 // Same column and edge inset as the reader's title, so
                 // Read ↔ Edit doesn't move it (Zen keeps its own margins).
-                .padding(.horizontal, vm.isZenMode ? 20 : CGFloat(W2EditTextColumn.edgeInset))
-                .frame(maxWidth: vm.isZenMode ? .infinity : CGFloat(textColumnWidth + 2 * W2EditTextColumn.edgeInset),
+                .padding(.horizontal, vm.isZenMode ? 20 : CGFloat(ReadingTextColumn.edgeInset))
+                .frame(maxWidth: vm.isZenMode ? .infinity : CGFloat(textColumnWidth + 2 * ReadingTextColumn.edgeInset),
                        alignment: .leading)
                 .frame(maxWidth: .infinity)
                 .padding(.top, vm.isZenMode ? 10 : 18)
@@ -490,7 +490,7 @@ struct EditorView: View {
                 isTypewriterMode: isTypewriter,
                 isFocusMode: dimOthers,
                 columnWidth: vm.isZenMode && columnWidth <= 0 && lineWidthRaw.isEmpty ? 0 : editorColumn,
-                minimumSideInset: vm.isZenMode ? 8 : CGFloat(W2EditTextColumn.edgeInset - W2EditTextColumn.lineFragmentPadding),
+                minimumSideInset: vm.isZenMode ? 8 : CGFloat(ReadingTextColumn.edgeInset - ReadingTextColumn.lineFragmentPadding),
                 onSuggestion: { newValue in
                     if newValue != suggestion { suggestionIndex = 0 }
                     suggestion = newValue
@@ -515,8 +515,8 @@ struct EditorView: View {
                     Text("Write something…")
                         .font(Font(editorNSFont))
                         .foregroundStyle(theme.secondaryTextColor.opacity(0.6))
-                        .padding(.horizontal, vm.isZenMode ? 13 : CGFloat(W2EditTextColumn.edgeInset))
-                        .frame(maxWidth: vm.isZenMode ? .infinity : CGFloat(textColumnWidth + 2 * W2EditTextColumn.edgeInset),
+                        .padding(.horizontal, vm.isZenMode ? 13 : CGFloat(ReadingTextColumn.edgeInset))
+                        .frame(maxWidth: vm.isZenMode ? .infinity : CGFloat(textColumnWidth + 2 * ReadingTextColumn.edgeInset),
                                alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: vm.isZenMode ? .leading : .center)
                         .padding(.top, 12)

@@ -5,12 +5,12 @@ import Foundation
 /// "Lock after N minutes without using Omega Journal". Separate from
 /// `AppLockTimeout`, which only measures time spent in the background: the
 /// idle limit also fires while the window stays frontmost and untouched.
-/// Stored as minutes in the `settings` table (`W2ShellAppLockIdle.settingKey`).
-public enum W2ShellAppLockIdle: Int, CaseIterable, Sendable, Identifiable {
+/// Stored as minutes in the `settings` table (`AppLockIdle.settingKey`).
+public enum AppLockIdle: Int, CaseIterable, Sendable, Identifiable {
     case never = 0, oneMinute = 1, fiveMinutes = 5, fifteenMinutes = 15, oneHour = 60
 
     public static let settingKey = "appLockIdleMinutes"
-    public static let defaultValue: W2ShellAppLockIdle = .never
+    public static let defaultValue: AppLockIdle = .never
 
     public var id: Int { rawValue }
 
@@ -29,12 +29,12 @@ public enum W2ShellAppLockIdle: Int, CaseIterable, Sendable, Identifiable {
 
     /// Parses the stored setting; anything unknown falls back to `.never`.
     public init(storedValue raw: String) {
-        self = Int(raw.trimmingCharacters(in: .whitespaces)).flatMap(W2ShellAppLockIdle.init(rawValue:)) ?? .defaultValue
+        self = Int(raw.trimmingCharacters(in: .whitespaces)).flatMap(AppLockIdle.init(rawValue:)) ?? .defaultValue
     }
 }
 
 /// Something the system did that means "the person may have walked away".
-public enum W2ShellAppLockSystemEvent: String, CaseIterable, Sendable {
+public enum AppLockSystemEvent: String, CaseIterable, Sendable {
     /// `com.apple.screenIsLocked` (distributed notification).
     case screenLocked
     /// `com.apple.screensaver.didstart` (distributed notification).
@@ -58,14 +58,14 @@ public enum W2ShellAppLockSystemEvent: String, CaseIterable, Sendable {
 
 /// The idle engine shared by App Lock and the hidden-entry relock: both ask
 /// these pure rules when a lock is due, each with its own limit and setting.
-public enum W2ShellAppLockIdlePolicy {
+public enum AppLockIdlePolicy {
     /// True once `idle` has passed since the last interaction.
-    public static func isIdleExpired(lastInteraction: Date, now: Date, idle: W2ShellAppLockIdle) -> Bool {
+    public static func isIdleExpired(lastInteraction: Date, now: Date, idle: AppLockIdle) -> Bool {
         isIdleExpired(lastInteraction: lastInteraction, now: now, limit: idle.seconds)
     }
 
     /// Seconds until the idle lock is due (0 when overdue), nil when never.
-    public static func secondsUntilDue(lastInteraction: Date, now: Date, idle: W2ShellAppLockIdle) -> TimeInterval? {
+    public static func secondsUntilDue(lastInteraction: Date, now: Date, idle: AppLockIdle) -> TimeInterval? {
         secondsUntilDue(lastInteraction: lastInteraction, now: now, limit: idle.seconds)
     }
 
@@ -98,13 +98,13 @@ public enum W2ShellAppLockIdlePolicy {
     /// Screen lock, screensaver, sleep and user switching lock the app
     /// whenever App Lock is on, whatever the background timeout says: they
     /// are the moments a Mac is most likely unattended.
-    public static func shouldLock(on event: W2ShellAppLockSystemEvent, enabled: Bool) -> Bool { enabled }
+    public static func shouldLock(on event: AppLockSystemEvent, enabled: Bool) -> Bool { enabled }
 
     /// Whether Siri / Shortcuts / App Intents must be refused right now.
     /// Locked, or due to lock: in the background past the timeout, or idle
     /// past the idle limit (the lock screen would show on return anyway).
     public static func blocksBackgroundAccess(enabled: Bool, isLocked: Bool, timeout: AppLockTimeout,
-                                              lastActive: Date?, lastInteraction: Date, idle: W2ShellAppLockIdle,
+                                              lastActive: Date?, lastInteraction: Date, idle: AppLockIdle,
                                               now: Date) -> Bool {
         guard enabled else { return false }
         if isLocked { return true }

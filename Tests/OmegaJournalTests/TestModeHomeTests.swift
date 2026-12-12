@@ -9,7 +9,7 @@ import OmegaJournalShared
 /// process check. Every guard routes through them.
 @Suite("Test and QA mode have one home")
 struct TestModeHomeTests {
-    private let key = MASDataJournalLocation.testDatabaseEnvKey
+    private let key = JournalStorageLocation.testDatabaseEnvKey
 
     @Test("an unset or empty test database variable is not test mode")
     func emptyIsNotTestMode() {
@@ -22,7 +22,7 @@ struct TestModeHomeTests {
 
     @Test("Shared uses Core's variable name, not its own copy")
     func sharedRefersToCore() {
-        #expect(OmegaJournalAppGroup.testDatabaseEnvKey == MASDataJournalLocation.testDatabaseEnvKey)
+        #expect(OmegaJournalAppGroup.testDatabaseEnvKey == JournalStorageLocation.testDatabaseEnvKey)
         // The widget publish rule and the journal resolver agree on test mode.
         let decision = OmegaJournalAppGroup.publishDecision(bundleGroup: "G", environment: [key: "/tmp/x.sqlite3"])
         if case .publish = decision { Issue.record("a test journal must not publish to the bundle group") }

@@ -25,8 +25,8 @@ extension DatabaseManager {
     /// Day stamp of the last successful automatic backup (settings key).
     nonisolated static let lastBackupDateKey = "lastBackupDate"
     /// Kept for callers/tests that read it; automatic backups now use the
-    /// tiered `W2DataBackupRetention` (7 daily + 4 weekly + 12 monthly).
-    static let manualBackupsToKeep = W2DataBackupRetention.manualToKeep
+    /// tiered `BackupRetention` (7 daily + 4 weekly + 12 monthly).
+    static let manualBackupsToKeep = BackupRetention.manualToKeep
 
     /// Backs up at most once per calendar day; whether a backup ran and succeeded.
     @discardableResult

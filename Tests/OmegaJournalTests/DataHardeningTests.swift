@@ -441,7 +441,7 @@ struct DataHardeningKeyMirrorTests {
         // 2. Later the user runs the direct build: the legacy folder has no DB, the container does.
         let legacyDir = URL(fileURLWithPath: "/tmp/legacy/OmegaJournal")
         let containerDir = URL(fileURLWithPath: "/tmp/container/OmegaJournal")
-        let dir = MASDataJournalLocation.resolveDirectory(isSandboxed: false, legacyDir: legacyDir, containerDir: containerDir,
+        let dir = JournalStorageLocation.resolveDirectory(isSandboxed: false, legacyDir: legacyDir, containerDir: containerDir,
                                                           fileExists: { $0.hasPrefix(containerDir.path) })
         #expect(dir == containerDir)
         // 3. Direct build: data-protection keychain unavailable (no entitlement), encrypted rows exist.

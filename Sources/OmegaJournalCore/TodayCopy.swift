@@ -8,7 +8,7 @@ import Foundation
 // goal progress inside the writing hero. Totals live in the sidebar footer and
 // Insights.
 
-public enum UITodayCopy {
+public enum TodayCopy {
     /// "Wednesday, November 11 · 4-day streak". The streak is left out below
     /// two (a one-day "streak" is just today).
     public static func dateLine(dateText: String, streak: Int, unit: String) -> String {

@@ -12,7 +12,7 @@ import Foundation
 public enum RowsMetaLayout {
     public enum DateStyle: Equatable, Sendable {
         /// Relative date with the time for recent days ("Monday, 8:45 AM");
-        /// see `UIRowMetaFormat`.
+        /// see `RowMetaFormat`.
         case dateAndTime
         /// Relative date alone ("Monday", "Oct 13", "Oct 13, 2025").
         case dateOnly

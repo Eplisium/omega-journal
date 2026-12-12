@@ -217,8 +217,8 @@ struct EntryMapView: View {
     private func emptyState(namedOnly: Int) -> some View {
         OmegaEmptyState(
             systemImage: "map",
-            title: W2BrowseMapCopy.emptyTitle,
-            message: W2BrowseMapCopy.emptyMessage(namedOnly: namedOnly)
+            title: MapCopy.emptyTitle,
+            message: MapCopy.emptyMessage(namedOnly: namedOnly)
         )
         .accessibilityElement(children: .combine)
     }

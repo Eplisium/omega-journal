@@ -170,7 +170,7 @@ extension JournalViewModel {
     func searchSnippet(for entry: JournalEntry) -> SearchSnippet? {
         let terms = parsedSearch.terms
         guard !terms.isEmpty else { return nil }
-        return W2BrowseSnippet.forRecord(entry.searchRecord, terms: terms, hiddenLocked: hiddenLocked)
+        return PlainSearchSnippet.forRecord(entry.searchRecord, terms: terms, hiddenLocked: hiddenLocked)
     }
 
     /// Palette hits: entries whose body/tags/title match, with a snippet. Locked hidden entries match titles only.
@@ -181,7 +181,7 @@ extension JournalViewModel {
         let prepared = PreparedSearchQuery(q)
         var out: [(JournalEntry, SearchSnippet?)] = []
         for e in entries where prepared.matches(e.indexedSearchRecord, hiddenLocked: locked) {
-            out.append((e, W2BrowseSnippet.forRecord(e.searchRecord, terms: q.terms, hiddenLocked: locked)))
+            out.append((e, PlainSearchSnippet.forRecord(e.searchRecord, terms: q.terms, hiddenLocked: locked)))
             if out.count == limit { break }
         }
         return out

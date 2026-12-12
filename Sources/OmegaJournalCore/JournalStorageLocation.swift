@@ -7,7 +7,7 @@ import Foundation
 // in its container. These rules decide which folder this process uses so a
 // user who tries both never ends up with their journal split in two.
 
-public enum MASDataJournalLocation {
+public enum JournalStorageLocation {
     public static let databaseFileName = "omega_journal.sqlite3"
     public static let attachmentsFolderName = "attachments"
     public static let testDatabaseEnvKey = "OMEGA_JOURNAL_TEST_DATABASE_PATH"
@@ -80,7 +80,7 @@ public enum MASDataJournalLocation {
 
 // MARK: - One-time import offer (pure)
 
-public enum MASDataLegacyImportOffer {
+public enum LegacyImportOffer {
     /// UserDefaults key set by "Not now" (or after any import attempt).
     public static let dismissedDefaultsKey = "masData.legacyImportOfferDismissed"
 

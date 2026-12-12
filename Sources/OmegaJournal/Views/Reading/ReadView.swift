@@ -96,7 +96,7 @@ struct ReadView: View {
                         BacklinksPanel(vm: vm, entry: entry, showsGraphButton: false) { showGraph = true }
                     }
                 }
-                .padding(.horizontal, CGFloat(W2EditTextColumn.edgeInset))
+                .padding(.horizontal, CGFloat(ReadingTextColumn.edgeInset))
                 .padding(.vertical, 26)
                 // Readable measure: Settings › Reading › Maximum width.
                 .frame(maxWidth: readerMaxWidth, alignment: .leading)

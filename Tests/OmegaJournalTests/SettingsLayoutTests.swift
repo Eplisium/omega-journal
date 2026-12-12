@@ -52,8 +52,8 @@ struct SettingsCatalogTests {
             // Wave 2: shared text family + line width, hidden-entry opt-in for
             // assist, idle App Lock, tips switch, update checks.
             ReadingPreferences.textFamilyKey, ReadingPreferences.lineWidthKey,
-            W2EditAssistPrivacy.includeHiddenKey, W2ShellAppLockIdle.settingKey,
-            W2ShellTipsPolicy.showTipsKey, W2EngUpdateChecker.automaticChecksKey,
+            AssistPrivacy.includeHiddenKey, AppLockIdle.settingKey,
+            TipsPolicy.showTipsKey, W2EngUpdateChecker.automaticChecksKey,
         ]
         for key in appKeys {
             let owners = SettingsCardID.allCases.filter { $0.storageKeys.contains(key) }

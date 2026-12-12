@@ -46,7 +46,7 @@ struct WindowRequestRoutingTests {
             let commands = try #require(registry.commands(for: target))
             #expect(commands === cb)
 
-            let cases: [(W2ShellMenuCommandID, WindowRequest)] = [
+            let cases: [(MenuCommandID, WindowRequest)] = [
                 (.askJournal, .askJournal), (.suggestTitleAndTags, .writingHelp), (.goDeeper, .goDeeper),
                 (.nextEntry, .step(1)), (.previousEntry, .step(-1)), (.formatBold, .format(.bold)),
                 (.formatDivider, .format(.divider)),

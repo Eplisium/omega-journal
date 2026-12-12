@@ -99,16 +99,16 @@ struct W2ShellAppTests {
 
     @Test("every Format command maps to a Markdown command; shortcuts convert to SwiftUI")
     func formatAndShortcutBridging() {
-        let format: [W2ShellMenuCommandID] = [.formatBold, .formatItalic, .formatStrikethrough, .formatCode,
+        let format: [MenuCommandID] = [.formatBold, .formatItalic, .formatStrikethrough, .formatCode,
                                               .formatHeading1, .formatHeading2, .formatHeading3, .formatBulletList,
                                               .formatNumberedList, .formatChecklist, .formatToggleTask, .formatQuote,
                                               .formatLink, .formatCodeBlock, .formatDivider]
         for id in format { #expect(W2ShellWindowCommands.markdownCommand(for: id) != nil, "\(id)") }
         #expect(W2ShellWindowCommands.markdownCommand(for: .togglePin) == nil)
-        let zen = W2ShellShortcut(.returnKey, shift: true).keyboardShortcut
+        let zen = KeyShortcut(.returnKey, shift: true).keyboardShortcut
         #expect(zen.key == .return)
         #expect(zen.modifiers == [.command, .shift])
-        let fav = W2ShellShortcut.ctrlCmd("l").keyboardShortcut
+        let fav = KeyShortcut.ctrlCmd("l").keyboardShortcut
         #expect(fav.key == KeyEquivalent("l") && fav.modifiers == [.command, .control])
     }
 
@@ -166,7 +166,7 @@ struct W2ShellAppTests {
         vm.stopEditing()
         vm.select(entry)
         #expect(W2ShellMainWindowTitle.title(vm: vm, selection: .all, appLocked: false)
-                == W2ShellWindowTitle(title: "Lake walk", subtitle: "All Entries"))
+                == WindowTitleFormat(title: "Lake walk", subtitle: "All Entries"))
         #expect(W2ShellMainWindowTitle.title(vm: vm, selection: .today, appLocked: false).title == "Today")
         #expect(W2ShellMainWindowTitle.title(vm: vm, selection: .all, appLocked: true).title == "Omega Journal")
         var hidden = entry

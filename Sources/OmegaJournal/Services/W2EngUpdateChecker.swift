@@ -15,7 +15,7 @@ import SwiftUI
 /// from the journal, no identifier, no cookies (ephemeral session).
 ///
 /// Version rules, parsing and trusted links live in Core
-/// (`W2EngUpdatePolicy`) and are unit tested; this type only does I/O,
+/// (`UpdatePolicy`) and are unit tested; this type only does I/O,
 /// remembers state in UserDefaults (not the journal database, so a check
 /// never waits for the encryption key) and shows the result.
 @Observable
@@ -23,7 +23,7 @@ final class W2EngUpdateChecker {
     enum State: Equatable {
         case idle
         case checking
-        case finished(W2EngUpdateDecision)
+        case finished(UpdateDecision)
         case failed(String)
     }
 
@@ -33,7 +33,7 @@ final class W2EngUpdateChecker {
 
     /// What the presenter is asked to show.
     enum Presentation: Equatable {
-        case available(W2EngReleaseInfo, current: String)
+        case available(ReleaseInfo, current: String)
         case upToDate(current: String)
         case unknownVersion
         case failed(String)
@@ -107,9 +107,9 @@ final class W2EngUpdateChecker {
     /// checks are on and the last check is a day old. Never throws, never
     /// prompts unless a new version is available.
     @discardableResult
-    func checkIfDue() async -> W2EngUpdateDecision? {
+    func checkIfDue() async -> UpdateDecision? {
         guard isSupported, automaticChecks, !isIsolatedRun, state != .checking,
-              W2EngUpdatePolicy.isCheckDue(lastCheck: lastCheck, now: now()) else { return nil }
+              UpdatePolicy.isCheckDue(lastCheck: lastCheck, now: now()) else { return nil }
         return await check(trigger: .automatic)
     }
 
@@ -139,14 +139,14 @@ final class W2EngUpdateChecker {
 
     /// Help ▸ Check for Updates… (always answers).
     @discardableResult
-    func checkNow() async -> W2EngUpdateDecision? {
+    func checkNow() async -> UpdateDecision? {
         guard isSupported, state != .checking else { return nil }
         return await check(trigger: .user)
     }
 
     /// Runs one check and shows the outcome according to `trigger`.
     @discardableResult
-    func check(trigger: Trigger) async -> W2EngUpdateDecision? {
+    func check(trigger: Trigger) async -> UpdateDecision? {
         state = .checking
         let outcome = await fetchDecision()
         defaults.set(now(), forKey: Self.lastCheckKey)
@@ -162,7 +162,7 @@ final class W2EngUpdateChecker {
         }
     }
 
-    private func present(_ decision: W2EngUpdateDecision, trigger: Trigger) {
+    private func present(_ decision: UpdateDecision, trigger: Trigger) {
         let current = currentVersion ?? "unknown"
         switch decision {
         case .available(let release):
@@ -178,7 +178,7 @@ final class W2EngUpdateChecker {
         }
     }
 
-    private func handle(_ choice: Choice, for release: W2EngReleaseInfo) {
+    private func handle(_ choice: Choice, for release: ReleaseInfo) {
         switch choice {
         case .download: openURL(release.bestDownloadURL)
         case .releaseNotes: openURL(release.pageURL)
@@ -187,10 +187,10 @@ final class W2EngUpdateChecker {
         }
     }
 
-    private enum Outcome { case success(W2EngUpdateDecision), failure(String) }
+    private enum Outcome { case success(UpdateDecision), failure(String) }
 
     private func fetchDecision() async -> Outcome {
-        var request = URLRequest(url: W2EngUpdatePolicy.latestReleaseAPI, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        var request = URLRequest(url: UpdatePolicy.latestReleaseAPI, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.setValue("OmegaJournal/\(currentVersion ?? "dev")", forHTTPHeaderField: "User-Agent")
@@ -205,8 +205,8 @@ final class W2EngUpdateChecker {
             return .failure(Self.message(forStatus: http.statusCode))
         }
         do {
-            let release = try W2EngUpdatePolicy.parseLatestRelease(data)
-            return .success(W2EngUpdatePolicy.decision(currentVersion: currentVersion, release: release, skippedVersion: skippedVersion))
+            let release = try UpdatePolicy.parseLatestRelease(data)
+            return .success(UpdatePolicy.decision(currentVersion: currentVersion, release: release, skippedVersion: skippedVersion))
         } catch {
             return .failure("GitHub sent an answer Omega Journal couldn't read. You can check the releases page instead.")
         }
@@ -240,7 +240,7 @@ final class W2EngUpdateChecker {
         switch presentation {
         case .available(let release, let current):
             alert.messageText = "Omega Journal \(release.version) is available"
-            let notes = W2EngUpdatePolicy.plainNotes(release.notes, limit: 900)
+            let notes = UpdatePolicy.plainNotes(release.notes, limit: 900)
             alert.informativeText = "You have \(current)."
                 + (notes.isEmpty ? "" : "\n\n" + notes)
                 + "\n\nYour journal stays where it is. Quit Omega Journal before replacing the app."

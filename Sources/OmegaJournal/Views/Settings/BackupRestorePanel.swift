@@ -45,7 +45,7 @@ struct AppLockPanel: View {
                 SettingsRow(title: "Lock when idle",
                             subtitle: "Also locks when the Mac locks its screen, sleeps or starts the screensaver.") {
                     Picker("Lock when idle", selection: $lock.idleLimit) {
-                        ForEach(W2ShellAppLockIdle.allCases) { Text($0.label).tag($0) }
+                        ForEach(AppLockIdle.allCases) { Text($0.label).tag($0) }
                     }
                     .labelsHidden()
                     .frame(width: SettingsControlWidth.menu)

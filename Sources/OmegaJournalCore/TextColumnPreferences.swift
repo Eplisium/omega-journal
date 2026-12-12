@@ -2,11 +2,11 @@ import Foundation
 
 // MARK: - Shared text column (reader and editor), pure
 //
-// The SwiftUI `Font.Design` mapping (`W2EditTextFamily.readerDesign`) stays in
+// The SwiftUI `Font.Design` mapping (`ReadingTextFamily.readerDesign`) stays in
 // the app target (Services/ReadingPreferences.swift).
 
 /// Font family shared by the reader and the editor.
-public enum W2EditTextFamily: String, CaseIterable, Identifiable, Sendable {
+public enum ReadingTextFamily: String, CaseIterable, Identifiable, Sendable {
     case newYork, sans, mono
     public var id: String { rawValue }
 
@@ -28,7 +28,7 @@ public enum W2EditTextFamily: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Line width shared by the reader and the editor (width of the text).
-public enum W2EditLineWidth: String, CaseIterable, Identifiable, Sendable {
+public enum ReadingLineWidth: String, CaseIterable, Identifiable, Sendable {
     case narrow, medium, wide
     public var id: String { rawValue }
 
@@ -50,7 +50,7 @@ public enum W2EditLineWidth: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Metrics both text columns use, so Read ↔ Edit doesn't move the text.
-public enum W2EditTextColumn {
+public enum ReadingTextColumn {
     /// Points from the column edge to the first glyph (title and body).
     public static let edgeInset: Double = 30
     /// The reader's body size before scaling (`MarkdownRenderStyle.textScale`).

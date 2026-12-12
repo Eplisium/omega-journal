@@ -39,11 +39,11 @@ nonisolated enum BackupKind: CaseIterable, Equatable, Sendable {
     }
 
     /// Newest files kept by `cleanupOldBackups`; nil for the tiered daily
-    /// schedule (`W2DataBackupRetention`, applied by `pruneAutomaticBackups`).
+    /// schedule (`BackupRetention`, applied by `pruneAutomaticBackups`).
     var keep: Int? {
         switch self {
         case .daily: return nil
-        case .manual: return W2DataBackupRetention.manualToKeep
+        case .manual: return BackupRetention.manualToKeep
         case .preMigration: return 3
         case .preRestore: return 5
         case .preImport: return 3

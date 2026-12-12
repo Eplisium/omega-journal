@@ -42,7 +42,7 @@ extension SettingsView {
                 spacing: 6
             ) {
                 // Built from the shell's shortcut map, so the list can't drift from the menus.
-                ForEach(Array(W2ShellShortcutHelp.rows.enumerated()), id: \.offset) { shortcut($0.element.keys, $0.element.label) }
+                ForEach(Array(ShortcutHelp.rows.enumerated()), id: \.offset) { shortcut($0.element.keys, $0.element.label) }
             }
             .padding(.vertical, 3)
         }

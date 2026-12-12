@@ -17,11 +17,11 @@ struct W2ShellMainWindowTitle: ViewModifier {
             .navigationSubtitle(title.subtitle)
     }
 
-    static func title(vm: JournalViewModel, selection: SidebarItem?, appLocked: Bool) -> W2ShellWindowTitle {
+    static func title(vm: JournalViewModel, selection: SidebarItem?, appLocked: Bool) -> WindowTitleFormat {
         let item = selection ?? .today
         let shown: JournalEntry? = vm.editingEntry
             ?? (item.workspace.usesEntryCollection ? vm.selectedEntry : nil)
-        return W2ShellWindowTitle.compute(
+        return WindowTitleFormat.compute(
             section: sectionTitle(item, vm: vm), entryTitle: shown?.displayTitle,
             entryIsHidden: shown?.isHidden ?? false, hiddenLocked: vm.hiddenLocked,
             isEditing: vm.isEditing, appLocked: appLocked)

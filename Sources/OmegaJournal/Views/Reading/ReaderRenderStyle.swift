@@ -17,6 +17,6 @@ extension MarkdownRenderStyle {
             mutedColor: theme.secondaryTextColor, interactiveTasks: interactiveTasks,
             resolvedLinkTitles: resolvedLinkTitles,
             fontDesign: ReadingPreferences.readerDesign(family: textFamily, legacy: legacyFontDesign),
-            textScale: W2EditTextColumn.textScale(editorFontSize: editorFontSize))
+            textScale: ReadingTextColumn.textScale(editorFontSize: editorFontSize))
     }
 }

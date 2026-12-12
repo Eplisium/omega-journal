@@ -8,10 +8,10 @@ import Foundation
 // the average. Charts showed bare numbers without units, and correlations
 // showed "r = +0.42". These helpers hold the tightened copy so it is tested.
 
-public enum UIInsightsCopy {
+public enum InsightsCopy {
     /// "1 word" / "34 words" / "1,204 words".
     public static func words(_ n: Int, locale: Locale = .current) -> String {
-        UIRowMetaFormat.wordCountText(n, locale: locale)
+        RowMetaFormat.wordCountText(n, locale: locale)
     }
 
     /// "1 entry" / "9 entries".
@@ -70,7 +70,7 @@ public enum UIInsightsCopy {
 /// five columns on a wide window and left the fifth empty, so the row stopped
 /// ~190pt short of the cards above and below it. Tiles always fill the row:
 /// four across, else two by two, else one per row.
-public enum UIInsightsHeroLayout {
+public enum InsightsHeroLayout {
     public static func columns(forWidth width: Double, tileCount: Int = 4,
                                minimumTileWidth: Double = 180, spacing: Double = 12) -> Int {
         guard tileCount > 0 else { return 1 }

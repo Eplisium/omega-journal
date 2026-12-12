@@ -82,7 +82,7 @@ struct MASDataLegacyImportTests {
         // The source folder is only read.
         #expect(try Data(contentsOf: source.appendingPathComponent(Self.dbName)) == sourceBytes)
         // The one-time offer is now handled.
-        #expect(defaults.bool(forKey: MASDataLegacyImportOffer.dismissedDefaultsKey))
+        #expect(defaults.bool(forKey: LegacyImportOffer.dismissedDefaultsKey))
         #expect(!vm.shouldOfferLegacyImport(defaults: defaults, isSandboxed: true))
         // Still writable after the swap.
         var fresh = JournalEntry.new(); fresh.body = "written after import"
@@ -187,7 +187,7 @@ struct MASDataLegacyImportTests {
         #expect(vm.entries.isEmpty)
         #expect(vm.toast?.isError == true)
         // A failed attempt doesn't silence the offer; the user may retry.
-        #expect(!defaults.bool(forKey: MASDataLegacyImportOffer.dismissedDefaultsKey))
+        #expect(!defaults.bool(forKey: LegacyImportOffer.dismissedDefaultsKey))
         #expect(vm.shouldOfferLegacyImport(defaults: defaults, isSandboxed: false) == false) // not sandboxed
     }
 }

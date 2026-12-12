@@ -16,12 +16,12 @@ final class AppLockManager {
     static let shared = AppLockManager()
     static let enabledKey = "appLockEnabled"
     static let timeoutKey = "appLockTimeoutSeconds"
-    static let idleKey = W2ShellAppLockIdle.settingKey
+    static let idleKey = AppLockIdle.settingKey
 
     private(set) var isLocked: Bool
     var isEnabled: Bool { didSet { persistEnabled(); rescheduleIdleCheck() } }
     var timeout: AppLockTimeout { didSet { persistTimeout() } }
-    var idleLimit: W2ShellAppLockIdle { didSet { persistIdle(); rescheduleIdleCheck() } }
+    var idleLimit: AppLockIdle { didSet { persistIdle(); rescheduleIdleCheck() } }
     private(set) var failedAttempt = false
 
     private let db: DatabaseManager
@@ -69,7 +69,7 @@ final class AppLockManager {
         let timeout = AppLockTimeout(rawValue: raw) ?? .immediately
         isEnabled = enabled
         self.timeout = timeout
-        idleLimit = W2ShellAppLockIdle(storedValue: db.getSetting(Self.idleKey, defaultValue: "0"))
+        idleLimit = AppLockIdle(storedValue: db.getSetting(Self.idleKey, defaultValue: "0"))
         lastInteraction = now
         // Fresh launch: locked whenever the feature is on.
         isLocked = AppLockPolicy.shouldLock(enabled: enabled, timeout: timeout, lastActive: nil, now: now)
@@ -103,7 +103,7 @@ final class AppLockManager {
     /// display sleep and user switching on NSWorkspace's own center.
     private func installSystemObservers() {
         let ws = NSWorkspace.shared.notificationCenter
-        let workspaceEvents: [(Notification.Name, W2ShellAppLockSystemEvent)] = [
+        let workspaceEvents: [(Notification.Name, AppLockSystemEvent)] = [
             (NSWorkspace.willSleepNotification, .systemWillSleep),
             (NSWorkspace.screensDidSleepNotification, .screensDidSleep),
             (NSWorkspace.sessionDidResignActiveNotification, .sessionResigned),
@@ -114,7 +114,7 @@ final class AppLockManager {
             })
         }
         let dnc = DistributedNotificationCenter.default()
-        for event in W2ShellAppLockSystemEvent.allCases {
+        for event in AppLockSystemEvent.allCases {
             guard let raw = event.distributedName else { continue }
             distributedObservers.append(dnc.addObserver(forName: Notification.Name(raw), object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.handleSystemEvent(event) }
@@ -133,7 +133,7 @@ final class AppLockManager {
             lock()
         }
         // The idle timer may not have fired yet (timers coalesce while in the background).
-        if !isLocked, W2ShellAppLockIdlePolicy.isIdleExpired(lastInteraction: lastInteraction, now: now, idle: idleLimit) {
+        if !isLocked, AppLockIdlePolicy.isIdleExpired(lastInteraction: lastInteraction, now: now, idle: idleLimit) {
             lock()
         }
         lastActive = nil
@@ -151,8 +151,8 @@ final class AppLockManager {
     }
 
     /// The Mac locked, slept, started the screensaver or switched user.
-    func handleSystemEvent(_ event: W2ShellAppLockSystemEvent) {
-        guard W2ShellAppLockIdlePolicy.shouldLock(on: event, enabled: isEnabled) else { return }
+    func handleSystemEvent(_ event: AppLockSystemEvent) {
+        guard AppLockIdlePolicy.shouldLock(on: event, enabled: isEnabled) else { return }
         if isLocked {
             // An unlock prompt may be up: void it, so success can't unlock a
             // Mac that has since locked its screen.
@@ -169,7 +169,7 @@ final class AppLockManager {
         idleTimer?.invalidate()
         idleTimer = nil
         guard isEnabled, !isLocked else { return }
-        if W2ShellAppLockIdlePolicy.isIdleExpired(lastInteraction: lastInteraction, now: now, idle: idleLimit),
+        if AppLockIdlePolicy.isIdleExpired(lastInteraction: lastInteraction, now: now, idle: idleLimit),
            !auth.isAuthenticating, !authInFlight {
             lock()
         } else {
@@ -181,7 +181,7 @@ final class AppLockManager {
         idleTimer?.invalidate()
         idleTimer = nil
         guard schedulesIdleTimer, isEnabled, !isLocked,
-              let due = W2ShellAppLockIdlePolicy.secondsUntilDue(lastInteraction: lastInteraction, now: now, idle: idleLimit)
+              let due = AppLockIdlePolicy.secondsUntilDue(lastInteraction: lastInteraction, now: now, idle: idleLimit)
         else { return }
         let timer = Timer(timeInterval: max(1, due), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkIdle() }
@@ -195,7 +195,7 @@ final class AppLockManager {
     /// or the lock screen would show on return (background past the timeout,
     /// or idle past the idle limit).
     func blocksBackgroundAccess(now: Date = Date()) -> Bool {
-        W2ShellAppLockIdlePolicy.blocksBackgroundAccess(
+        AppLockIdlePolicy.blocksBackgroundAccess(
             enabled: isEnabled, isLocked: isLocked, timeout: timeout, lastActive: lastActive,
             lastInteraction: lastInteraction, idle: idleLimit, now: now)
     }

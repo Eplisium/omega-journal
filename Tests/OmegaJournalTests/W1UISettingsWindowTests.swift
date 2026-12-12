@@ -13,7 +13,7 @@ struct W1UISettingsWindowTests {
         #expect(SettingsCardID.aiAssist.group == .writing)
         #expect(SettingsCardID.aiAssist.title == "Writing Suggestions")
         // Key and API unchanged; wave 2 adds the hidden-entries opt-in to the same card.
-        #expect(SettingsCardID.aiAssist.storageKeys == [SmartAssist.enabledKey, W2EditAssistPrivacy.includeHiddenKey])
+        #expect(SettingsCardID.aiAssist.storageKeys == [SmartAssist.enabledKey, AssistPrivacy.includeHiddenKey])
     }
 
     @Test("writing suggestions copy")

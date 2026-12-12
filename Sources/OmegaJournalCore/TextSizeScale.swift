@@ -7,7 +7,7 @@ import Foundation
 // its own point-size control; its chosen size is multiplied by the same factor
 // so "Large" makes the whole app — writing included — easier to read.
 
-public enum UITextSize: String, CaseIterable, Sendable, Identifiable {
+public enum TextSizeScale: String, CaseIterable, Sendable, Identifiable {
     case small
     case standard = "default"
     case large
@@ -56,7 +56,7 @@ public enum UITextSize: String, CaseIterable, Sendable, Identifiable {
     public func editorPointSize(base: Double) -> Double { scaled(base) }
 
     /// Stored value → size; unknown or missing values fall back to Default.
-    public static func from(stored raw: String?) -> UITextSize {
-        raw.flatMap(UITextSize.init(rawValue:)) ?? .standard
+    public static func from(stored raw: String?) -> TextSizeScale {
+        raw.flatMap(TextSizeScale.init(rawValue:)) ?? .standard
     }
 }

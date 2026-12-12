@@ -65,16 +65,16 @@ extension JournalViewModel {
     /// Only call once the launch gate has finished (reads the database).
     func shouldOfferLegacyImport(defaults: UserDefaults = .standard,
                                  isSandboxed: Bool = AppEnvironment.isSandboxed) -> Bool {
-        let testMode = !(ProcessInfo.processInfo.environment[MASDataJournalLocation.testDatabaseEnvKey] ?? "").isEmpty
-        return MASDataLegacyImportOffer.shouldOffer(
+        let testMode = !(ProcessInfo.processInfo.environment[JournalStorageLocation.testDatabaseEnvKey] ?? "").isEmpty
+        return LegacyImportOffer.shouldOffer(
             isSandboxed: isSandboxed,
             isTestMode: testMode,
             journalIsEmpty: db.isJournalEmptyForImport(),
-            dismissed: defaults.bool(forKey: MASDataLegacyImportOffer.dismissedDefaultsKey))
+            dismissed: defaults.bool(forKey: LegacyImportOffer.dismissedDefaultsKey))
     }
 
     /// "Not now" (and any completed import): never offer again.
     static func markLegacyImportOfferHandled(defaults: UserDefaults = .standard) {
-        defaults.set(true, forKey: MASDataLegacyImportOffer.dismissedDefaultsKey)
+        defaults.set(true, forKey: LegacyImportOffer.dismissedDefaultsKey)
     }
 }

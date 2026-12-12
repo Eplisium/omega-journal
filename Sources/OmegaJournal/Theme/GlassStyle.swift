@@ -212,7 +212,7 @@ private struct OJGlassButtonStyle: ButtonStyle {
     private let theme = ThemeManager.shared
     @Environment(\.isEnabled) private var isEnabled
     /// Inactive window: tinted glass goes grey, so prominent actions switch
-    /// to an opaque accent capsule (see `W2BrowseProminentContrast`).
+    /// to an opaque accent capsule (see `ProminentButtonContrast`).
     @Environment(\.appearsActive) private var appearsActive
 
     init(prominent: Bool, circle: Bool, height: CGFloat) {
@@ -223,7 +223,7 @@ private struct OJGlassButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = circle ? AnyShape(Circle()) : AnyShape(Capsule())
-        let solid = W2BrowseProminentContrast.usesSolidFill(windowIsActive: appearsActive, isProminent: prominent)
+        let solid = ProminentButtonContrast.usesSolidFill(windowIsActive: appearsActive, isProminent: prominent)
         let sized = configuration.label
             .padding(.horizontal, circle ? 0 : (prominent && height > 32 ? 16 : 12))
             .frame(minWidth: circle ? height : nil, minHeight: height)

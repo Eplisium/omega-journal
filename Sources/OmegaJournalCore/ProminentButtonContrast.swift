@@ -9,7 +9,7 @@ import Foundation
 /// colour — white on light grey (≈1.6:1) on the Paper theme. The prominent
 /// style now draws an opaque accent capsule while the window is inactive, and
 /// the label colour is chosen against that fill, so the pair stays ≥ 4.5:1.
-public enum W2BrowseProminentContrast {
+public enum ProminentButtonContrast {
     /// Black or white, whichever contrasts more with `fill` (same rule as
     /// `ThemeManager.onAccent`).
     public static func label(on fill: ThemeRGB) -> ThemeRGB {

@@ -63,7 +63,7 @@ struct W2DataRetentionTests {
         // 400 consecutive days, one backup a day (plus a second one on the newest day).
         var items: [(id: Int, date: Date)] = (0..<400).map { (id: $0, date: date(2026, 1, 1).addingTimeInterval(Double($0) * 86_400)) }
         items.append((id: 1000, date: items[399].date.addingTimeInterval(60)))
-        let keep = W2DataBackupRetention.keep(items, calendar: cal)
+        let keep = BackupRetention.keep(items, calendar: cal)
         // Newest 7 days: the later of the two newest-day backups, then 393...398.
         #expect(keep.contains(1000) && !keep.contains(399))
         for d in 393...398 { #expect(keep.contains(d)) }
@@ -79,7 +79,7 @@ struct W2DataRetentionTests {
         // Jan 1–7, then the Mac is off until Sep 1: the 7 newest backup days are
         // Sep 1 + Jan 2–7 (calendar-day counting would have kept only Sep 1).
         let items: [(id: Int, date: Date)] = (0..<7).map { (id: $0, date: date(2026, 1, 1 + $0)) }
-        let keep = W2DataBackupRetention.keep(items + [(id: 99, date: date(2026, 9, 1))], calendar: cal)
+        let keep = BackupRetention.keep(items + [(id: 99, date: date(2026, 9, 1))], calendar: cal)
         #expect(keep.isSuperset(of: [99, 1, 2, 3, 4, 5, 6]))
         #expect(keep.count == 7)
     }
@@ -97,7 +97,7 @@ struct W2DataRetentionTests {
         let all = db.listBackups()
         let manual = all.filter { $0.lastPathComponent.hasPrefix(DatabaseManager.manualBackupPrefix) }
         let daily = all.filter { $0.lastPathComponent.hasPrefix(DatabaseManager.dailyBackupPrefix) }
-        #expect(manual.count == W2DataBackupRetention.manualToKeep)
+        #expect(manual.count == BackupRetention.manualToKeep)
         #expect(Set(daily) == Set(dailyBefore))
         #expect(db.backupInfos().contains { $0.kind == "Manual backup" })
         // backupNow() is the manual kind.

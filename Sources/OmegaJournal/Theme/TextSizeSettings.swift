@@ -18,19 +18,19 @@ final class TextSizeSettings {
 
     @ObservationIgnored private let defaults: UserDefaults
 
-    private(set) var size: UITextSize
+    private(set) var size: TextSizeScale
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        size = UITextSize.from(stored: defaults.string(forKey: UITextSize.storageKey))
+        size = TextSizeScale.from(stored: defaults.string(forKey: TextSizeScale.storageKey))
     }
 
     /// Changes and persists the size. Equal values are ignored so views that
     /// read `size` never redraw for nothing.
-    func set(_ new: UITextSize) {
+    func set(_ new: TextSizeScale) {
         guard new != size else { return }
         size = new
-        defaults.set(new.rawValue, forKey: UITextSize.storageKey)
+        defaults.set(new.rawValue, forKey: TextSizeScale.storageKey)
     }
 
     /// Point size for a base token at the current size.

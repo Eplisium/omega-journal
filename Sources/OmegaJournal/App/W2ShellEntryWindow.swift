@@ -63,7 +63,7 @@ struct W2ShellEntryWindowContent: View {
 
     var body: some View {
         let entry = vm.entry(id: entryId)
-        let title = W2ShellWindowTitle.compute(
+        let title = WindowTitleFormat.compute(
             section: entry.map { W2ShellEntryWindowContent.dateLine($0.createdAt) }, entryTitle: entry?.displayTitle,
             entryIsHidden: entry?.isHidden ?? false, hiddenLocked: vm.hiddenLocked,
             isEditing: vm.editingEntryId == entryId, appLocked: AppLockManager.shared.isLocked)

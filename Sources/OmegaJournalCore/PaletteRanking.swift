@@ -15,7 +15,7 @@ import Foundation
 // Scattered subsequences no longer match at all. Matched ranges are returned
 // so the row can highlight them.
 
-public enum UIPaletteRanking {
+public enum PaletteRanking {
     public struct Match: Equatable, Sendable {
         public let score: Int
         /// Matched character offsets in the text (`Character` indices).

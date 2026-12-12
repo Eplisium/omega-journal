@@ -305,7 +305,7 @@ enum W2ShellQuitWork {
                         // checkpoints the WAL and closes the connection.
                         DatabaseManager.shared.shutdown()
                     }) -> Bool {
-        guard W2ShellLifecyclePolicy.touchesDatabaseAtQuit(launchGatePassed: gatePassed) else { return false }
+        guard AppLifecyclePolicy.touchesDatabaseAtQuit(launchGatePassed: gatePassed) else { return false }
         registry.flushAll()
         if QuickCaptureInbox.pendingCount > 0 { drainQuickCaptures() }
         finishDatabase()

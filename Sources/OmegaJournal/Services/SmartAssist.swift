@@ -102,11 +102,11 @@ enum SmartAssist {
     /// The opt-in that lets writing help and Ask read hidden entries while
     /// they are unlocked (default off).
     static func includesHidden(_ db: DatabaseManager = .shared) -> Bool {
-        db.bool(W2EditAssistPrivacy.includeHiddenKey)
+        db.bool(AssistPrivacy.includeHiddenKey)
     }
 
     static func setIncludesHidden(_ on: Bool, db: DatabaseManager = .shared) {
-        db.setBool(W2EditAssistPrivacy.includeHiddenKey, on)
+        db.setBool(AssistPrivacy.includeHiddenKey, on)
         NotificationCenter.default.post(name: .smartAssistSettingChanged, object: nil)
     }
 
@@ -114,7 +114,7 @@ enum SmartAssist {
     /// caller passes the lock state it already knows (no hidden read of the
     /// auth singleton), so the privacy input is visible at every call site.
     static func hiddenAllowed(_ db: DatabaseManager = .shared, unlocked: Bool) -> Bool {
-        W2EditAssistPrivacy.allowsHidden(unlocked: unlocked, optedIn: includesHidden(db))
+        AssistPrivacy.allowsHidden(unlocked: unlocked, optedIn: includesHidden(db))
     }
 
     /// Whether the editor should show writing help for this entry at all.
@@ -130,7 +130,7 @@ enum SmartAssist {
 
     static func gate(body: String, isHidden: Bool, enabled: Bool, hiddenAllowed: Bool = false) throws {
         guard enabled else { throw SmartAssistError.disabled }
-        guard W2EditAssistPrivacy.mayUse(isHidden: isHidden, hiddenAllowed: hiddenAllowed) else {
+        guard AssistPrivacy.mayUse(isHidden: isHidden, hiddenAllowed: hiddenAllowed) else {
             throw SmartAssistError.hiddenEntry
         }
         guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw SmartAssistError.emptyEntry }
@@ -146,14 +146,14 @@ enum SmartAssist {
         TITLE: a short title (max 8 words)
         TAGS: up to 4 lowercase single-word tags, comma separated
         SUMMARY: one gentle sentence summarising the entry, speaking to the writer as "you"
-        \(W2EditAssistPrivacy.dataOnlyInstruction)
+        \(AssistPrivacy.dataOnlyInstruction)
         """
 
     static let followUpInstructions = """
         You help a person reflect in their private journal. Read their entry and reply with up to three short, \
         open, kind follow-up questions that would help them explore what they wrote more deeply. \
         Speak to them as "you". One question per line, nothing else: no numbering, no preamble. \
-        \(W2EditAssistPrivacy.dataOnlyInstruction)
+        \(AssistPrivacy.dataOnlyInstruction)
         """
 
     // MARK: Requests
@@ -164,7 +164,7 @@ enum SmartAssist {
                                  model: AssistLanguageModel? = nil) async throws -> AssistTitleTagSuggestion {
         try gate(body: body, isHidden: isHidden, enabled: enabled, hiddenAllowed: hiddenAllowed)
         let model = try resolve(model, availability: availability)
-        let raw = try await run(model, instructions: titleTagsInstructions, prompt: W2EditAssistPrivacy.entryBlock(AssistEntryPoint.modelInput(body: body)))
+        let raw = try await run(model, instructions: titleTagsInstructions, prompt: AssistPrivacy.entryBlock(AssistEntryPoint.modelInput(body: body)))
         let parsed = AssistResponseParser.parseTitleTags(raw)
         if parsed.isEmpty { throw SmartAssistError.failed("Writing help didn't come up with anything this time. Try again.") }
         return parsed
@@ -176,7 +176,7 @@ enum SmartAssist {
                                   model: AssistLanguageModel? = nil) async throws -> [String] {
         try gate(body: body, isHidden: isHidden, enabled: enabled, hiddenAllowed: hiddenAllowed)
         let model = try resolve(model, availability: availability)
-        let raw = try await run(model, instructions: followUpInstructions, prompt: W2EditAssistPrivacy.entryBlock(AssistEntryPoint.modelInput(body: body)))
+        let raw = try await run(model, instructions: followUpInstructions, prompt: AssistPrivacy.entryBlock(AssistEntryPoint.modelInput(body: body)))
         let questions = AssistFollowUps.parse(raw)
         if questions.isEmpty { throw SmartAssistError.failed("No questions came up this time. Try again.") }
         return questions

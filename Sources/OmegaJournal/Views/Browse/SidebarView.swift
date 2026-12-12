@@ -31,7 +31,7 @@ struct SidebarView: View {
     /// Tags shown before "Show all" — keeps the sidebar scannable.
     static let collapsedTagLimit = 6
     @FocusState private var sidebarFocused: Bool
-    @State private var typeSelect = W2BrowseTypeSelect()
+    @State private var typeSelect = TypeSelect()
 
     struct JournalDraft: Identifiable { let id = UUID(); var journal: Journal? }
 

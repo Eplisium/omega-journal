@@ -87,7 +87,7 @@ Schema fixtures for V9–V14 live in `Tests/OmegaJournalTests/Fixtures/migration
 Sources/OmegaJournalCore/   Pure logic only, ~75 files: search grammar and FTS sanitizer,
                             Markdown, import parsers, export formats, smart folders,
                             stats/streaks, layout policies, PassphraseVault,
-                            W2EngUpdatePolicy. No AppKit, no DB.
+                            UpdatePolicy. No AppKit, no DB.
 Sources/OmegaJournalShared/ Widget snapshot model, deep links, App Group plumbing.
 Sources/OmegaJournal/       SwiftUI app: App/, Data/ (DatabaseManager = all SQL),
                             ViewModels/, Views/<Area>/, Services/, Intents/.

@@ -12,7 +12,7 @@ import Foundation
 //   other years    → "Nov 10, 2025"
 // Word counts are spelled out: "1 word", "33 words", "1,204 words".
 
-public enum UIRowMetaFormat {
+public enum RowMetaFormat {
     /// `includeTime` adds the time of day to recent (yesterday / this week)
     /// dates — the richer layout candidate. Today always shows its time.
     public static func dateText(for date: Date, now: Date = Date(), calendar: Calendar = .current,

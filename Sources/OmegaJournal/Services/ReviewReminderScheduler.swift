@@ -92,7 +92,7 @@ final class NotificationManager {
     /// something; the first journal window shows it as a toast and clears it.
     static var pendingMigrationNotice: String?
 
-    /// Retires the pre-1.0 daily reminder (see `W2ShellLegacyReminderPlan`):
+    /// Retires the pre-1.0 daily reminder (see `LegacyReminderPlan`):
     /// cancels its pending requests, turns it off, and — when no review
     /// reminder is on — switches the weekly review reminder on at its time.
     /// Touches only the `settings` table of `db`; safe to call every launch.
@@ -100,8 +100,8 @@ final class NotificationManager {
     /// this is a real app bundle).
     @discardableResult
     static func migrateLegacyReminder(db: DatabaseManager, scheduleReviews: Bool = true,
-                                      center: PendingNotificationRemoving? = nil) -> W2ShellLegacyReminderPlan {
-        let plan = W2ShellLegacyReminderPlan.plan(
+                                      center: PendingNotificationRemoving? = nil) -> LegacyReminderPlan {
+        let plan = LegacyReminderPlan.plan(
             legacyEnabled: db.bool(SettingKey.reminderEnabled),
             legacyHour: db.int(SettingKey.reminderHour, default: 20),
             legacyMinute: db.int(SettingKey.reminderMinute, default: 0),

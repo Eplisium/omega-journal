@@ -22,9 +22,9 @@ extension JournalViewModel {
         }
     }
 
-    static func saveImpact(before: JournalEntry?, after: JournalEntry) -> W2EditSaveImpact {
+    static func saveImpact(before: JournalEntry?, after: JournalEntry) -> SaveImpact {
         guard let before else {
-            return W2EditSaveImpact.classify(isNewToLists: true, tagsChanged: false, scopeChanged: false,
+            return SaveImpact.classify(isNewToLists: true, tagsChanged: false, scopeChanged: false,
                                              contentChanged: false)
         }
         let scopeChanged = before.isHidden != after.isHidden || before.isTrashed != after.isTrashed
@@ -32,7 +32,7 @@ extension JournalViewModel {
         let contentChanged = before.title != after.title || before.body != after.body
             || before.mood != after.mood || before.createdAt != after.createdAt
             || before.isPinned != after.isPinned || before.isFavorite != after.isFavorite
-        return W2EditSaveImpact.classify(isNewToLists: false, tagsChanged: before.tags != after.tags,
+        return SaveImpact.classify(isNewToLists: false, tagsChanged: before.tags != after.tags,
                                          scopeChanged: scopeChanged, contentChanged: contentChanged)
     }
 }

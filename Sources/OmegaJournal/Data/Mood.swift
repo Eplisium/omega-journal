@@ -14,8 +14,8 @@ nonisolated enum Mood: Int, CaseIterable, Identifiable, Codable {
         case .good: "Good"; case .great: "Great"
         }
     }
-    /// Same face as `face` (one `UIMoodGlyph` table): 😞 🙁 😐 🙂 😄.
-    var emoji: String { UIMoodGlyph.face(forLevel: rawValue) }
+    /// Same face as `face` (one `MoodGlyph` table): 😞 🙁 😐 🙂 😄.
+    var emoji: String { MoodGlyph.face(forLevel: rawValue) }
     var icon: String {
         switch self {
         case .awful: "cloud.heavyrain"; case .bad: "cloud.drizzle"; case .neutral: "cloud"

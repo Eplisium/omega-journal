@@ -36,7 +36,7 @@ struct BackupKindTests {
             #expect(info.kind == label, "\(name)")
         }
         #expect(BackupKind.daily.keep == nil)
-        #expect(BackupKind.manual.keep == W2DataBackupRetention.manualToKeep)
+        #expect(BackupKind.manual.keep == BackupRetention.manualToKeep)
         #expect(BackupKind.manual.keep == DatabaseManager.manualBackupsToKeep)
         #expect(BackupKind.preMigration.keep == 3)
         #expect(BackupKind.preRestore.keep == 5)

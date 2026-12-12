@@ -146,10 +146,10 @@ final class DatabaseManager: ConnectionBacked {
             ?? Self.fallbackApplicationSupport()
         let ownDir = appSupport.appendingPathComponent("OmegaJournal", isDirectory: true)
         let sandboxed = AppEnvironment.isSandboxed
-        // Test-mode env vars win; otherwise see MASDataJournalLocation for the
+        // Test-mode env vars win; otherwise see JournalStorageLocation for the
         // legacy-vs-container rules (keeps a direct build on the App Store
         // container's journal when the legacy folder has none).
-        let paths = MASDataJournalLocation.resolvePaths(
+        let paths = JournalStorageLocation.resolvePaths(
             environment: ProcessInfo.processInfo.environment,
             isSandboxed: sandboxed,
             legacyDir: sandboxed ? AppEnvironment.legacyJournalDirectory : ownDir,

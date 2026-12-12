@@ -89,10 +89,10 @@ struct TodayView: View {
         let streak = vm.entries.isEmpty ? 0 : vm.streakSummary.current
         let unit = vm.streakSummary.unit
         return VStack(alignment: .leading, spacing: 6) {
-            Text(UITodayCopy.dateLine(dateText: dateText, streak: streak, unit: unit))
+            Text(TodayCopy.dateLine(dateText: dateText, streak: streak, unit: unit))
                 .font(OmegaTheme.font(.caption, .medium))
                 .foregroundStyle(theme.secondaryTextColor)
-                .accessibilityLabel(UITodayCopy.dateLineAccessibility(dateText: dateText, streak: streak, unit: unit))
+                .accessibilityLabel(TodayCopy.dateLineAccessibility(dateText: dateText, streak: streak, unit: unit))
 
             Text(Self.greeting(at: now))
                 .font(OmegaTheme.font(.display, .semibold, design: .serif))
@@ -112,7 +112,7 @@ struct TodayView: View {
     private var startWritingCard: some View {
         let prompt = PromptGenerator.today()
         return VStack(alignment: .leading, spacing: 14) {
-            Text(UITodayCopy.promptHeading)
+            Text(TodayCopy.promptHeading)
                 .font(OmegaTheme.font(.meta, .semibold))
                 .foregroundStyle(theme.accentColor)
 
@@ -214,10 +214,10 @@ struct TodayView: View {
             Button { openEntry(entry) } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
-                        Text(UITodayCopy.entryHeading)
+                        Text(TodayCopy.entryHeading)
                             .font(OmegaTheme.font(.meta, .semibold))
                             .foregroundStyle(theme.accentColor)
-                        Text("· \(entry.mood.face) \(UIRowMetaFormat.dateText(for: entry.createdAt))")
+                        Text("· \(entry.mood.face) \(RowMetaFormat.dateText(for: entry.createdAt))")
                             .font(OmegaTheme.font(.meta))
                             .foregroundStyle(theme.secondaryTextColor)
                         Spacer()
@@ -318,7 +318,7 @@ struct TodayView: View {
                     if index > 0 { Divider().opacity(0.18).padding(.leading, OmegaTheme.Spacing.xxl) }
                     TodayQuietRow(face: entry.mood.face,
                                   title: entry.displayTitle,
-                                  trailing: UIRowMetaFormat.dateText(for: entry.createdAt),
+                                  trailing: RowMetaFormat.dateText(for: entry.createdAt),
                                   isFavorite: entry.isFavorite) { openEntry(entry) }
                         .accessibilityLabel("Open \(entry.displayTitle)")
                 }

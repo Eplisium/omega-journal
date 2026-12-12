@@ -33,8 +33,8 @@ struct MoodCheckInChart: View {
     /// Area (pt²) of the weekly-average dot: a 6 pt circle.
     static let weeklySymbolArea: CGFloat = 36
 
-    private var weeks: [W2BrowseMoodSeries.Week] {
-        W2BrowseMoodSeries.weekly(points.map { (date: $0.date, average: $0.avg) })
+    private var weeks: [MoodSeries.Week] {
+        MoodSeries.weekly(points.map { (date: $0.date, average: $0.avg) })
     }
 
     /// Weekly average as a line over a soft area (the trend), daily check-ins
@@ -128,7 +128,7 @@ struct MoodCheckInChart: View {
         .frame(height: OmegaTheme.scaled(190))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.12), value: hovered?.point.date)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(W2BrowseMoodSeries.summary(weekly) { (Mood(rawValue: $0) ?? .neutral).label })
+        .accessibilityLabel(MoodSeries.summary(weekly) { (Mood(rawValue: $0) ?? .neutral).label })
     }
 
     private var legend: some View {

@@ -59,7 +59,7 @@ enum SidebarItem: Hashable {
         /// Listed as "Go to …" in the command palette.
         let inPalette: Bool
         /// The View-menu command that selects it (its keyboard shortcut).
-        let menuCommand: W2ShellMenuCommandID?
+        let menuCommand: MenuCommandID?
         /// Empty list, no search or filter active.
         let emptyTitle: String
         let emptySubtitle: String
@@ -118,7 +118,7 @@ enum SidebarItem: Hashable {
 
     // swiftlint:disable:next function_parameter_count
     private static func row(_ item: SidebarItem, _ title: String, _ icon: String, _ key: String, _ workspace: JournalWorkspace,
-                            _ section: Section, palette: Bool = true, menu: W2ShellMenuCommandID? = nil,
+                            _ section: Section, palette: Bool = true, menu: MenuCommandID? = nil,
                             libraryRoot: Bool = false, widens: Bool = false, bulk: BulkEntryStorage = .library,
                             empty: (String, String) = (defaultEmptyTitle, defaultEmptySubtitle),
                             restoresAs: SidebarItem? = nil) -> Destination {
@@ -138,10 +138,10 @@ enum SidebarItem: Hashable {
     var workspace: JournalWorkspace { descriptor.workspace }
 
     /// The View-menu shortcut that selects this destination, if any.
-    var menuShortcut: W2ShellShortcut? { descriptor.menuCommand.flatMap(W2ShellShortcutMap.shortcut(for:)) }
+    var menuShortcut: KeyShortcut? { descriptor.menuCommand.flatMap(ShortcutMap.shortcut(for:)) }
 
     /// The destination a View-menu command selects.
-    static func destination(for command: W2ShellMenuCommandID) -> SidebarItem? {
+    static func destination(for command: MenuCommandID) -> SidebarItem? {
         fixedCases.first { $0.descriptor.menuCommand == command }
     }
 

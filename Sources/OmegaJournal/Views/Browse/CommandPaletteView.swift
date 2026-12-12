@@ -292,7 +292,7 @@ struct CommandPaletteView: View {
         // One relevance score for commands, entry titles and content hits,
         // so a weak command match never sits above the entry you meant.
         var scored: [(Command, Int)] = all.compactMap { cmd in
-            guard let m = UIPaletteRanking.score(q, title: cmd.title, subtitle: cmd.subtitle) else { return nil }
+            guard let m = PaletteRanking.score(q, title: cmd.title, subtitle: cmd.subtitle) else { return nil }
             var c = cmd
             c.titleRanges = m.ranges
             return (c, m.score)
@@ -309,12 +309,12 @@ struct CommandPaletteView: View {
                 vm.select(hit.entry)
             }
             cmd.snippet = hit.snippet
-            cmd.titleRanges = UIPaletteRanking.match(q, in: hit.entry.displayTitle, allowFuzzy: false)?.ranges ?? []
+            cmd.titleRanges = PaletteRanking.match(q, in: hit.entry.displayTitle, allowFuzzy: false)?.ranges ?? []
             cmd.secondary = editAction(for: hit.entry)
             // Search already ordered these; keep that order within the tier.
-            scored.append((cmd, UIPaletteRanking.Tier.contentHit.rawValue - rank))
+            scored.append((cmd, PaletteRanking.Tier.contentHit.rawValue - rank))
         }
-        return Array(UIPaletteRanking.ranked(scored).prefix(30))
+        return Array(PaletteRanking.ranked(scored).prefix(30))
     }
 
     var body: some View {

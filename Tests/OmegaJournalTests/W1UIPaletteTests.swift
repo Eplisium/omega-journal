@@ -6,7 +6,7 @@ import OmegaJournalCore
 
 @Suite("W1UI: command palette ranking")
 struct W1UIPaletteRankingTests {
-    typealias R = UIPaletteRanking
+    typealias R = PaletteRanking
 
     private func order(_ q: String, _ items: [(String, String)]) -> [String] {
         let scored = items.compactMap { item -> (String, Int)? in

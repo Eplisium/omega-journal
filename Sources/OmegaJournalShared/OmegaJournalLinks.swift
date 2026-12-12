@@ -69,7 +69,7 @@ public enum OmegaJournalAppGroup {
     /// publish to a NON-production group (e.g. the QA bundle's own group).
     public static let testGroupEnvKey = "OMEGA_JOURNAL_TEST_APP_GROUP"
     /// Core owns the variable; this alias keeps existing call sites compiling.
-    public static let testDatabaseEnvKey = MASDataJournalLocation.testDatabaseEnvKey
+    public static let testDatabaseEnvKey = JournalStorageLocation.testDatabaseEnvKey
 
     /// Group id from an Info.plist dictionary, if packaging wrote one.
     public static func identifier(infoDictionary: [String: Any]?) -> String? {

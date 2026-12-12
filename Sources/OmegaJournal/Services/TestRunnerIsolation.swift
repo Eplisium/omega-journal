@@ -36,10 +36,10 @@ nonisolated enum TestRunnerIsolation {
         guard isTestRunner else { return nil }
         guard !JournalLocation.isTestOrQAMode(environment: environment) else { return nil }
         return [
-            MASDataJournalLocation.testDatabaseEnvKey:
-                fallbackDirectory.appendingPathComponent(MASDataJournalLocation.databaseFileName).path,
-            MASDataJournalLocation.testAttachmentsEnvKey:
-                fallbackDirectory.appendingPathComponent(MASDataJournalLocation.attachmentsFolderName, isDirectory: true).path,
+            JournalStorageLocation.testDatabaseEnvKey:
+                fallbackDirectory.appendingPathComponent(JournalStorageLocation.databaseFileName).path,
+            JournalStorageLocation.testAttachmentsEnvKey:
+                fallbackDirectory.appendingPathComponent(JournalStorageLocation.attachmentsFolderName, isDirectory: true).path,
         ]
     }
 

@@ -32,7 +32,7 @@ struct SettingKeyRegistryTests {
             SavedSearchStore.settingKey, SmartFolderStore.settingKey, JournalViewModel.promotedSavedSearchesKey,
             JournalViewModel.activeJournalSettingKey, JournalViewModel.sortOrderSettingKey, JournalViewModel.filterSettingKey,
             AppLockManager.enabledKey, AppLockManager.timeoutKey, AppLockManager.idleKey,
-            BiometricAuth.autoRelockIdleMinutesKey, SmartAssist.enabledKey, W2EditAssistPrivacy.includeHiddenKey,
+            BiometricAuth.autoRelockIdleMinutesKey, SmartAssist.enabledKey, AssistPrivacy.includeHiddenKey,
             DatabaseManager.backupFolderKey, DatabaseManager.backupFolderBookmarkKey, DatabaseManager.lastBackupDateKey,
             RecentSearches.settingKey, DatabaseManager.migrationCleanupKey,
         ]

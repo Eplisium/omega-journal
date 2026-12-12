@@ -13,27 +13,27 @@ import OmegaJournalCore
 // tip views only exist inside the unlocked journal UI.
 
 struct W2ShellCommandPaletteTip: Tip {
-    var id: String { W2ShellTipsPolicy.tipIDs[0] }
+    var id: String { TipsPolicy.tipIDs[0] }
     var title: Text { Text("Jump anywhere with ⌘K") }
     var message: Text? { Text("Open the command palette to find entries, switch views and run commands.") }
     var image: Image? { Image(systemName: "command") }
-    var options: [any TipOption] { [Tips.MaxDisplayCount(W2ShellTipsPolicy.maxDisplayCount)] }
+    var options: [any TipOption] { [Tips.MaxDisplayCount(TipsPolicy.maxDisplayCount)] }
 }
 
 struct W2ShellHiddenEntriesTip: Tip {
-    var id: String { W2ShellTipsPolicy.tipIDs[1] }
+    var id: String { TipsPolicy.tipIDs[1] }
     var title: Text { Text("Hidden entries stay locked") }
     var message: Text? { Text("Hide an entry from its menu. Opening Hidden asks for Touch ID or your password.") }
     var image: Image? { Image(systemName: "eye.slash") }
-    var options: [any TipOption] { [Tips.MaxDisplayCount(W2ShellTipsPolicy.maxDisplayCount)] }
+    var options: [any TipOption] { [Tips.MaxDisplayCount(TipsPolicy.maxDisplayCount)] }
 }
 
 struct W2ShellAskJournalTip: Tip {
-    var id: String { W2ShellTipsPolicy.tipIDs[2] }
+    var id: String { TipsPolicy.tipIDs[2] }
     var title: Text { Text("Ask your journal") }
     var message: Text? { Text("Ask a question about past entries. Answers are made on this Mac (⌥⌘A).") }
     var image: Image? { Image(systemName: "sparkles") }
-    var options: [any TipOption] { [Tips.MaxDisplayCount(W2ShellTipsPolicy.maxDisplayCount)] }
+    var options: [any TipOption] { [Tips.MaxDisplayCount(TipsPolicy.maxDisplayCount)] }
 }
 
 @MainActor
@@ -41,13 +41,13 @@ enum W2ShellTips {
     private(set) static var isConfigured = false
 
     static var showTips: Bool {
-        W2ShellTipsPolicy.showsTips(storedValue: UserDefaults.standard.object(forKey: W2ShellTipsPolicy.showTipsKey))
+        TipsPolicy.showsTips(storedValue: UserDefaults.standard.object(forKey: TipsPolicy.showTipsKey))
     }
 
     /// Called once at launch. No-op in the test runner and unbundled builds.
     static func configureIfAppropriate() {
         guard !isConfigured,
-              W2ShellTipsPolicy.shouldConfigure(isTestRunner: BiometricAuth.isTestRunnerProcess,
+              TipsPolicy.shouldConfigure(isTestRunner: BiometricAuth.isTestRunnerProcess,
                                                 bundleIdentifier: Bundle.main.bundleIdentifier) else { return }
         do {
             // One tip a day at most, so the three never pile up together.
@@ -61,7 +61,7 @@ enum W2ShellTips {
 
     /// The "Show tips" switch. Turning tips back on resets them so each shows once more.
     static func setShowTips(_ on: Bool) {
-        UserDefaults.standard.set(on, forKey: W2ShellTipsPolicy.showTipsKey)
+        UserDefaults.standard.set(on, forKey: TipsPolicy.showTipsKey)
         guard isConfigured else { return }
         if on {
             try? Tips.resetDatastore()

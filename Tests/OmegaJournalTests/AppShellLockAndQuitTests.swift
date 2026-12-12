@@ -43,7 +43,7 @@ struct AppShellLockAndQuitTests {
         return (db, root)
     }
 
-    private func makeLock(_ db: DatabaseManager, idle: W2ShellAppLockIdle = .fiveMinutes,
+    private func makeLock(_ db: DatabaseManager, idle: AppLockIdle = .fiveMinutes,
                           allow: @escaping () -> Bool = { true }, now: Date) -> AppLockManager {
         db.setSetting(AppLockManager.enabledKey, value: "true")
         db.setSetting(AppLockManager.timeoutKey, value: "\(AppLockTimeout.fiveMinutes.rawValue)")
@@ -93,7 +93,7 @@ struct AppShellLockAndQuitTests {
         let (db, root) = tempDB()
         defer { try? FileManager.default.removeItem(at: root) }
         let lock = makeLock(db, idle: .never, now: Date())
-        for event in W2ShellAppLockSystemEvent.allCases {
+        for event in AppLockSystemEvent.allCases {
             #expect(await lock.unlock())
             lock.handleSystemEvent(event)
             #expect(lock.isLocked, "\(event)")

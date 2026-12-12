@@ -30,7 +30,7 @@ final class AskJournalModel {
     @ObservationIgnored var model: AssistLanguageModel?
     @ObservationIgnored var availabilityOverride: SmartAssistAvailability?
     @ObservationIgnored var isHiddenLocked: () -> Bool
-    /// The assist opt-in for hidden entries (`W2EditAssistPrivacy`).
+    /// The assist opt-in for hidden entries (`AssistPrivacy`).
     @ObservationIgnored var includesHidden: () -> Bool
 
     init(model: AssistLanguageModel? = nil, availability: SmartAssistAvailability? = nil,
@@ -44,7 +44,7 @@ final class AskJournalModel {
     /// Hidden entries are left out unless unlocked AND opted in — the same
     /// rule as writing help.
     var excludesHidden: Bool {
-        !W2EditAssistPrivacy.allowsHidden(unlocked: !isHiddenLocked(), optedIn: includesHidden())
+        !AssistPrivacy.allowsHidden(unlocked: !isHiddenLocked(), optedIn: includesHidden())
     }
 
     var canAsk: Bool {

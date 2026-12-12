@@ -5,7 +5,7 @@ import OmegaJournalCore
 
 /// Re-locks hidden entries after a stretch without input once they are
 /// unlocked. Runs on the same pure idle rules as App Lock
-/// (`W2ShellAppLockIdlePolicy`), with its own limit: the
+/// (`AppLockIdlePolicy`), with its own limit: the
 /// `autoRelockIdleMinutes` setting, 5 minutes by default, 0 = off (hidden
 /// entries still lock on resign-active and by hand).
 ///
@@ -46,7 +46,7 @@ final class HiddenEntryRelock {
     var idleLimit: TimeInterval? {
         if let idleSecondsOverride { return idleSecondsOverride > 0 ? idleSecondsOverride : nil }
         let minutes = (settingsDB ?? .shared).int(Self.idleMinutesKey, default: Self.defaultIdleMinutes)
-        return W2ShellAppLockIdlePolicy.hiddenRelockLimit(minutes: minutes)
+        return AppLockIdlePolicy.hiddenRelockLimit(minutes: minutes)
     }
 
     var isArmed: Bool { timer != nil }
@@ -67,7 +67,7 @@ final class HiddenEntryRelock {
                 await sleep(.seconds(max(0, remaining)))
                 guard !Task.isCancelled else { return }
                 // A sleep that ends a hair early (clock adjustments) waits out the rest.
-                guard let left = W2ShellAppLockIdlePolicy.secondsUntilDue(lastInteraction: armedAt, now: clock(), limit: limit),
+                guard let left = AppLockIdlePolicy.secondsUntilDue(lastInteraction: armedAt, now: clock(), limit: limit),
                       left > 0.001 else { break }
                 remaining = left
             }
@@ -81,7 +81,7 @@ final class HiddenEntryRelock {
     func noteActivity(unlocked: Bool, now: Date? = nil, stillUnlocked: @escaping @MainActor () -> Bool) {
         let now = now ?? self.now()
         guard unlocked,
-              W2ShellAppLockIdlePolicy.shouldRearm(lastArm: lastArm, now: now, throttle: activityThrottle) else { return }
+              AppLockIdlePolicy.shouldRearm(lastArm: lastArm, now: now, throttle: activityThrottle) else { return }
         schedule(unlocked: unlocked, now: now, stillUnlocked: stillUnlocked)
     }
 

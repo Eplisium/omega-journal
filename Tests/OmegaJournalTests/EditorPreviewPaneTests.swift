@@ -29,9 +29,9 @@ struct EditorPreviewPaneTests {
         TestHost.prepare()
         let titles: Set<String> = ["alpha"]
         let reader = MarkdownRenderStyle.reader(interactiveTasks: true, resolvedLinkTitles: titles, editorFontSize: 19,
-                                                textFamily: W2EditTextFamily.allCases.last?.rawValue ?? "", legacyFontDesign: "default")
+                                                textFamily: ReadingTextFamily.allCases.last?.rawValue ?? "", legacyFontDesign: "default")
         let preview = MarkdownRenderStyle.reader(interactiveTasks: false, resolvedLinkTitles: titles, editorFontSize: 19,
-                                                 textFamily: W2EditTextFamily.allCases.last?.rawValue ?? "", legacyFontDesign: "default")
+                                                 textFamily: ReadingTextFamily.allCases.last?.rawValue ?? "", legacyFontDesign: "default")
         #expect(reader.fontDesign == preview.fontDesign)
         #expect(reader.textScale == preview.textScale && preview.textScale != 1)
         #expect(preview.resolvedLinkTitles == titles)

@@ -13,7 +13,7 @@ import Foundation
 /// A semantic version (`MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`, semver 2.0
 /// precedence). Accepts a leading `v` (`v1.2.0`, the tag style used on
 /// GitHub) and a missing patch or minor (`1.3` == `1.3.0`).
-public struct W2EngSemanticVersion: Comparable, Hashable, Sendable, CustomStringConvertible {
+public struct SemanticVersion: Comparable, Hashable, Sendable, CustomStringConvertible {
     public let major: Int
     public let minor: Int
     public let patch: Int
@@ -81,8 +81,8 @@ public struct W2EngSemanticVersion: Comparable, Hashable, Sendable, CustomString
 }
 
 /// The parts of a GitHub release the update prompt needs.
-public struct W2EngReleaseInfo: Equatable, Sendable {
-    public let version: W2EngSemanticVersion
+public struct ReleaseInfo: Equatable, Sendable {
+    public let version: SemanticVersion
     public let tagName: String
     public let name: String
     /// Release notes as published (Markdown).
@@ -95,7 +95,7 @@ public struct W2EngReleaseInfo: Equatable, Sendable {
     public let isPrerelease: Bool
     public let isDraft: Bool
 
-    public init(version: W2EngSemanticVersion, tagName: String, name: String, notes: String, pageURL: URL,
+    public init(version: SemanticVersion, tagName: String, name: String, notes: String, pageURL: URL,
                 downloadURL: URL?, publishedAt: Date?, isPrerelease: Bool, isDraft: Bool) {
         self.version = version
         self.tagName = tagName
@@ -113,25 +113,25 @@ public struct W2EngReleaseInfo: Equatable, Sendable {
 }
 
 /// What a finished check means for the user.
-public enum W2EngUpdateDecision: Equatable, Sendable {
+public enum UpdateDecision: Equatable, Sendable {
     /// The release is newer than this copy.
-    case available(W2EngReleaseInfo)
+    case available(ReleaseInfo)
     /// Newer, but the user chose "Skip This Version" for exactly this version.
-    case skipped(W2EngReleaseInfo)
+    case skipped(ReleaseInfo)
     /// This copy is the latest release (or newer, e.g. a build from `main`).
-    case upToDate(latest: W2EngSemanticVersion)
+    case upToDate(latest: SemanticVersion)
     /// This copy has no readable version (a raw `swift build` binary).
     case unknownCurrentVersion
 }
 
-public enum W2EngUpdateParseError: Error, Equatable, Sendable {
+public enum UpdateParseError: Error, Equatable, Sendable {
     case notJSON
     case missingField(String)
     case badVersion(String)
     case untrustedPage
 }
 
-public enum W2EngUpdatePolicy {
+public enum UpdatePolicy {
     /// GitHub's "latest release" endpoint: the newest release that is neither
     /// a draft nor a pre-release.
     public static let latestReleaseAPI = URL(string: "https://api.github.com/repos/Eplisium/omega-journal/releases/latest")!
@@ -151,12 +151,12 @@ public enum W2EngUpdatePolicy {
 
     /// Compares this copy's `CFBundleShortVersionString` with a release.
     /// Drafts and pre-releases are never offered.
-    public static func decision(currentVersion: String?, release: W2EngReleaseInfo, skippedVersion: String?) -> W2EngUpdateDecision {
-        guard let raw = currentVersion, let current = W2EngSemanticVersion(raw) else { return .unknownCurrentVersion }
+    public static func decision(currentVersion: String?, release: ReleaseInfo, skippedVersion: String?) -> UpdateDecision {
+        guard let raw = currentVersion, let current = SemanticVersion(raw) else { return .unknownCurrentVersion }
         guard !release.isDraft, !release.isPrerelease, !release.version.isPrerelease, release.version > current else {
             return .upToDate(latest: release.version)
         }
-        if let skippedVersion, W2EngSemanticVersion(skippedVersion) == release.version {
+        if let skippedVersion, SemanticVersion(skippedVersion) == release.version {
             return .skipped(release)
         }
         return .available(release)
@@ -171,19 +171,19 @@ public enum W2EngUpdatePolicy {
     }
 
     /// Parses `GET /repos/{owner}/{repo}/releases/latest`.
-    public static func parseLatestRelease(_ data: Data) throws -> W2EngReleaseInfo {
+    public static func parseLatestRelease(_ data: Data) throws -> ReleaseInfo {
         guard let object = try? JSONSerialization.jsonObject(with: data), let json = object as? [String: Any] else {
-            throw W2EngUpdateParseError.notJSON
+            throw UpdateParseError.notJSON
         }
-        guard let tag = json["tag_name"] as? String, !tag.isEmpty else { throw W2EngUpdateParseError.missingField("tag_name") }
-        guard let version = W2EngSemanticVersion(tag) else { throw W2EngUpdateParseError.badVersion(tag) }
+        guard let tag = json["tag_name"] as? String, !tag.isEmpty else { throw UpdateParseError.missingField("tag_name") }
+        guard let version = SemanticVersion(tag) else { throw UpdateParseError.badVersion(tag) }
         guard let pageText = json["html_url"] as? String, let page = URL(string: pageText) else {
-            throw W2EngUpdateParseError.missingField("html_url")
+            throw UpdateParseError.missingField("html_url")
         }
-        guard isTrustedURL(page) else { throw W2EngUpdateParseError.untrustedPage }
+        guard isTrustedURL(page) else { throw UpdateParseError.untrustedPage }
         let assets = (json["assets"] as? [[String: Any]]) ?? []
         let dmg = preferredDMG(in: assets, version: version)
-        return W2EngReleaseInfo(
+        return ReleaseInfo(
             version: version,
             tagName: tag,
             name: (json["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Omega Journal \(version)",
@@ -197,7 +197,7 @@ public enum W2EngUpdatePolicy {
 
     /// The release's DMG: `Omega-Journal-<version>.dmg` when present, else the
     /// first `.dmg`. Checksums (`.dmg.sha256`) and untrusted hosts are ignored.
-    static func preferredDMG(in assets: [[String: Any]], version: W2EngSemanticVersion) -> URL? {
+    static func preferredDMG(in assets: [[String: Any]], version: SemanticVersion) -> URL? {
         let candidates: [(name: String, url: URL)] = assets.compactMap { asset in
             guard let name = asset["name"] as? String, name.lowercased().hasSuffix(".dmg"),
                   let text = asset["browser_download_url"] as? String, let url = URL(string: text),

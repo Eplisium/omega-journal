@@ -36,10 +36,10 @@ final class W2ShellWindowCommands {
         return vm.selectedEntry
     }
 
-    func state(assistAvailable: Bool) -> W2ShellEntryCommandState {
+    func state(assistAvailable: Bool) -> EntryCommandState {
         guard let vm else { return .none }
         let entry = targetEntry
-        return W2ShellEntryCommandState(
+        return EntryCommandState(
             hasEntry: entry != nil,
             isTrashed: entry?.isTrashed ?? false,
             isPinned: entry?.isPinned ?? false,
@@ -58,9 +58,9 @@ final class W2ShellWindowCommands {
 
     // MARK: Perform
 
-    func perform(_ id: W2ShellMenuCommandID) {
+    func perform(_ id: MenuCommandID) {
         guard let vm else { return }
-        if isEntryWindow, W2ShellEntryCommandState.isAppWide(id) {
+        if isEntryWindow, EntryCommandState.isAppWide(id) {
             // A one-entry window has no list: app-wide commands go to a journal window.
             W2ShellCommandRouting.performAppWide(id, excluding: self)
             return
@@ -130,7 +130,7 @@ final class W2ShellWindowCommands {
         }
     }
 
-    static func markdownCommand(for id: W2ShellMenuCommandID) -> MarkdownCommand? {
+    static func markdownCommand(for id: MenuCommandID) -> MarkdownCommand? {
         switch id {
         case .formatBold: .bold
         case .formatItalic: .italic
@@ -179,7 +179,7 @@ final class W2ShellWindowCommands {
 enum W2ShellCommandRouting {
     /// App-wide command with no (journal) window focused: run it in the
     /// command-target journal window and bring that window forward.
-    static func performAppWide(_ id: W2ShellMenuCommandID, excluding: W2ShellWindowCommands? = nil,
+    static func performAppWide(_ id: MenuCommandID, excluding: W2ShellWindowCommands? = nil,
                                registry: W2ShellWindowRegistry = .shared) {
         guard let vm = registry.commandTarget(kind: .journal),
               let commands = registry.commands(for: vm), commands !== excluding else { return }
@@ -197,7 +197,7 @@ enum W2ShellCommandRouting {
 // MARK: - Focused value
 
 struct W2ShellCommandContext: Equatable {
-    let state: W2ShellEntryCommandState
+    let state: EntryCommandState
     let actions: W2ShellWindowCommands
 
     static func == (a: W2ShellCommandContext, b: W2ShellCommandContext) -> Bool {
@@ -240,7 +240,7 @@ struct W2ShellCommandPublishing: ViewModifier {
 
 // MARK: - Menu bar
 
-extension W2ShellShortcut {
+extension KeyShortcut {
     var keyboardShortcut: KeyboardShortcut {
         var modifiers: EventModifiers = []
         if command { modifiers.insert(.command) }
@@ -269,7 +269,7 @@ extension W2ShellShortcut {
 struct W2ShellMenuCommands: Commands {
     @FocusedValue(\.w2ShellCommands) private var focused
 
-    private var state: W2ShellEntryCommandState { focused?.state ?? .none }
+    private var state: EntryCommandState { focused?.state ?? .none }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -361,23 +361,23 @@ struct W2ShellMenuCommands: Commands {
         }
     }
 
-    private func item(_ id: W2ShellMenuCommandID) -> some View {
+    private func item(_ id: MenuCommandID) -> some View {
         Button(state.title(for: id)) { Self.run(id, focused: focused) }
-            .keyboardShortcut(W2ShellShortcutMap.shortcut(for: id)?.keyboardShortcut)
+            .keyboardShortcut(ShortcutMap.shortcut(for: id)?.keyboardShortcut)
             .disabled(!Self.isEnabled(id, focused: focused))
     }
 
-    static func isEnabled(_ id: W2ShellMenuCommandID, focused: W2ShellCommandContext?) -> Bool {
+    static func isEnabled(_ id: MenuCommandID, focused: W2ShellCommandContext?) -> Bool {
         if let focused { return focused.state.isEnabled(id) }
         // No journal window focused (Settings, Quick Capture): app-wide
         // commands go to the last journal window, if there is one.
-        return W2ShellEntryCommandState.isAppWide(id) && W2ShellWindowRegistry.shared.commandTarget(kind: .journal) != nil
+        return EntryCommandState.isAppWide(id) && W2ShellWindowRegistry.shared.commandTarget(kind: .journal) != nil
     }
 
-    static func run(_ id: W2ShellMenuCommandID, focused: W2ShellCommandContext?) {
+    static func run(_ id: MenuCommandID, focused: W2ShellCommandContext?) {
         if let focused {
             focused.actions.perform(id)
-        } else if W2ShellEntryCommandState.isAppWide(id) {
+        } else if EntryCommandState.isAppWide(id) {
             W2ShellCommandRouting.performAppWide(id)
         }
     }

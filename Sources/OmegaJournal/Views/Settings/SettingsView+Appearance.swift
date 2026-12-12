@@ -47,7 +47,7 @@ extension SettingsView {
                     get: { TextSizeSettings.shared.size },
                     set: { TextSizeSettings.shared.set($0) }
                 )) {
-                    ForEach(UITextSize.allCases) { Text($0.label).tag($0) }
+                    ForEach(TextSizeScale.allCases) { Text($0.label).tag($0) }
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -106,7 +106,7 @@ extension SettingsView {
             SettingsRow(title: "Font", subtitle: "Reading and writing") {
                 Picker("Font", selection: $textFamily) {
                     Text("Set separately").tag("")
-                    ForEach(W2EditTextFamily.allCases) { Text($0.label).tag($0.rawValue) }
+                    ForEach(ReadingTextFamily.allCases) { Text($0.label).tag($0.rawValue) }
                 }
                 .labelsHidden()
                 .frame(width: SettingsControlWidth.menu)
@@ -129,7 +129,7 @@ extension SettingsView {
             SettingsRowDivider()
             SettingsRow(title: "Line width", subtitle: "Reading and writing") {
                 Picker("Line width", selection: $lineWidth) {
-                    ForEach(W2EditLineWidth.allCases) { Text($0.label).tag($0.rawValue) }
+                    ForEach(ReadingLineWidth.allCases) { Text($0.label).tag($0.rawValue) }
                     Text("Custom").tag("")
                 }
                 .labelsHidden()

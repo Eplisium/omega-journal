@@ -2,14 +2,14 @@ import Foundation
 
 // MARK: - Menu keyboard shortcuts (single source of truth)
 //
-// Every menu-bar shortcut the app binds lives in `W2ShellShortcutMap.menu`.
+// Every menu-bar shortcut the app binds lives in `ShortcutMap.menu`.
 // The App's `Commands` read it, the shortcut help reads it, and the tests
 // check it against Apple's standard macOS shortcuts (HIG "Keyboards" table)
 // and against itself, so a new binding can't silently shadow ⌃⌘F (Enter Full
 // Screen), ⌘E (Use Selection for Find) or ⇧⌘S (Save As / Duplicate) again.
 
 /// A key plus modifiers, independent of SwiftUI so the map is unit-testable.
-public struct W2ShellShortcut: Hashable, Sendable, CustomStringConvertible {
+public struct KeyShortcut: Hashable, Sendable, CustomStringConvertible {
     public enum Key: Hashable, Sendable {
         case character(Character)
         case returnKey
@@ -34,10 +34,10 @@ public struct W2ShellShortcut: Hashable, Sendable, CustomStringConvertible {
         self.control = control
     }
 
-    public static func cmd(_ c: Character) -> W2ShellShortcut { .init(.character(c)) }
-    public static func shiftCmd(_ c: Character) -> W2ShellShortcut { .init(.character(c), shift: true) }
-    public static func optCmd(_ c: Character) -> W2ShellShortcut { .init(.character(c), option: true) }
-    public static func ctrlCmd(_ c: Character) -> W2ShellShortcut { .init(.character(c), control: true) }
+    public static func cmd(_ c: Character) -> KeyShortcut { .init(.character(c)) }
+    public static func shiftCmd(_ c: Character) -> KeyShortcut { .init(.character(c), shift: true) }
+    public static func optCmd(_ c: Character) -> KeyShortcut { .init(.character(c), option: true) }
+    public static func ctrlCmd(_ c: Character) -> KeyShortcut { .init(.character(c), control: true) }
 
     /// Mac-style label in the HIG modifier order (⌃ ⌥ ⇧ ⌘), e.g. "⇧⌘↩".
     public var display: String {
@@ -64,7 +64,7 @@ public struct W2ShellShortcut: Hashable, Sendable, CustomStringConvertible {
     public var description: String { display }
 
     /// Case-insensitive identity: ⌘e and ⌘E are the same key equivalent.
-    public static func == (a: W2ShellShortcut, b: W2ShellShortcut) -> Bool {
+    public static func == (a: KeyShortcut, b: KeyShortcut) -> Bool {
         a.normalizedKey == b.normalizedKey && a.command == b.command && a.shift == b.shift
             && a.option == b.option && a.control == b.control
     }
@@ -81,7 +81,7 @@ public struct W2ShellShortcut: Hashable, Sendable, CustomStringConvertible {
 }
 
 /// Every command the menu bar offers. Raw values are stable identifiers.
-public enum W2ShellMenuCommandID: String, CaseIterable, Sendable {
+public enum MenuCommandID: String, CaseIterable, Sendable {
     // File
     case newEntry, newFromTemplate, newFromPrompt, openInNewWindow, importEntries
     // Edit
@@ -98,7 +98,7 @@ public enum W2ShellMenuCommandID: String, CaseIterable, Sendable {
     case formatLink, formatCodeBlock, formatDivider
 }
 
-public enum W2ShellShortcutMap {
+public enum ShortcutMap {
     /// The app's menu shortcuts. Commands without an entry have no shortcut.
     ///
     /// Wave-2 remaps (old → new), all checked against `systemReserved`:
@@ -109,7 +109,7 @@ public enum W2ShellShortcutMap {
     /// - Pin ⇧⌘P → ⌃⌘P (⇧⌘P is Page Setup).
     /// - Duplicate ⌃⌘D → ⌘D (⌃⌘D is Look Up in Dictionary).
     /// - Ask Your Journal ⇧⌘A → ⌥⌘A (⇧⌘A is Deselect All).
-    public static let menu: [W2ShellMenuCommandID: W2ShellShortcut] = [
+    public static let menu: [MenuCommandID: KeyShortcut] = [
         .newEntry: .cmd("n"),
         .newFromTemplate: .shiftCmd("n"),
         .newFromPrompt: .optCmd("n"),
@@ -154,17 +154,17 @@ public enum W2ShellShortcutMap {
         .formatDivider: .shiftCmd("-"),
     ]
 
-    public static func shortcut(for id: W2ShellMenuCommandID) -> W2ShellShortcut? { menu[id] }
+    public static func shortcut(for id: MenuCommandID) -> KeyShortcut? { menu[id] }
 
     /// "⌘↩"-style label for a command, or "" when it has none.
-    public static func display(for id: W2ShellMenuCommandID) -> String { menu[id]?.display ?? "" }
+    public static func display(for id: MenuCommandID) -> String { menu[id]?.display ?? "" }
 
     /// Shortcuts bound outside the menu bar (views and the global hotkey).
     /// They share the key space with the menu, so they are checked too.
     /// ⌘↩ is deliberately absent: it is the editor's Done, the palette's
     /// secondary action and Quick Capture's Save, and the menu's Edit Entry
     /// is disabled wherever those apply.
-    public static let inView: [String: W2ShellShortcut] = [
+    public static let inView: [String: KeyShortcut] = [
         "reader.print": .cmd("p"),
         "editor.largerText": .cmd("="),
         "editor.smallerText": .cmd("-"),
@@ -182,13 +182,13 @@ public enum W2ShellShortcutMap {
     /// ⌘P print, ⌘- smaller text. ⌘[ / ⌘] (HIG: left/right align) are
     /// Previous/Next entry, the browser/Finder back-forward convention; Omega
     /// has no text alignment commands.
-    public static let systemReserved: Set<W2ShellShortcut> = {
+    public static let systemReserved: Set<KeyShortcut> = {
         let command: [Character] = ["a", "c", "e", "g", "h", "j", "m", "o", "q", "s", "t", "u", "v", "w", "x", "z",
                                     ",", ".", "|", "?", ";", ":", "`", " "]
         let shiftCommand: [Character] = ["3", "4", "a", "c", "g", "p", "q", "s", "v", "w", "z", "=", "`", " "]
         let optionCommand: [Character] = ["8", "c", "d", "=", "/", "`", "h", "-", "i", "m", " ", "t", "v", "w", "s"]
         let controlCommand: [Character] = ["c", "d", "f", " ", "v", "q", "s"]
-        var set = Set<W2ShellShortcut>()
+        var set = Set<KeyShortcut>()
         command.forEach { set.insert(.cmd($0)) }
         shiftCommand.forEach { set.insert(.shiftCmd($0)) }
         optionCommand.forEach { set.insert(.optCmd($0)) }
@@ -205,7 +205,7 @@ public enum W2ShellShortcutMap {
     /// key equivalent. Empty when the map is clean.
     public static func conflicts() -> [String] {
         var out: [String] = []
-        var seen: [W2ShellShortcut: String] = [:]
+        var seen: [KeyShortcut: String] = [:]
         let all = menu.map { ($0.key.rawValue, $0.value) } + inView.map { ($0.key, $0.value) }
         for (name, shortcut) in all.sorted(by: { $0.0 < $1.0 }) {
             if let other = seen[shortcut] { out.append("\(shortcut.display): \(other) and \(name)") }
@@ -217,9 +217,9 @@ public enum W2ShellShortcutMap {
 }
 
 /// The Settings ▸ About shortcut list, built from the map so it can't drift.
-public enum W2ShellShortcutHelp {
+public enum ShortcutHelp {
     public static var rows: [(keys: String, label: String)] {
-        let d = W2ShellShortcutMap.display(for:)
+        let d = ShortcutMap.display(for:)
         return [
             (d(.newEntry), "New entry"),
             (d(.newFromTemplate), "New from template"),

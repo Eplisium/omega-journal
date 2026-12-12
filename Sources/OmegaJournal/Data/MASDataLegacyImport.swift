@@ -71,8 +71,8 @@ extension DatabaseManager {
         let fm = FileManager.default
         guard !openFailed, !isReadOnly, transactionDepth == 0 else { throw LegacyImportError.unavailable }
 
-        let dbFile = MASDataJournalLocation.databaseFileName
-        guard let source = MASDataJournalLocation.journalFolder(inPicked: folder, fileExists: { fm.fileExists(atPath: $0) })
+        let dbFile = JournalStorageLocation.databaseFileName
+        guard let source = JournalStorageLocation.journalFolder(inPicked: folder, fileExists: { fm.fileExists(atPath: $0) })
         else { throw LegacyImportError.notAJournalFolder }
         let currentDir = URL(fileURLWithPath: dbPath).deletingLastPathComponent()
         if source.standardizedFileURL.resolvingSymlinksInPath().path
@@ -166,7 +166,7 @@ extension DatabaseManager {
         var summary = LegacyImportSummary(entries: 0, attachments: 0, backups: 0, preImportSnapshot: snapshotURL)
         do {
             summary.attachments = try Self.copyMissingItems(
-                from: source.appendingPathComponent(MASDataJournalLocation.attachmentsFolderName, isDirectory: true),
+                from: source.appendingPathComponent(JournalStorageLocation.attachmentsFolderName, isDirectory: true),
                 to: URL(fileURLWithPath: attachmentsDir, isDirectory: true), copied: &copiedFiles)
             summary.backups = try Self.copyMissingItems(
                 from: source.appendingPathComponent("backups", isDirectory: true),

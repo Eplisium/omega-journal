@@ -16,8 +16,8 @@ struct TestRunnerIsolationTests {
     private let container = URL(fileURLWithPath: "/Users/someone/Library/Containers/app/Data/Library/Application Support/OmegaJournal", isDirectory: true)
     private let fallback = URL(fileURLWithPath: "/tmp/oj-isolation/run-1", isDirectory: true)
 
-    private func resolve(_ environment: [String: String]) -> MASDataJournalLocation.Paths {
-        MASDataJournalLocation.resolvePaths(environment: environment, isSandboxed: false,
+    private func resolve(_ environment: [String: String]) -> JournalStorageLocation.Paths {
+        JournalStorageLocation.resolvePaths(environment: environment, isSandboxed: false,
                                             legacyDir: legacy, containerDir: container, fileExists: { _ in true })
     }
 
@@ -37,13 +37,13 @@ struct TestRunnerIsolationTests {
 
         // An empty value is the same as unset (the resolver ignores it too).
         #expect(TestRunnerIsolation.environmentOverride(
-            isTestRunner: true, environment: [MASDataJournalLocation.testDatabaseEnvKey: ""],
+            isTestRunner: true, environment: [JournalStorageLocation.testDatabaseEnvKey: ""],
             fallbackDirectory: fallback) != nil)
     }
 
     @Test("a run that chose its journal, and the real app, are left alone")
     func noOverrideWhenNotNeeded() {
-        let chosen = [MASDataJournalLocation.testDatabaseEnvKey: "/tmp/qa/j.sqlite3"]
+        let chosen = [JournalStorageLocation.testDatabaseEnvKey: "/tmp/qa/j.sqlite3"]
         #expect(TestRunnerIsolation.environmentOverride(
             isTestRunner: true, environment: chosen, fallbackDirectory: fallback) == nil)
         // The app itself (not a test runner) keeps opening the real journal.
@@ -89,7 +89,7 @@ struct TestRunnerIsolationTests {
         #expect(root == TestRunnerIsolation.fallbackDirectory())
         #expect(root.lastPathComponent == "run-\(getpid())")
         #expect(root.deletingLastPathComponent().lastPathComponent.hasPrefix("oj-tests-shared-\(getuid())-"))
-        let chosen = ProcessInfo.processInfo.environment[MASDataJournalLocation.testDatabaseEnvKey] ?? ""
+        let chosen = ProcessInfo.processInfo.environment[JournalStorageLocation.testDatabaseEnvKey] ?? ""
         #expect(chosen.hasPrefix(root.path), "the .shared journal lives under the run root")
     }
 
@@ -98,7 +98,7 @@ struct TestRunnerIsolationTests {
         #expect(BiometricAuth.isTestRunnerProcess)
         // No pin() here on purpose: the guard alone must be enough.
         TestRunnerIsolation.ensure()
-        let chosen = ProcessInfo.processInfo.environment[MASDataJournalLocation.testDatabaseEnvKey] ?? ""
+        let chosen = ProcessInfo.processInfo.environment[JournalStorageLocation.testDatabaseEnvKey] ?? ""
         #expect(!chosen.isEmpty)
         let paths = DatabaseManager.defaultPaths()
         #expect(paths.isTest)

@@ -8,7 +8,7 @@ import Testing
 
 @Suite("Update checks: versions, releases and policy")
 struct W2EngUpdatePolicyTests {
-    typealias V = W2EngSemanticVersion
+    typealias V = SemanticVersion
 
     @Test("parses tags and bundle versions", arguments: [
         ("1.2.0", "1.2.0"), ("v1.3.0", "1.3.0"), ("V2.0", "2.0.0"), ("1", "1.0.0"),
@@ -52,7 +52,7 @@ struct W2EngUpdatePolicyTests {
 
     @Test("parses the GitHub latest-release answer and picks the DMG, not its checksum")
     func parseRelease() throws {
-        let release = try W2EngUpdatePolicy.parseLatestRelease(Self.releaseJSON())
+        let release = try UpdatePolicy.parseLatestRelease(Self.releaseJSON())
         #expect(release.version == V("1.3.0"))
         #expect(release.tagName == "v1.3.0")
         #expect(release.downloadURL?.lastPathComponent == "Omega-Journal-1.3.0.dmg")
@@ -64,49 +64,49 @@ struct W2EngUpdatePolicyTests {
 
     @Test("untrusted asset hosts are ignored; untrusted pages are refused")
     func trust() throws {
-        let evilAsset = try W2EngUpdatePolicy.parseLatestRelease(Self.releaseJSON(assets: [
+        let evilAsset = try UpdatePolicy.parseLatestRelease(Self.releaseJSON(assets: [
             ["name": "Omega-Journal-1.3.0.dmg", "browser_download_url": "https://evil.example/Omega-Journal-1.3.0.dmg"],
             ["name": "Omega-Journal-1.3.0.dmg", "browser_download_url": "http://github.com/plain-http.dmg"],
         ]))
         #expect(evilAsset.downloadURL == nil)
         #expect(evilAsset.bestDownloadURL == evilAsset.pageURL, "falls back to the GitHub release page")
-        #expect(throws: W2EngUpdateParseError.untrustedPage) {
-            try W2EngUpdatePolicy.parseLatestRelease(Self.releaseJSON(page: "https://evil.example/release"))
+        #expect(throws: UpdateParseError.untrustedPage) {
+            try UpdatePolicy.parseLatestRelease(Self.releaseJSON(page: "https://evil.example/release"))
         }
-        #expect(W2EngUpdatePolicy.isTrustedURL(URL(string: "https://objects.githubusercontent.com/x")!))
-        #expect(!W2EngUpdatePolicy.isTrustedURL(URL(string: "https://github.com.evil.example/x")!))
-        #expect(!W2EngUpdatePolicy.isTrustedURL(URL(string: "file:///Applications")!))
+        #expect(UpdatePolicy.isTrustedURL(URL(string: "https://objects.githubusercontent.com/x")!))
+        #expect(!UpdatePolicy.isTrustedURL(URL(string: "https://github.com.evil.example/x")!))
+        #expect(!UpdatePolicy.isTrustedURL(URL(string: "file:///Applications")!))
     }
 
     @Test("malformed answers throw instead of guessing")
     func malformed() {
-        #expect(throws: W2EngUpdateParseError.notJSON) { try W2EngUpdatePolicy.parseLatestRelease(Data("<html>".utf8)) }
-        #expect(throws: W2EngUpdateParseError.missingField("tag_name")) {
-            try W2EngUpdatePolicy.parseLatestRelease(Data(#"{"html_url":"https://github.com/x"}"#.utf8))
+        #expect(throws: UpdateParseError.notJSON) { try UpdatePolicy.parseLatestRelease(Data("<html>".utf8)) }
+        #expect(throws: UpdateParseError.missingField("tag_name")) {
+            try UpdatePolicy.parseLatestRelease(Data(#"{"html_url":"https://github.com/x"}"#.utf8))
         }
-        #expect(throws: W2EngUpdateParseError.badVersion("nightly")) {
-            try W2EngUpdatePolicy.parseLatestRelease(Self.releaseJSON(tag: "nightly"))
+        #expect(throws: UpdateParseError.badVersion("nightly")) {
+            try UpdatePolicy.parseLatestRelease(Self.releaseJSON(tag: "nightly"))
         }
     }
 
     @Test("decision: newer is offered, same/older is up to date, skipped stays quiet")
     func decisions() throws {
-        let release = try W2EngUpdatePolicy.parseLatestRelease(Self.releaseJSON())
-        #expect(W2EngUpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: nil) == .available(release))
-        #expect(W2EngUpdatePolicy.decision(currentVersion: "1.3.0", release: release, skippedVersion: nil) == .upToDate(latest: V("1.3.0")!))
-        #expect(W2EngUpdatePolicy.decision(currentVersion: "1.4.0", release: release, skippedVersion: nil) == .upToDate(latest: V("1.3.0")!))
-        #expect(W2EngUpdatePolicy.decision(currentVersion: "1.3.0-beta.1", release: release, skippedVersion: nil) == .available(release))
-        #expect(W2EngUpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: "1.3.0") == .skipped(release))
-        #expect(W2EngUpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: "1.2.5") == .available(release))
-        #expect(W2EngUpdatePolicy.decision(currentVersion: nil, release: release, skippedVersion: nil) == .unknownCurrentVersion)
-        #expect(W2EngUpdatePolicy.decision(currentVersion: "dev", release: release, skippedVersion: nil) == .unknownCurrentVersion)
+        let release = try UpdatePolicy.parseLatestRelease(Self.releaseJSON())
+        #expect(UpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: nil) == .available(release))
+        #expect(UpdatePolicy.decision(currentVersion: "1.3.0", release: release, skippedVersion: nil) == .upToDate(latest: V("1.3.0")!))
+        #expect(UpdatePolicy.decision(currentVersion: "1.4.0", release: release, skippedVersion: nil) == .upToDate(latest: V("1.3.0")!))
+        #expect(UpdatePolicy.decision(currentVersion: "1.3.0-beta.1", release: release, skippedVersion: nil) == .available(release))
+        #expect(UpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: "1.3.0") == .skipped(release))
+        #expect(UpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: "1.2.5") == .available(release))
+        #expect(UpdatePolicy.decision(currentVersion: nil, release: release, skippedVersion: nil) == .unknownCurrentVersion)
+        #expect(UpdatePolicy.decision(currentVersion: "dev", release: release, skippedVersion: nil) == .unknownCurrentVersion)
     }
 
     @Test("drafts and pre-releases are never offered")
     func noPrereleases() throws {
         for data in [Self.releaseJSON(prerelease: true), Self.releaseJSON(draft: true), Self.releaseJSON(tag: "v1.3.0-rc.1")] {
-            let release = try W2EngUpdatePolicy.parseLatestRelease(data)
-            #expect(W2EngUpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: nil)
+            let release = try UpdatePolicy.parseLatestRelease(data)
+            #expect(UpdatePolicy.decision(currentVersion: "1.2.0", release: release, skippedVersion: nil)
                     == .upToDate(latest: release.version))
         }
     }
@@ -114,22 +114,22 @@ struct W2EngUpdatePolicyTests {
     @Test("a check is due once a day, and when the clock went backwards")
     func due() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        #expect(W2EngUpdatePolicy.isCheckDue(lastCheck: nil, now: now))
-        #expect(!W2EngUpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-3_600), now: now))
-        #expect(!W2EngUpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-86_399), now: now))
-        #expect(W2EngUpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-86_400), now: now))
-        #expect(W2EngUpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(3_600), now: now))
+        #expect(UpdatePolicy.isCheckDue(lastCheck: nil, now: now))
+        #expect(!UpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-3_600), now: now))
+        #expect(!UpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-86_399), now: now))
+        #expect(UpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(-86_400), now: now))
+        #expect(UpdatePolicy.isCheckDue(lastCheck: now.addingTimeInterval(3_600), now: now))
     }
 
     @Test("release notes become short plain text")
     func notes() {
         let md = "<!-- hidden -->\n## What's new\r\n\n\n- **Faster** typing\n* [Docs](https://x.y) and `code`\n\n\n### Fixes\n+ one"
-        #expect(W2EngUpdatePolicy.plainNotes(md) == "What's new\n\n• Faster typing\n• Docs and code\n\nFixes\n• one")
+        #expect(UpdatePolicy.plainNotes(md) == "What's new\n\n• Faster typing\n• Docs and code\n\nFixes\n• one")
         let long = (1...200).map { "- line \($0)" }.joined(separator: "\n")
-        let cut = W2EngUpdatePolicy.plainNotes(long, limit: 100)
+        let cut = UpdatePolicy.plainNotes(long, limit: 100)
         #expect(cut.count <= 102)
         #expect(cut.hasSuffix("\n…"))
-        #expect(W2EngUpdatePolicy.plainNotes("") == "")
+        #expect(UpdatePolicy.plainNotes("") == "")
     }
 }
 
@@ -229,7 +229,7 @@ struct W2EngUpdateCheckerTests {
         #expect(rec.presented == [.available(release, current: "1.2.0")])
         #expect(rec.opened.map(\.lastPathComponent) == ["Omega-Journal-1.3.0.dmg"])
         let request = try #require(box.first)
-        #expect(request.url == W2EngUpdatePolicy.latestReleaseAPI)
+        #expect(request.url == UpdatePolicy.latestReleaseAPI)
         #expect(request.httpMethod == nil || request.httpMethod == "GET")
         #expect(request.httpBody == nil)
         #expect(request.value(forHTTPHeaderField: "User-Agent") == "OmegaJournal/1.2.0")

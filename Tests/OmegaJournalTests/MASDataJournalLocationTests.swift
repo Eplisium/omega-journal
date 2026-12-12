@@ -15,7 +15,7 @@ struct MASDataJournalLocationTests {
     @Test("sandboxed: always the container's Application Support folder")
     func sandboxed() {
         for existing in [Set<String>(), [db(legacy)], [db(container)], [db(legacy), db(container)]] {
-            let dir = MASDataJournalLocation.resolveDirectory(
+            let dir = JournalStorageLocation.resolveDirectory(
                 isSandboxed: true, legacyDir: legacy, containerDir: container, fileExists: { existing.contains($0) })
             #expect(dir == container)
         }
@@ -24,7 +24,7 @@ struct MASDataJournalLocationTests {
     @Test("unsandboxed with a legacy database: legacy (today), container never probed")
     func unsandboxedLegacyPresent() {
         var probed: [String] = []
-        let dir = MASDataJournalLocation.resolveDirectory(
+        let dir = JournalStorageLocation.resolveDirectory(
             isSandboxed: false, legacyDir: legacy, containerDir: container,
             fileExists: { probed.append($0); return $0 == db(legacy) || $0 == db(container) })
         #expect(dir == legacy)
@@ -33,21 +33,21 @@ struct MASDataJournalLocationTests {
 
     @Test("unsandboxed, no legacy database but the container has one: container")
     func unsandboxedContainerOnly() {
-        let dir = MASDataJournalLocation.resolveDirectory(
+        let dir = JournalStorageLocation.resolveDirectory(
             isSandboxed: false, legacyDir: legacy, containerDir: container, fileExists: { $0 == db(container) })
         #expect(dir == container)
     }
 
     @Test("unsandboxed, no database anywhere: legacy (fresh install)")
     func unsandboxedFresh() {
-        let dir = MASDataJournalLocation.resolveDirectory(
+        let dir = JournalStorageLocation.resolveDirectory(
             isSandboxed: false, legacyDir: legacy, containerDir: container, fileExists: { _ in false })
         #expect(dir == legacy)
     }
 
     @Test("full paths: database + attachments inside the chosen folder")
     func fullPaths() {
-        let p = MASDataJournalLocation.resolvePaths(
+        let p = JournalStorageLocation.resolvePaths(
             environment: [:], isSandboxed: false, legacyDir: legacy, containerDir: container,
             fileExists: { $0 == db(container) })
         #expect(p.databasePath == db(container))
@@ -60,20 +60,20 @@ struct MASDataJournalLocationTests {
     func testModeWins(sandboxed: Bool) {
         let env = ["OMEGA_JOURNAL_TEST_DATABASE_PATH": "/tmp/qa/j.sqlite3",
                    "OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH": "/tmp/qa/att"]
-        let p = MASDataJournalLocation.resolvePaths(
+        let p = JournalStorageLocation.resolvePaths(
             environment: env, isSandboxed: sandboxed, legacyDir: legacy, containerDir: container,
             fileExists: { _ in true })
         #expect(p == .init(databasePath: "/tmp/qa/j.sqlite3", attachmentsPath: "/tmp/qa/att", isTest: true))
 
         // Without an attachments override they sit beside the test database.
-        let q = MASDataJournalLocation.resolvePaths(
+        let q = JournalStorageLocation.resolvePaths(
             environment: ["OMEGA_JOURNAL_TEST_DATABASE_PATH": "/tmp/qa/j.sqlite3"], isSandboxed: sandboxed,
             legacyDir: legacy, containerDir: container, fileExists: { _ in true })
         #expect(q.attachmentsPath == "/tmp/qa/attachments")
         #expect(q.isTest)
 
         // An empty override is ignored.
-        let r = MASDataJournalLocation.resolvePaths(
+        let r = JournalStorageLocation.resolvePaths(
             environment: ["OMEGA_JOURNAL_TEST_DATABASE_PATH": ""], isSandboxed: sandboxed,
             legacyDir: legacy, containerDir: container, fileExists: { _ in false })
         #expect(!r.isTest)
@@ -89,19 +89,19 @@ struct MASDataJournalLocationTests {
     @Test("picked folder: the journal folder itself or its OmegaJournal subfolder")
     func pickedFolder() {
         let appSupport = legacy.deletingLastPathComponent()
-        #expect(MASDataJournalLocation.journalFolder(inPicked: legacy, fileExists: { $0 == db(legacy) }) == legacy)
-        #expect(MASDataJournalLocation.journalFolder(inPicked: appSupport, fileExists: { $0 == db(legacy) })?.path
+        #expect(JournalStorageLocation.journalFolder(inPicked: legacy, fileExists: { $0 == db(legacy) }) == legacy)
+        #expect(JournalStorageLocation.journalFolder(inPicked: appSupport, fileExists: { $0 == db(legacy) })?.path
                 == legacy.path)
-        #expect(MASDataJournalLocation.journalFolder(inPicked: appSupport, fileExists: { _ in false }) == nil)
+        #expect(JournalStorageLocation.journalFolder(inPicked: appSupport, fileExists: { _ in false }) == nil)
     }
 
     @Test("one-time import offer: sandboxed, empty, not test mode, not dismissed")
     func importOffer() {
-        #expect(MASDataLegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: false, journalIsEmpty: true, dismissed: false))
-        #expect(!MASDataLegacyImportOffer.shouldOffer(isSandboxed: false, isTestMode: false, journalIsEmpty: true, dismissed: false))
-        #expect(!MASDataLegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: true, journalIsEmpty: true, dismissed: false))
-        #expect(!MASDataLegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: false, journalIsEmpty: false, dismissed: false))
-        #expect(!MASDataLegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: false, journalIsEmpty: true, dismissed: true))
+        #expect(LegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: false, journalIsEmpty: true, dismissed: false))
+        #expect(!LegacyImportOffer.shouldOffer(isSandboxed: false, isTestMode: false, journalIsEmpty: true, dismissed: false))
+        #expect(!LegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: true, journalIsEmpty: true, dismissed: false))
+        #expect(!LegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: false, journalIsEmpty: false, dismissed: false))
+        #expect(!LegacyImportOffer.shouldOffer(isSandboxed: true, isTestMode: false, journalIsEmpty: true, dismissed: true))
     }
 
     @Test("journal location row shows the real container path when sandboxed")

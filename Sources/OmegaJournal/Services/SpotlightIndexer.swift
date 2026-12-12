@@ -41,15 +41,15 @@ final class SpotlightIndexer {
     private(set) var purgeFailed = false
     // Keep the existing nonthrowing seam for older tests; the throwing seam
     // models partial platform failures without ever accessing CoreSpotlight.
-    var applyOverride: ((W2EditSpotlightDiff) async -> Void)?
-    var throwingApplyOverride: ((W2EditSpotlightDiff) async throws -> Void)?
+    var applyOverride: ((SpotlightDiff) async -> Void)?
+    var throwingApplyOverride: ((SpotlightDiff) async throws -> Void)?
     var delay: Duration = .seconds(2)
     var enabledOverride: Bool?
 
     /// Only the app singleton uses the persistent store. Fakes are installed
     /// before startup recovery is enqueued, without touching CoreSpotlight.
     init(purgeStore: (any SpotlightPurgeStore)? = nil,
-         apply: ((W2EditSpotlightDiff) async throws -> Void)? = nil) {
+         apply: ((SpotlightDiff) async throws -> Void)? = nil) {
         self.purgeStore = purgeStore ?? SpotlightMemoryPurgeStore()
         self.throwingApplyOverride = apply
         if let token = self.purgeStore.token { enqueuePurge(token: token) }
@@ -122,7 +122,7 @@ final class SpotlightIndexer {
                 return
             }
             let current = Self.indexableTitles(candidates)
-            let diff = W2EditSpotlightDiff.between(previous: indexed, current: current)
+            let diff = SpotlightDiff.between(previous: indexed, current: current)
             guard !diff.isEmpty else { return }
             do {
                 try await perform(diff)
@@ -150,14 +150,14 @@ final class SpotlightIndexer {
         return out
     }
 
-    private func perform(_ diff: W2EditSpotlightDiff) async throws {
+    private func perform(_ diff: SpotlightDiff) async throws {
         if let throwingApplyOverride { try await throwingApplyOverride(diff) }
         else if let applyOverride { await applyOverride(diff) }
         else { try await Self.apply(diff) }
     }
 
     @concurrent
-    nonisolated static func apply(_ diff: W2EditSpotlightDiff) async throws {
+    nonisolated static func apply(_ diff: SpotlightDiff) async throws {
         let items = diff.upserts.sorted { $0.key < $1.key }.map { id, title -> CSSearchableItem in
             let attrs = CSSearchableItemAttributeSet(contentType: .text)
             attrs.title = title
@@ -182,7 +182,7 @@ final class SpotlightIndexer {
         indexed = nil
         for _ in 0..<3 {
             do {
-                try await perform(W2EditSpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
+                try await perform(SpotlightDiff(fullRebuild: true, upserts: [:], deletions: []))
                 if purgeStore.token == token {
                     purgeStore.token = nil
                     purgeFailed = false

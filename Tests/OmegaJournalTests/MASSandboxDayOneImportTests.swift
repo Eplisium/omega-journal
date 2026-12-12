@@ -6,7 +6,7 @@ import OmegaJournalCore
 @Suite("MAS sandbox: Day One photos", .serialized)
 @MainActor
 struct MASSandboxDayOneImportTests {
-    private typealias D = MASSandboxDayOneImport
+    private typealias D = DayOneSandboxImport
 
     private func tempDir() throws -> URL {
         let d = TestJournal.makeDirectory("massandbox-d1")

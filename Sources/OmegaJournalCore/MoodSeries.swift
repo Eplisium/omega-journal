@@ -5,7 +5,7 @@ import Foundation
 /// Weekly averages for the Insights "Mood over time" chart. Daily check-ins
 /// alone drew a sparse row of dots; the chart now shows a weekly-average
 /// line + area with the daily points underneath.
-public enum W2BrowseMoodSeries {
+public enum MoodSeries {
     public struct Week: Equatable, Sendable {
         /// Start of the calendar week (the x position of the point).
         public let start: Date

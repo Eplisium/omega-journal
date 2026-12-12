@@ -87,12 +87,12 @@ struct SidebarDestinationTableTests {
         #expect(SidebarItem.Section.library.items == [.all, .favorites, .thisWeek])
         #expect(SidebarItem.Section.reflect.items == [.calendar, .map, .insights, .onThisDay])
         #expect(SidebarItem.Section.storage.items == [.archive, .hidden, .trash])
-        let menu: [(W2ShellMenuCommandID, SidebarItem)] = [
+        let menu: [(MenuCommandID, SidebarItem)] = [
             (.showToday, .today), (.showJournal, .all), (.showCalendar, .calendar), (.showInsights, .insights),
         ]
         for (command, item) in menu {
             #expect(SidebarItem.destination(for: command) == item)
-            #expect(item.menuShortcut == W2ShellShortcutMap.shortcut(for: command))
+            #expect(item.menuShortcut == ShortcutMap.shortcut(for: command))
             #expect(item.menuShortcut != nil)
         }
         #expect(SidebarItem.destination(for: .togglePin) == nil)

@@ -101,7 +101,7 @@ extension JournalViewModel {
     @discardableResult
     func importDayOneJSON(from url: URL,
                           isSandboxed: Bool = AppEnvironment.isSandboxed,
-                          canReadPhotosFolder: (URL) -> Bool = MASSandboxDayOneImport.folderIsReadable,
+                          canReadPhotosFolder: (URL) -> Bool = DayOneSandboxImport.folderIsReadable,
                           askForPhotoFolder: ((URL) -> URL?)? = nil) -> FolderImportReport {
         switch ImportSources.readDayOne(from: url, isSandboxed: isSandboxed, canReadPhotosFolder: canReadPhotosFolder,
                                         askForPhotoFolder: askForPhotoFolder) {

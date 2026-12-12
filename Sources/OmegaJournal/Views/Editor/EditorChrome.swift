@@ -385,7 +385,7 @@ struct EditorChrome: View, Equatable {
             }
             // Shared with the reader (Settings › Reading writes the same keys).
             Menu {
-                ForEach(W2EditTextFamily.allCases) { family in
+                ForEach(ReadingTextFamily.allCases) { family in
                     Button { textFamilyRaw = family.rawValue } label: {
                         if textFamilyRaw == family.rawValue { Label(family.label, systemImage: "checkmark") }
                         else { Text(family.label) }
@@ -396,7 +396,7 @@ struct EditorChrome: View, Equatable {
             }
             .help("Font for reading and writing")
             Menu {
-                ForEach(W2EditLineWidth.allCases) { width in
+                ForEach(ReadingLineWidth.allCases) { width in
                     Button { lineWidthRaw = width.rawValue } label: {
                         if lineWidthRaw == width.rawValue { Label(width.label, systemImage: "checkmark") }
                         else { Text(width.label) }

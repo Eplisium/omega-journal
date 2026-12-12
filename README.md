@@ -391,7 +391,7 @@ Imports and exports have format-specific fidelity; neither PDF nor a static webs
 
 ### Navigation and entry actions
 
-The menus are the source of truth (`W2ShellShortcutMap`); none of these replace a standard macOS shortcut.
+The menus are the source of truth (`ShortcutMap`); none of these replace a standard macOS shortcut.
 
 - **⌘N:** new entry; **⇧⌘N:** template; **⌥⌘N:** today's prompt; **⌥⌘O:** open the entry in a new window.
 - **⇧⌘I:** import entries.

@@ -65,7 +65,7 @@ extension EnvironmentValues {
 /// (replaces a root GeometryReader that rewrote `@State` on every pixel and
 /// a ViewThatFits that laid the mood chart out twice).
 struct InsightsLayout: Equatable {
-    /// Hero metric columns (see `UIInsightsHeroLayout`).
+    /// Hero metric columns (see `InsightsHeroLayout`).
     let heroColumns: Int
     /// Mood chart and Patterns side by side (true) or stacked.
     let moodBesidePatterns: Bool
@@ -89,7 +89,7 @@ struct InsightsLayout: Equatable {
     init(size: CGSize, scale: (CGFloat) -> CGFloat) {
         let measured = size.width > 0
             ? min(size.width, Self.contentMaxWidth) - 2 * OmegaTheme.Spacing.xxl : 0
-        heroColumns = UIInsightsHeroLayout.columns(forWidth: Double(measured), minimumTileWidth: Double(scale(180)))
+        heroColumns = InsightsHeroLayout.columns(forWidth: Double(measured), minimumTileWidth: Double(scale(180)))
         // Before the first measurement keep the stacked layout (the old
         // ViewThatFits fell back to it too when nothing fit).
         moodBesidePatterns = measured >= scale(Self.patternsWidth) + Self.moodSpacing + scale(Self.minimumMoodWidth)

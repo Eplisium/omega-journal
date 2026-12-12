@@ -148,13 +148,13 @@ enum ImportSources {
         // Shape check on every photo name from the JSON before anything touches the disk.
         var records = result.entries.map { r -> ImportedEntry in
             var r = r
-            r.attachmentPaths = MASSandboxDayOneImport.sanitizedPhotoPaths(r.attachmentPaths)
+            r.attachmentPaths = DayOneSandboxImport.sanitizedPhotoPaths(r.attachmentPaths)
             return r
         }
         let referencesPhotos = records.contains { !$0.attachmentPaths.isEmpty }
         var root: URL?
         var photosSkipped = false
-        switch MASSandboxDayOneImport.photoAccess(selection: pickedFolder ? url : jsonURL,
+        switch DayOneSandboxImport.photoAccess(selection: pickedFolder ? url : jsonURL,
                                                   selectionIsDirectory: pickedFolder,
                                                   referencesPhotos: referencesPhotos,
                                                   isSandboxed: isSandboxed,
@@ -163,10 +163,10 @@ enum ImportSources {
         case .noPhotosNeeded: root = nil
         case .askForFolder(let suggested):
             if let picked = askForPhotoFolder?(suggested) {
-                let photos = picked.appendingPathComponent(MASSandboxDayOneImport.photosFolderName, isDirectory: true)
+                let photos = picked.appendingPathComponent(DayOneSandboxImport.photosFolderName, isDirectory: true)
                 var sub: ObjCBool = false
                 let hasPhotos = fm.fileExists(atPath: photos.path, isDirectory: &sub) && sub.boolValue
-                root = MASSandboxDayOneImport.exportRoot(forPickedFolder: picked, hasPhotosSubfolder: hasPhotos)
+                root = DayOneSandboxImport.exportRoot(forPickedFolder: picked, hasPhotosSubfolder: hasPhotos)
             }
             photosSkipped = root == nil
         }
@@ -174,7 +174,7 @@ enum ImportSources {
         if let root {
             for i in records.indices {
                 records[i].attachmentPaths = records[i].attachmentPaths.filter {
-                    MASSandboxDayOneImport.containedPhotoFile($0, root: root) != nil
+                    DayOneSandboxImport.containedPhotoFile($0, root: root) != nil
                 }
             }
         } else {

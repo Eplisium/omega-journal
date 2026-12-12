@@ -154,7 +154,7 @@ struct BackupService: ConnectionBacked {
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles
         ) else { return }
         let daily = files.filter { $0.pathExtension == "sqlite3" && $0.lastPathComponent.hasPrefix(DatabaseManager.dailyBackupPrefix) }
-        let keep = W2DataBackupRetention.keep(daily.map { (id: $0.lastPathComponent, date: DatabaseManager.backupDate(of: $0)) },
+        let keep = BackupRetention.keep(daily.map { (id: $0.lastPathComponent, date: DatabaseManager.backupDate(of: $0)) },
                                               calendar: calendar)
         for file in daily where !keep.contains(file.lastPathComponent) {
             try? FileManager.default.removeItem(at: file)

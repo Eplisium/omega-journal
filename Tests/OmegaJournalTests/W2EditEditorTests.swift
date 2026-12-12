@@ -125,7 +125,7 @@ struct W2EditEditorTests {
         let b = vm.createEntry(title: "Beta", body: "b")
         vm.stopEditing()
         let indexer = SpotlightIndexer()
-        var diffs: [W2EditSpotlightDiff] = []
+        var diffs: [SpotlightDiff] = []
         indexer.applyOverride = { diffs.append($0) }
         indexer.enabledOverride = true
 
@@ -141,7 +141,7 @@ struct W2EditEditorTests {
         vm.deleteEntry(try #require(vm.entry(id: b.id)))
         await indexer.reindexNow(db: vm.db)
         #expect(diffs.count == 2)
-        #expect(diffs[1] == W2EditSpotlightDiff(fullRebuild: false, upserts: [a.id: "Alpha 2"], deletions: [b.id]))
+        #expect(diffs[1] == SpotlightDiff(fullRebuild: false, upserts: [a.id: "Alpha 2"], deletions: [b.id]))
     }
 
     // MARK: 10. Blank draft with automatic context
@@ -189,17 +189,17 @@ struct W2EditEditorTests {
     @Test("auto-context rule (Core)")
     func autoContextRule() {
         let auto = "<!-- omega-stamp place=x -->"
-        #expect(W2EditDraftRules.isAutoContextOnly(title: "", body: auto + "\n", tags: [], moodIsDefault: true,
+        #expect(DraftRules.isAutoContextOnly(title: "", body: auto + "\n", tags: [], moodIsDefault: true,
                                                    hasAttachments: false, autoContextBody: auto))
-        #expect(W2EditDraftRules.isAutoContextOnly(title: "", body: "  ", tags: [], moodIsDefault: true,
+        #expect(DraftRules.isAutoContextOnly(title: "", body: "  ", tags: [], moodIsDefault: true,
                                                    hasAttachments: false, autoContextBody: auto))
-        #expect(!W2EditDraftRules.isAutoContextOnly(title: "", body: "hi\n" + auto, tags: [], moodIsDefault: true,
+        #expect(!DraftRules.isAutoContextOnly(title: "", body: "hi\n" + auto, tags: [], moodIsDefault: true,
                                                     hasAttachments: false, autoContextBody: auto))
-        #expect(!W2EditDraftRules.isAutoContextOnly(title: "", body: auto, tags: ["t"], moodIsDefault: true,
+        #expect(!DraftRules.isAutoContextOnly(title: "", body: auto, tags: ["t"], moodIsDefault: true,
                                                     hasAttachments: false, autoContextBody: auto))
-        #expect(!W2EditDraftRules.isAutoContextOnly(title: "", body: auto, tags: [], moodIsDefault: false,
+        #expect(!DraftRules.isAutoContextOnly(title: "", body: auto, tags: [], moodIsDefault: false,
                                                     hasAttachments: false, autoContextBody: auto))
-        #expect(!W2EditDraftRules.isAutoContextOnly(title: "", body: auto, tags: [], moodIsDefault: true,
+        #expect(!DraftRules.isAutoContextOnly(title: "", body: auto, tags: [], moodIsDefault: true,
                                                     hasAttachments: true, autoContextBody: auto))
     }
 

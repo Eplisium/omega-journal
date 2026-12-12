@@ -74,7 +74,7 @@ struct SmartWeekdayMoodCard: View, Equatable {
                     AxisMarks(position: .leading, values: [1, 3, 5]) { value in
                         AxisGridLine().foregroundStyle(theme.secondaryTextColor.opacity(0.08))
                         AxisValueLabel {
-                            Text(UIMoodGlyph.face(forLevel: value.as(Int.self) ?? 3)).font(OmegaTheme.font(.meta))
+                            Text(MoodGlyph.face(forLevel: value.as(Int.self) ?? 3)).font(OmegaTheme.font(.meta))
                         }
                     }
                 }
@@ -105,7 +105,7 @@ struct SmartCorrelationCard: View, Equatable {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(rows) { row in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            OmegaChip(title: UIInsightsCopy.correlationChip(strength: row.result.strength.rawValue),
+                            OmegaChip(title: InsightsCopy.correlationChip(strength: row.result.strength.rawValue),
                                       tone: row.result.strength == .none ? .neutral : (row.result.r >= 0 ? .success : .warning))
                             Text(row.result.sentence(metric: row.name))
                                 .font(OmegaTheme.captionFont).foregroundStyle(theme.titleTextColor)

@@ -8,7 +8,7 @@ import Foundation
 /// that HAVE a backup, not calendar days, means a Mac left off for a month
 /// still keeps its full history. Manual "Back up now" files live in their own
 /// bucket and never push automatic history out.
-public enum W2DataBackupRetention {
+public enum BackupRetention {
     public static let dailyToKeep = 7
     public static let weeklyToKeep = 4
     public static let monthlyToKeep = 12

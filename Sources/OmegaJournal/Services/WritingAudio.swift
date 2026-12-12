@@ -470,7 +470,7 @@ final class SpeechMemoTranscriber: MemoTranscriber {
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         request.addsPunctuation = true
-        return try await W2EditCancellableRecognition.run { finish in
+        return try await CancellableRecognition.run { finish in
             let task = recognizer.recognitionTask(with: request) { result, error in
                 if let result, result.isFinal {
                     finish(.success(result.bestTranscription.formattedString))
