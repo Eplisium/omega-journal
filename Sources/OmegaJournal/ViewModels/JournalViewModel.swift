@@ -523,7 +523,7 @@ final class JournalViewModel {
         switch sortOrder {
         case .dateDesc, .dateAsc: return old.createdAt != new.createdAt
         case .updatedDesc: return old.updatedAt != new.updatedAt
-        case .titleAsc, .titleDesc: return old.displayTitle != new.displayTitle
+        case .titleAsc, .titleDesc: return old.title != new.title
         case .wordsDesc: return old.wordCount != new.wordCount
         case .moodDesc: return old.mood != new.mood || old.createdAt != new.createdAt
         }
@@ -596,28 +596,13 @@ final class JournalViewModel {
         return hidden
     }
 
-    /// Sorts with an explicit order (Trash and Hidden always use `.dateDesc`).
+    /// Sorts with an explicit order (Trash and Hidden always use `.dateDesc`),
+    /// exactly as a fresh fetch orders the rows (`storagePrecedes`).
     static func sort(_ collection: inout [JournalEntry], by order: SortOrder) {
-        collection.sort { precedes($0, $1, by: order) }
+        collection.sort { storagePrecedes($0, $1, by: order) }
     }
 
-    /// The list order: pinned first, then `order`.
-    static func precedes(_ a: JournalEntry, _ b: JournalEntry, by order: SortOrder) -> Bool {
-        if a.isPinned != b.isPinned { return a.isPinned }
-        switch order {
-        case .dateDesc: return a.createdAt > b.createdAt
-        case .dateAsc: return a.createdAt < b.createdAt
-        case .updatedDesc: return a.updatedAt > b.updatedAt
-        case .titleAsc: return a.displayTitle.localizedCaseInsensitiveCompare(b.displayTitle) == .orderedAscending
-        case .titleDesc: return a.displayTitle.localizedCaseInsensitiveCompare(b.displayTitle) == .orderedDescending
-        case .wordsDesc: return a.wordCount > b.wordCount
-        case .moodDesc:
-            if a.mood != b.mood { return a.mood.rawValue > b.mood.rawValue }
-            return a.createdAt > b.createdAt
-        }
-    }
-
-    /// The database's list order (`DatabaseManager.orderClause`), re-created
+    /// The list order everywhere: the database's list order (`DatabaseManager.orderClause`), re-created
     /// in memory: pinned first, then `order` with SQLite's NOCASE title
     /// collation, then id. A row inserted with this lands exactly where a
     /// fresh fetch would put it.
@@ -664,6 +649,14 @@ final class JournalViewModel {
         collection.insert(entry, at: index)
     }
 
+    /// Puts a just-created entry where a reload would show it, without
+    /// re-sorting the lists (peers were told by the write itself).
+    private func insertCreated(_ entry: JournalEntry) {
+        Self.insert(entry, into: &entries, by: sortOrder)
+        if entry.isHidden { Self.insert(entry, into: &hiddenEntries, by: .dateDesc) }
+        if searchResults != nil { refreshQuery() }
+    }
+
     func setSortOrder(_ order: SortOrder) {
         sortOrder = order
         sortInPlace()
@@ -686,10 +679,7 @@ final class JournalViewModel {
         entry.isHidden = isHidden
         _ = attemptSnapshotWrite(entry)
         updateSaveStateAfterWrite()
-        entries.insert(entry, at: 0)
-        if isHidden { hiddenEntries.insert(entry, at: 0) }
-        sortInPlace()
-        if searchResults != nil { refreshQuery() }
+        insertCreated(entry)
         selectedEntryId = entry.id
         editingEntryId = entry.id
         if Self.isBlank(entry) { newDraftId = entry.id }
@@ -724,9 +714,7 @@ final class JournalViewModel {
         entry.updatedAt = entry.createdAt
         _ = attemptSnapshotWrite(entry)
         updateSaveStateAfterWrite()
-        entries.append(entry)
-        sortInPlace()
-        if searchResults != nil { refreshQuery() }
+        insertCreated(entry)
         selectedEntryId = entry.id
         editingEntryId = entry.id
         newDraftId = entry.id
