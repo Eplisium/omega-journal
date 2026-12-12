@@ -234,7 +234,7 @@ struct EditorView: View {
 
     /// Words written today in OTHER entries (the goal counts entries created today, like the Today view).
     private func loadGoalBaseline() {
-        let total = vm.db.wordCountSum(since: Calendar.current.startOfDay(for: Date()), includeHidden: BiometricAuth.shared.isAuthenticated)
+        let total = vm.db.wordCountSum(since: Calendar.current.startOfDay(for: Date()), includeHidden: vm.auth.isAuthenticated)
         otherWordsToday = max(0, total - (entryCountsTowardToday ? entry.wordCount : 0))
     }
 
@@ -656,7 +656,7 @@ struct EditorView: View {
     private var liveEntry: JournalEntry { vm.entry(id: entry.id) ?? entry }
 
     private func refreshAssistOffer() {
-        let offered = SmartAssist.isOffered(for: liveEntry, db: vm.db, unlocked: BiometricAuth.shared.isAuthenticated)
+        let offered = SmartAssist.isOffered(for: liveEntry, db: vm.db, unlocked: vm.auth.isAuthenticated)
         if offered != assistOffered { assistOffered = offered }
         if !offered {
             showWritingHelp = false
@@ -673,7 +673,7 @@ struct EditorView: View {
 
     private func startWritingHelp() {
         writingHelp.start(body: textModel.text, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
-                          currentTitle: title, currentTags: tags, hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: BiometricAuth.shared.isAuthenticated))
+                          currentTitle: title, currentTags: tags, hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: vm.auth.isAuthenticated))
     }
 
     /// Applies the kept parts through the editor's own fields: title and tags
@@ -706,7 +706,7 @@ struct EditorView: View {
 
     private func startGoDeeper() {
         goDeeper.start(body: textModel.text, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
-                       hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: BiometricAuth.shared.isAuthenticated))
+                       hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: vm.auth.isAuthenticated))
     }
 
     private func closeGoDeeper() {

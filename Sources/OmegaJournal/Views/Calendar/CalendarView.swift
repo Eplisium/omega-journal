@@ -10,7 +10,7 @@ import OmegaJournalCore
 struct CalendarView: View {
     var vm: JournalViewModel
     private let theme = ThemeManager.shared
-    private let biometricAuth = BiometricAuth.shared
+    private var biometricAuth: BiometricAuth { vm.auth }
 
     private enum DisplayMode: String, CaseIterable, Identifiable {
         case month = "Month"

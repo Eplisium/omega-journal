@@ -15,7 +15,7 @@ struct EntryMapView: View {
     var vm: JournalViewModel
 
     private let theme = ThemeManager.shared
-    private let biometricAuth = BiometricAuth.shared
+    private var biometricAuth: BiometricAuth { vm.auth }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var position: MapCameraPosition = .automatic

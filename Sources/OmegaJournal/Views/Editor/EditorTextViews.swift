@@ -45,7 +45,7 @@ struct EditorFooterHost: View {
 
     var body: some View {
         let words = model.wordCount
-        let target = GoalManager.shared.goals.first { $0.type == .dailyWords }?.target ?? 0
+        let target = vm.goals.goals.first { $0.type == .dailyWords }?.target ?? 0
         let ring = WritingSessionMath.goalRing(otherWordsToday: otherWordsToday,
                                                liveEntryWords: countsTowardToday ? words : 0, target: target)
         let offersGoDeeper = assistOffered && words >= AssistEntryPoint.goDeeperMinimumWords

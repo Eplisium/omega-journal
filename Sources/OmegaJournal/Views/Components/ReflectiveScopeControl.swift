@@ -19,7 +19,7 @@ struct ReflectiveScopeControl: View {
     let scopeNoun: String
     let surfaceName: String
 
-    private let auth = BiometricAuth.shared
+    private var auth: BiometricAuth { vm.auth }
 
     var body: some View {
         ReflectionScopeBar(

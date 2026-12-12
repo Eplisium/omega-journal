@@ -110,7 +110,7 @@ struct GraphView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let theme = ThemeManager.shared
-    private let biometric = BiometricAuth.shared
+    private var biometric: BiometricAuth { vm.auth }
 
     @State private var sim: GraphSimulation?
     @State private var includeIsolated = false

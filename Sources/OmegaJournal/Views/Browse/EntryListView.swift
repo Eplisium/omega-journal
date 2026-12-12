@@ -8,7 +8,7 @@ struct EntryListView: View {
     @Bindable var vm: JournalViewModel
     @Binding var selection: SidebarItem?
     var theme = ThemeManager.shared
-    var biometricAuth = BiometricAuth.shared
+    var biometricAuth: BiometricAuth { vm.auth }
 
     @FocusState var searchFocused: Bool
     @FocusState var listFocused: Bool

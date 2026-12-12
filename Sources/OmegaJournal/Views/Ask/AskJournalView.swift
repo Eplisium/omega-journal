@@ -172,7 +172,7 @@ struct AskJournalView: View {
             includesHidden = vm.smartAssistIncludesHidden()
         }
         .onDisappear { model.reset() }
-        .onChange(of: BiometricAuth.shared.isAuthenticated) { _, unlocked in
+        .onChange(of: vm.auth.isAuthenticated) { _, unlocked in
             if !unlocked { model.hiddenEntriesLocked() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .smartAssistSettingChanged)) { _ in

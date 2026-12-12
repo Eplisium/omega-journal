@@ -94,8 +94,8 @@ enum ImportExportPanels {
     private static func entriesForExport(vm: JournalViewModel) async -> (entries: [JournalEntry], omittedHidden: Int) {
         let all = fullExportEntries(vm: vm)
         let hasHidden = all.contains(where: \.isHidden)
-        if hasHidden && !BiometricAuth.shared.isAuthenticated {
-            if await BiometricAuth.shared.authenticate() {
+        if hasHidden && !vm.auth.isAuthenticated {
+            if await vm.auth.authenticate() {
                 return (all, 0)
             }
             let visible = all.filter { !$0.isHidden }
@@ -170,7 +170,7 @@ enum ImportExportPanels {
         guard let entry = vm.selectedEntry else { vm.showToast("No entry selected", isError: true); return }
         // swiftlint:disable:next unhandled_throwing_task - the only `try` is in save()'s write closure; save() catches and shows it
         Task {
-            if entry.isHidden, !(await BiometricAuth.shared.authenticate()) { return }
+            if entry.isHidden, !(await vm.auth.authenticate()) { return }
             let safeName = entry.displayTitle.replacingOccurrences(of: "/", with: "-").prefix(60)
             save(vm: vm, suggested: "\(safeName).pdf", type: .pdf) { url in
                 try ExportManager.exportEntryPDF(entry, to: url, accent: NSColor(ThemeManager.shared.accentColor))

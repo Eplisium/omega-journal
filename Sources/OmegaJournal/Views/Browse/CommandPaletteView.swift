@@ -246,7 +246,7 @@ struct CommandPaletteView: View {
             },
         ])
 
-        if BiometricAuth.shared.isAuthenticated {
+        if vm.auth.isAuthenticated {
             list.append(Command(title: "Lock Hidden Entries", subtitle: "Re-mask hidden content (⌘L)", icon: "lock.fill", group: "View") {
                 vm.lockHiddenEntries()
             })
@@ -276,7 +276,7 @@ struct CommandPaletteView: View {
         let key = ResultsKey(query: query.trimmingCharacters(in: .whitespaces),
                              selectedEntryId: vm.selectedEntryId,
                              hiddenLocked: vm.hiddenLocked,
-                             sessionUnlocked: BiometricAuth.shared.isAuthenticated,
+                             sessionUnlocked: vm.auth.isAuthenticated,
                              entryCount: vm.entries.count,
                              firstEntryIds: vm.entries.prefix(3).map(\.id),
                              sortOrder: vm.sortOrder.rawValue)

@@ -20,7 +20,7 @@ struct EntryDrillThroughSheet: View {
     var contextTitle: String = "Entry"
 
     private let theme = ThemeManager.shared
-    private let biometricAuth = BiometricAuth.shared
+    private var biometricAuth: BiometricAuth { vm.auth }
     @Environment(\.dismiss) private var dismiss
 
     /// Resolve on every body update rather than retaining an entry snapshot.

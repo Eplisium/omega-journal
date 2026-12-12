@@ -10,7 +10,7 @@ struct OnThisDayView: View {
     var onWriteToday: (() -> Void)? = nil
     var onBrowseCalendar: (() -> Void)? = nil
     private let theme = ThemeManager.shared
-    private let biometricAuth = BiometricAuth.shared
+    private var biometricAuth: BiometricAuth { vm.auth }
 
     private var thisDay: [JournalEntry] { vm.reflectiveOnThisDay }
 

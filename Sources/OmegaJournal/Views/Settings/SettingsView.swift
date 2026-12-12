@@ -53,7 +53,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     var vm: JournalViewModel
     let theme = ThemeManager.shared
-    let goals = GoalManager.shared
+    var goals: GoalManager { vm.goals }
 
     /// Re-seeded from the live theme on appear and whenever it changes
     /// elsewhere (command palette, presets), so the pickers never go stale.

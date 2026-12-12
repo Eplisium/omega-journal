@@ -36,8 +36,8 @@ struct TodayView: View {
     let openEntry: (JournalEntry) -> Void
 
     private let theme = ThemeManager.shared
-    private let goals = GoalManager.shared
-    private let biometricAuth = BiometricAuth.shared
+    private var goals: GoalManager { vm.goals }
+    private var biometricAuth: BiometricAuth { vm.auth }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TodayCheckinPrefs.showKey) private var showCheckin = true
 

@@ -38,7 +38,7 @@ struct EntryRow: View {
     var isBulkSelecting: Bool { vm.isBulkSelecting }
 
     var theme = ThemeManager.shared
-    var biometricAuth = BiometricAuth.shared
+    var biometricAuth: BiometricAuth { vm.auth }
     @State var hover = false
     @State var showPermanentDeleteConfirmation = false
 

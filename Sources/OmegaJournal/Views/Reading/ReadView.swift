@@ -10,7 +10,7 @@ struct ReadView: View {
     var isTrash: Bool = false
 
     private let theme = ThemeManager.shared
-    private let biometricAuth = BiometricAuth.shared
+    private var biometricAuth: BiometricAuth { vm.auth }
     @State private var showPermanentDeleteConfirmation = false
     @State private var showHistory = false
     @State private var showGraph = false

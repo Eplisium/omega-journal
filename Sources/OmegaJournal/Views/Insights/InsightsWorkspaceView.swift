@@ -32,7 +32,7 @@ struct InsightsWorkspaceContent: View {
     let vm: JournalViewModel
     let data: InsightsSnapshot
     private let theme = ThemeManager.shared
-    private let biometricAuth = BiometricAuth.shared
+    private var biometricAuth: BiometricAuth { vm.auth }
     private let checkins = CheckinStore.shared
 
     @State private var drill = DrillThroughPresentation()
