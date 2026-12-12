@@ -7,7 +7,6 @@ struct SidebarView: View {
     var vm: JournalViewModel
     @Binding var selection: SidebarItem?
     private let theme = ThemeManager.shared
-    private let goals = GoalManager.shared
     private let auth = BiometricAuth.shared
 
     // Collapsed/expanded state of every section persists across launches.
@@ -36,9 +35,7 @@ struct SidebarView: View {
 
     struct JournalDraft: Identifiable { let id = UUID(); var journal: Journal? }
 
-    private var collapsedTags: Set<String> {
-        Set(collapsedTagsRaw.split(separator: "\n").map(String.init))
-    }
+    private var collapsedTags: Set<String> { SidebarTagsSection.collapsed(collapsedTagsRaw) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,17 +44,17 @@ struct SidebarView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    section("TODAY") {
+                    section("Today") {
                         row(.today)
                     }
 
-                    disclosureSection("LIBRARY", isExpanded: $libraryExpanded) {
+                    disclosureSection("Library", isExpanded: $libraryExpanded) {
                         row(.all, badge: vm.entries.count)
                         row(.favorites, badge: vm.favoriteCount)
                         row(.thisWeek, badge: vm.entriesThisWeek)
                     }
 
-                    disclosureSection("REFLECT", isExpanded: $reflectExpanded) {
+                    disclosureSection("Reflect", isExpanded: $reflectExpanded) {
                         row(.calendar)
                         row(.map)
                         row(.insights)
@@ -72,7 +69,7 @@ struct SidebarView: View {
 
                     // Storage sits above the open-ended lists so Archive / Hidden /
                     // Trash never get pushed below the fold by a long tag list.
-                    disclosureSection("STORAGE", isExpanded: $storageExpanded) {
+                    disclosureSection("Storage", isExpanded: $storageExpanded) {
                         row(.archive, badge: vm.archivedEntries.count, dropTargetId: "archive") { ids in
                             vm.dropEntriesOnArchive(ids: ids)
                         }
@@ -81,7 +78,7 @@ struct SidebarView: View {
                         row(.trash, badge: vm.trashedEntries.count)
                     }
 
-                    disclosureSection("MOODS", isExpanded: $moodsExpanded) {
+                    disclosureSection("Moods", isExpanded: $moodsExpanded) {
                         ForEach(Mood.allCases) { mood in
                             let count = vm.moodCounts[mood] ?? 0
                             if count > 0 { row(.mood(mood), badge: count) }
@@ -89,10 +86,12 @@ struct SidebarView: View {
                     }
 
                     if !vm.tagTree.isEmpty {
-                        tagsSection
+                        SidebarTagsSection(vm: vm, selection: $selection, isExpanded: $tagsExpanded,
+                                           showAll: $showAllTags, collapsedRaw: $collapsedTagsRaw,
+                                           dropTarget: $dropTarget, showTagManager: $showTagManager)
                     }
 
-                    goalsCard
+                    SidebarGoalsCard()
                 }
                 .padding(.horizontal, OmegaTheme.Spacing.ms)
                 .padding(.top, OmegaTheme.Spacing.ms)
@@ -136,7 +135,7 @@ struct SidebarView: View {
             }
 
             Divider().opacity(0.25)
-            footer
+            SidebarFooter(vm: vm, selection: $selection)
         }
         .background(W2BrowseSidebarBackground(tint: theme.sidebarColor))
         .sheet(item: $smartFolderDraft) { draft in
@@ -174,7 +173,9 @@ struct SidebarView: View {
             G(Mood.allCases.filter { (vm.moodCounts[$0] ?? 0) > 0 }.map { .mood($0) }, isExpanded: moodsExpanded),
         ]
         if !vm.tagTree.isEmpty {
-            groups.append(G(visibleTagNodes.map { .tag($0.path) }, isExpanded: tagsExpanded))
+            let visible = SidebarTagsSection.visibleNodes(
+                TagTree.flatten(vm.tagTree, collapsed: collapsedTags), showAll: showAllTags, selection: selection)
+            groups.append(G(visible.map { .tag($0.path) }, isExpanded: tagsExpanded))
         }
         return ShellSidebarKeyboard.order(groups, current: selection)
     }
@@ -218,7 +219,7 @@ struct SidebarView: View {
     // MARK: Notebooks
 
     private var notebooksSection: some View {
-        disclosureSection("NOTEBOOKS", isExpanded: $notebooksExpanded, trailing: {
+        disclosureSection("Notebooks", isExpanded: $notebooksExpanded, trailing: {
             sectionAddButton("New notebook") { journalDraft = JournalDraft(journal: nil) }
         }) {
             notebookRow(nil)
@@ -267,7 +268,7 @@ struct SidebarView: View {
     // MARK: Smart folders
 
     private var pinnedSection: some View {
-        section("PINNED") {
+        section("Pinned") {
             ForEach(vm.smartFolders.filter(\.isPinned)) { folder in
                 row(.smartFolder(folder.id), badge: vm.smartFolderCounts[folder.id] ?? 0)
                     .contextMenu { folderMenu(folder) }
@@ -287,7 +288,7 @@ struct SidebarView: View {
     }
 
     private var smartFoldersSection: some View {
-        disclosureSection("SMART FOLDERS", isExpanded: $smartExpanded, trailing: {
+        disclosureSection("Smart folders", isExpanded: $smartExpanded, trailing: {
             sectionAddButton("New smart folder") { smartFolderDraft = SmartFolder(name: "") }
         }) {
             if vm.smartFolders.isEmpty {
@@ -301,84 +302,6 @@ struct SidebarView: View {
                     .contextMenu { folderMenu(folder) }
             }
         }
-    }
-
-    // MARK: Tags (nested, colored, drop targets)
-
-    private var tagsSection: some View {
-        disclosureSection("TAGS", isExpanded: $tagsExpanded, trailing: {
-            sectionAddButton("Manage tags", icon: "slider.horizontal.3") { showTagManager = true }
-        }) {
-            ForEach(visibleTagNodes) { node in
-                tagRow(node)
-            }
-            let total = allTagNodes.count
-            if total > Self.collapsedTagLimit {
-                Button {
-                    withAnimation(OmegaTheme.Motion.quick.animation(reduceMotion: reduceMotion)) { showAllTags.toggle() }
-                } label: {
-                    Text(showAllTags ? "Show fewer" : "Show all \(total) tags")
-                        .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.accentColor)
-                        .padding(.horizontal, OmegaTheme.Spacing.s)
-                        .padding(.vertical, OmegaTheme.Spacing.xs)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    private var allTagNodes: [TagNode] {
-        TagTree.flatten(vm.tagTree, collapsed: collapsedTags)
-    }
-
-    /// The selected tag always stays visible, even when the list is shortened.
-    private var visibleTagNodes: [TagNode] {
-        let all = allTagNodes
-        if showAllTags || all.count <= Self.collapsedTagLimit { return Array(all.prefix(200)) }
-        var shown = Array(all.prefix(Self.collapsedTagLimit))
-        if case .tag(let path) = selection, !shown.contains(where: { $0.path == path }),
-           let selected = all.first(where: { $0.path == path }) {
-            shown.append(selected)
-        }
-        return shown
-    }
-
-    private func tagRow(_ node: TagNode) -> some View {
-        let item = SidebarItem.tag(node.path)
-        let color = vm.color(forTag: node.path) ?? theme.accentColor
-        let hasChildren = !node.children.isEmpty
-        let folded = collapsedTags.contains(node.path)
-        return HStack(spacing: 0) {
-            SidebarRowButton(
-                title: node.name, icon: nil, dot: color, badge: node.totalCount, indent: node.depth,
-                isSelected: selection == item, tint: color, theme: theme, isDropTarget: dropTarget == "tag:\(node.path)",
-                disclosure: hasChildren ? (folded ? .collapsed : .expanded) : nil,
-                onDisclosure: { toggleTagFold(node.path) }
-            ) {
-                selection = item
-                vm.selectedEntryId = nil
-            }
-        }
-        .contextMenu {
-            Button("Manage Tags…") { showTagManager = true }
-            if hasChildren { Button(folded ? "Expand" : "Collapse") { toggleTagFold(node.path) } }
-        }
-        .dropDestination(for: String.self, action: { items, _ in
-            let ids = items.flatMap(EntryDragPayload.decode)
-            guard !ids.isEmpty else { return false }
-            vm.dropEntries(ids: ids, onTag: node.path)
-            return true
-        }, isTargeted: { dropTarget = $0 ? "tag:\(node.path)" : (dropTarget == "tag:\(node.path)" ? nil : dropTarget) })
-        .accessibilityLabel("Tag \(node.path)")
-        .accessibilityValue("\(node.totalCount) \(node.totalCount == 1 ? "entry" : "entries")")
-    }
-
-    private func toggleTagFold(_ path: String) {
-        var set = collapsedTags
-        if set.contains(path) { set.remove(path) } else { set.insert(path) }
-        collapsedTagsRaw = set.sorted().joined(separator: "\n")
     }
 
     // MARK: Header
@@ -413,104 +336,12 @@ struct SidebarView: View {
         .padding(.vertical, OmegaTheme.Spacing.m)
     }
 
-    // MARK: Goals card
-
-    private var goalsCard: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("TODAY'S GOALS")
-                .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.secondaryTextColor)
-                .tracking(0.7)
-                .padding(.horizontal, OmegaTheme.Spacing.xs)
-
-            ForEach(goals.goals.filter { $0.type == .dailyWords || $0.type == .dailyEntries }) { goal in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 5) {
-                        Image(systemName: goal.isComplete ? "checkmark.circle.fill" : goal.type.icon)
-                            .font(OmegaTheme.font(.meta))
-                            .foregroundColor(goal.isComplete ? theme.successColor : theme.accentColor)
-                            .accessibilityHidden(true)
-                        Text(goal.type.rawValue)
-                            .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(theme.bodyTextColor)
-                        Spacer()
-                        Text(goal.displayProgress)
-                            .font(OmegaTheme.font(.meta, design: .rounded))
-                            .foregroundColor(theme.secondaryTextColor)
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(theme.secondaryTextColor.opacity(0.15))
-                            Capsule()
-                                .fill(goal.isComplete ? theme.successColor : theme.accentColor)
-                                .frame(width: max(2, geo.size.width * goal.progress))
-                        }
-                    }
-                    .frame(height: 4)
-                }
-                .padding(.horizontal, OmegaTheme.Spacing.xs)
-            }
-        }
-        .padding(.vertical, OmegaTheme.Spacing.ms)
-        .padding(.top, OmegaTheme.Spacing.sm)
-    }
-
-    // MARK: Footer
-
-    private var footer: some View {
-        HStack(spacing: 6) {
-            Button {
-                selection = .all
-                vm.createEntry()
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "square.and.pencil").font(OmegaTheme.font(.meta, .semibold))
-                    Text("New Entry").font(OmegaTheme.font(.meta, .medium))
-                }
-                .foregroundColor(theme.onAccentColor)
-                .frame(maxWidth: .infinity)
-                .ojUnlessGlass(.primaryAction) { label in
-                    label
-                        .padding(.vertical, OmegaTheme.Spacing.s)
-                        .background(
-                            RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
-                                .fill(theme.accentColor)
-                        )
-                }
-            }
-            .ojGlassButtonStyle(prominent: true, height: 32)
-            .omegaTooltip("New Entry (⌘N)")
-
-            Button { openSettings() } label: {
-                Image(systemName: "gearshape")
-                    .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.secondaryTextColor)
-                    .ojUnlessGlass(.toolbarControl) { icon in
-                        icon
-                            .frame(width: OmegaTheme.scaled(28), height: OmegaTheme.scaled(28))
-                            .background(
-                                RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
-                                    .fill(theme.cardColor.opacity(0.6))
-                            )
-                    }
-            }
-            .ojGlassButtonStyle(prominent: false, circle: true, height: 32)
-            .accessibilityLabel("Settings")
-            .omegaTooltip("Settings (⌘,)")
-        }
-        .padding(.horizontal, OmegaTheme.Spacing.ms)
-        .padding(.vertical, OmegaTheme.Spacing.ms)
-    }
-
     // MARK: Building blocks
 
     @ViewBuilder
     private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title)
-                .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.secondaryTextColor)
-                .tracking(0.7)
+            OmegaEyebrow(verbatim: title)
                 .padding(.horizontal, OmegaTheme.Spacing.s)
                 .padding(.top, OmegaTheme.Spacing.ms)
                 .padding(.bottom, OmegaTheme.Spacing.xs)
@@ -519,53 +350,14 @@ struct SidebarView: View {
         }
     }
 
-    @ViewBuilder
     private func disclosureSection<C: View>(_ title: String, isExpanded: Binding<Bool>,
-                                            @ViewBuilder trailing: () -> some View = { EmptyView() },
-                                            @ViewBuilder content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 4) {
-                Button {
-                    withAnimation(OmegaTheme.Motion.quick.animation(reduceMotion: reduceMotion)) { isExpanded.wrappedValue.toggle() }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(title)
-                            .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(theme.secondaryTextColor)
-                            .tracking(0.7)
-                        Image(systemName: "chevron.right")
-                            .font(OmegaTheme.font(.meta, .bold))
-                            .foregroundColor(theme.secondaryTextColor)
-                            .rotationEffect(.degrees(isExpanded.wrappedValue ? 90 : 0))
-                        Spacer()
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(title.capitalized) section")
-                .accessibilityValue(isExpanded.wrappedValue ? "expanded" : "collapsed")
-                .accessibilityHint("Double tap to \(isExpanded.wrappedValue ? "collapse" : "expand")")
-                if isExpanded.wrappedValue { trailing() }
-            }
-            .padding(.horizontal, OmegaTheme.Spacing.s)
-            .padding(.top, OmegaTheme.Spacing.ms)
-            .padding(.bottom, OmegaTheme.Spacing.xs)
-
-            if isExpanded.wrappedValue { content() }
-        }
+                                            @ViewBuilder trailing: @escaping () -> some View = { EmptyView() },
+                                            @ViewBuilder content: @escaping () -> C) -> some View {
+        SidebarDisclosureSection(title: title, isExpanded: isExpanded, trailing: trailing, content: content)
     }
 
     private func sectionAddButton(_ label: String, icon: String = "plus", action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.secondaryTextColor)
-                .frame(width: OmegaTheme.scaled(20), height: OmegaTheme.scaled(18))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .omegaTooltip(label)
+        SidebarSectionAddButton(label: label, icon: icon, action: action)
     }
 
     private func row(_ item: SidebarItem, badge: Int? = nil, dropTargetId: String? = nil,

@@ -1,35 +1,7 @@
 import SwiftUI
 import OmegaJournalCore
 
-// MARK: - Weekly / monthly review card
-
-/// One-click review generation + schedule controls. Used in Reflection surfaces and Settings.
-struct ReviewCard: View {
-    var vm: JournalViewModel
-    private let notifications = NotificationManager.shared
-    private let theme = ThemeManager.shared
-    @State private var period: ReviewPeriod = .week
-
-    var body: some View {
-        OmegaCard {
-            VStack(alignment: .leading, spacing: OmegaTheme.Spacing.m) {
-                OmegaSectionHeader(title: "Review", subtitle: "Look back and save it as an entry", systemImage: "arrow.counterclockwise.circle")
-                Picker("Period", selection: $period) {
-                    ForEach(ReviewPeriod.allCases) { Text($0 == .week ? "This week" : "This month").tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                let draft = vm.reviewDraft(period)
-                Text(draft.entryCount == 0 ? "Nothing written yet this \(period == .week ? "week" : "month")." : "\(draft.entryCount) \(draft.entryCount == 1 ? "entry" : "entries") ready to summarise.")
-                    .font(OmegaTheme.captionFont).foregroundColor(theme.secondaryTextColor)
-                HStack {
-                    Button { vm.saveReviewAsEntry(period) } label: { Label("Save as entry", systemImage: "square.and.arrow.down") }
-                        .disabled(draft.entryCount == 0)
-                    Spacer()
-                }
-            }
-        }
-    }
-}
+// MARK: - Review reminder schedule
 
 /// Settings controls for scheduled review reminders.
 struct ReviewScheduleControls: View {

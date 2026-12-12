@@ -43,6 +43,12 @@ nonisolated struct ThemeSnapshot: Equatable, Sendable {
 /// entry. Keyed by the content fingerprint of the included entries AND by
 /// whether private entries were readable, so a result derived while unlocked
 /// can never answer for the locked scope.
+///
+/// It also memoises the page's derived values (the VM's only Insights cache
+/// slot, `@ObservationIgnored`): the last few `InsightsSnapshot`s and
+/// `SmartInsightsSnapshot`s and the heatmap habit overlay, each under a key
+/// that covers everything it reads plus the lock state. Unrelated VM changes
+/// and period switches back to a period already shown reuse the same values.
 struct InsightsThemeCache {
     struct Key: Hashable {
         let fingerprint: Int
@@ -60,36 +66,106 @@ struct InsightsThemeCache {
         if values.updateValue(snapshot, forKey: key) == nil { order.append(key) }
         while order.count > Self.capacity { values[order.removeFirst()] = nil }
     }
+
+    // MARK: Derived-value memo
+
+    var snapshots = InsightsMemo<InsightsSnapshotKey, InsightsSnapshot>(capacity: 4)
+    var smart = InsightsMemo<SmartInsightsKey, SmartInsightsSnapshot>(capacity: 4)
+    var habitCompletion = InsightsMemo<Int, [Date: Double]>(capacity: 1)
+    /// The snapshot most recently handed to the page. Drill-through and hover
+    /// callbacks read it, so a section that skipped a redraw never acts on
+    /// the values it captured earlier.
+    var latestSnapshot: InsightsSnapshot?
 }
 
-struct CheckinCorrelationRow: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let result: CorrelationResult
+/// A tiny least-recently-stored memo.
+struct InsightsMemo<Key: Hashable, Value> {
+    let capacity: Int
+    private var values: [Key: Value] = [:]
+    /// Oldest first.
+    private var order: [Key] = []
+    /// How many values were computed (not served from the memo); a test seam.
+    private(set) var misses = 0
+
+    init(capacity: Int) { self.capacity = max(1, capacity) }
+
+    mutating func value(for key: Key, orMake make: () -> Value) -> Value {
+        if let hit = values[key] { return hit }
+        let made = make()
+        misses += 1
+        if values.updateValue(made, forKey: key) == nil { order.append(key) }
+        while order.count > capacity { values[order.removeFirst()] = nil }
+        return made
+    }
 }
 
-struct HabitInsightRow: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let streak: Int
-    let rate30: Double
-    let moodDone: Double?
-    let moodNotDone: Double?
+/// Everything an `InsightsSnapshot` reads from the ViewModel.
+struct InsightsSnapshotKey: Hashable {
+    let period: AnalyticsPeriod
+    /// Effective (auth-gated) visibility, not the stored preference.
+    let visibility: AnalyticsVisibility
+    let privateLocked: Bool
+    /// Start of the reference day: periods, streaks and "today" are day-based.
+    let day: Date
+    /// Ids, dates, privacy flags, moods, titles and edit times of the whole
+    /// active journal.
+    let journal: Int
+}
+
+/// Everything a `SmartInsightsSnapshot` reads.
+struct SmartInsightsKey: Hashable {
+    /// `InsightsSnapshot.contentFingerprint` of the scoped entries.
+    let content: Int
+    let visibility: AnalyticsVisibility
+    let privateLocked: Bool
+    let day: Date
+    let checkins: Int
+}
+
+extension CheckinStore {
+    /// Every metric with its loaded values, for `SmartInsightsStats`.
+    var smartInsightsMetrics: [SmartInsightsMetricSeries] {
+        metrics.map { SmartInsightsMetricSeries(id: $0.id, name: $0.name, values: series($0.id)) }
+    }
+
+    /// Every habit with the days it was done, for `SmartInsightsStats`.
+    var smartInsightsHabits: [SmartInsightsHabitLog] {
+        habits.map { SmartInsightsHabitLog(id: $0.id, name: $0.name, doneDays: habitLog[$0.id] ?? []) }
+    }
+
+    /// Changes whenever a metric, habit, value or habit tick changes. Reading
+    /// it in a view body also makes that view follow check-in edits.
+    var smartInsightsFingerprint: Int {
+        var hasher = Hasher()
+        hasher.combine(metrics)
+        hasher.combine(habits)
+        hasher.combine(values)
+        hasher.combine(habitLog)
+        return hasher.finalize()
+    }
 }
 
 extension JournalViewModel {
+    // Thin wrappers over `SmartInsightsStats` (OmegaJournalCore) in the
+    // user's current calendar. The maths lives in Core.
+
+    /// The fields the smart sections read (date, mood, tags), never text.
+    nonisolated static func smartInsightsRecords(_ source: [JournalEntry]) -> [SmartInsightsRecord] {
+        source.map { SmartInsightsRecord(date: $0.createdAt, mood: $0.mood.rawValue, tags: $0.tags) }
+    }
+
     func moodSamples(_ source: [JournalEntry]) -> [(date: Date, mood: Int)] {
-        source.map { ($0.createdAt, $0.mood.rawValue) }
+        SmartInsightsStats.moodSamples(Self.smartInsightsRecords(source))
     }
 
     /// Average mood per weekday for the scoped entries.
     func weekdayMood(for source: [JournalEntry]) -> [WeekdayMood] {
-        CheckinStats.moodByWeekday(moodSamples(source))
+        SmartInsightsStats.weekdayMood(Self.smartInsightsRecords(source), calendar: .current)
     }
 
     /// Tags that go with happier / lower days.
     func tagMood(for source: [JournalEntry]) -> [TagMood] {
-        CheckinStats.moodByTag(source.map { ($0.mood.rawValue, $0.tags) })
+        SmartInsightsStats.tagMood(Self.smartInsightsRecords(source))
     }
 
     /// What the theme pass reads: title + body of the most recent entries.
@@ -111,27 +187,17 @@ extension JournalViewModel {
 
     /// Mood vs each check-in metric (sleep, energy, stress, custom).
     func checkinCorrelations(for source: [JournalEntry], store: CheckinStore) -> [CheckinCorrelationRow] {
-        let mood = CheckinStats.dailyMood(moodSamples(source))
-        return store.metrics.compactMap { m in
-            guard let r = CheckinStats.correlation(metricValues: store.series(m.id), dailyMood: mood) else { return nil }
-            return CheckinCorrelationRow(id: m.id, name: m.name.lowercased(), result: r)
-        }
-        .sorted { abs($0.result.r) > abs($1.result.r) }
+        SmartInsightsStats.correlations(Self.smartInsightsRecords(source), metrics: store.smartInsightsMetrics,
+                                        calendar: .current)
     }
 
     func habitInsights(for source: [JournalEntry], store: CheckinStore) -> [HabitInsightRow] {
-        let mood = CheckinStats.dailyMood(moodSamples(source))
-        return store.habits.map { h in
-            let done = store.habitLog[h.id] ?? []
-            let split = HabitStats.moodWithHabit(doneDays: done, dailyMood: mood)
-            return HabitInsightRow(id: h.id, name: h.name, streak: store.streak(h.id),
-                                   rate30: HabitStats.completionRate(doneDays: done, days: 30, today: Date()),
-                                   moodDone: split.done, moodNotDone: split.notDone)
-        }
+        SmartInsightsStats.habitRows(Self.smartInsightsRecords(source), habits: store.smartInsightsHabits,
+                                     today: Date(), calendar: .current)
     }
 
     func streakRuns(for source: [JournalEntry]) -> [StreakRun] {
-        StreakHistory.runs(days: Set(source.map { Calendar.current.startOfDay(for: $0.createdAt) }))
+        SmartInsightsStats.streakRuns(Self.smartInsightsRecords(source), calendar: .current)
     }
 
     // MARK: Year in review

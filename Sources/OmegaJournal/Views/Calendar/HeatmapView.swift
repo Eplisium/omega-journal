@@ -393,7 +393,7 @@ struct HeatmapView: View {
                 heatStat(icon: "flame.fill", value: "\(stats.maxDay)", label: "best day", tint: theme.warningColor)
             }
             heatStat(icon: "chart.pie.fill", value: "\(stats.coverage)%",
-                     label: periodStart == nil ? "coverage" : "of period", tint: .teal)
+                     label: periodStart == nil ? "coverage" : "of period", tint: theme.insightsTints.volume)
             Spacer(minLength: 0)
         }
     }

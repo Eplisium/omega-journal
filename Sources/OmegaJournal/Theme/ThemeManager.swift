@@ -129,6 +129,25 @@ final class ThemeManager {
     /// Hairline border color derived from the text color.
     var borderColor: Color { titleTextColor.opacity(isDark ? 0.08 : 0.12) }
 
+    /// The 1 pt edge of reflection / settings panels (`ojPanel`): faint white
+    /// on dark themes, faint black on light ones.
+    var hairlineColor: Color { isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.08) }
+
+    /// On This Day's accent (memories resurfacing). Today's system teal, now
+    /// in one place so a theme or contrast mode can tune it.
+    var memoryColor: Color { .teal }
+
+    /// Secondary metric tints on reflective pages, beside accent / warning /
+    /// success. Today's system colours, named by what they mark.
+    var insightsTints: InsightsTints { InsightsTints() }
+
+    struct InsightsTints {
+        /// Words written, writing time, coverage.
+        let volume: Color = .teal
+        /// Best day / personal highlights.
+        let highlight: Color = .pink
+    }
+
     // MARK: Presets
 
     var currentPreset: ThemePreset? {
