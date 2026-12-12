@@ -1,14 +1,12 @@
 import Foundation
 import SQLite3
 
-// MARK: - Query helpers
+// MARK: - Row access and schema facts
 //
-// One place for the read loop every fetch used to hand-write: prepare (a
-// failure is a recorded read failure, never "no rows"), bind, step every row,
-// and treat a step that ends in an error as a failed read — so a list cut
-// short part-way is never returned as if it were complete. Column access goes
-// through `SQLRow`, whose text accessors are NULL-safe
-// (`String(cString: sqlite3_column_text(...))` traps on a NULL column).
+// The query helpers themselves (`query`, `queryFirst`, `scalarInt`, …) live
+// on `DatabaseConnection` and are reachable from every `ConnectionBacked`
+// type. Column access goes through `SQLRow`, whose text accessors are
+// NULL-safe (`String(cString: sqlite3_column_text(...))` traps on a NULL column).
 
 /// The current row of a stepping statement. Only valid inside the row closure.
 struct SQLRow {
@@ -52,114 +50,5 @@ struct SchemaFacts {
     static func isSchemaChange(_ sql: String) -> Bool {
         let head = sql.drop { $0 == " " || $0 == "\n" || $0 == "\t" }.prefix(6).uppercased()
         return head.hasPrefix("CREATE") || head.hasPrefix("ALTER") || head.hasPrefix("DROP")
-    }
-}
-
-extension DatabaseManager {
-    /// Runs a read and maps every row. nil (recorded in `readFailureCount`
-    /// unless `recordFailure` is false) when the statement can't be prepared
-    /// or a step fails part-way — never a partial list. Rows the mapper
-    /// returns nil for are skipped.
-    func query<T>(_ sql: String, context: String = #function, recordFailure: Bool = true,
-                  bind: (OpaquePointer?) -> Void = { _ in }, row: (SQLRow) -> T?) -> [T]? {
-        let stmt: OpaquePointer?
-        do {
-            stmt = try prepare(sql)
-        } catch {
-            if recordFailure { noteReadFailure(context) }
-            return nil
-        }
-        defer { sqlite3_finalize(stmt) }
-        bind(stmt)
-        let current = SQLRow(stmt: stmt)
-        var out: [T] = []
-        var rc = sqlite3_step(stmt)
-        while rc == SQLITE_ROW {
-            if let value = row(current) { out.append(value) }
-            rc = sqlite3_step(stmt)
-        }
-        guard rc == SQLITE_DONE else {
-            if recordFailure { noteReadFailure(context) }
-            return nil
-        }
-        return out
-    }
-
-    /// Steps an already-prepared (e.g. cached) statement through every row.
-    /// nil, recorded as a read failure, when a step fails part-way.
-    func collectRows<T>(_ stmt: OpaquePointer?, context: String = #function, row: (SQLRow) -> T?) -> [T]? {
-        let current = SQLRow(stmt: stmt)
-        var out: [T] = []
-        var rc = sqlite3_step(stmt)
-        while rc == SQLITE_ROW {
-            if let value = row(current) { out.append(value) }
-            rc = sqlite3_step(stmt)
-        }
-        guard rc == SQLITE_DONE else {
-            noteReadFailure(context)
-            return nil
-        }
-        return out
-    }
-
-    /// First row of a read, or nil when there is none or the read failed (a
-    /// failure is recorded; compare `readFailureCount` to tell them apart).
-    func queryFirst<T>(_ sql: String, context: String = #function, recordFailure: Bool = true,
-                       bind: (OpaquePointer?) -> Void = { _ in }, row: (SQLRow) -> T?) -> T? {
-        let stmt: OpaquePointer?
-        do {
-            stmt = try prepare(sql)
-        } catch {
-            if recordFailure { noteReadFailure(context) }
-            return nil
-        }
-        defer { sqlite3_finalize(stmt) }
-        bind(stmt)
-        switch sqlite3_step(stmt) {
-        case SQLITE_ROW: return row(SQLRow(stmt: stmt))
-        case SQLITE_DONE: return nil
-        default:
-            if recordFailure { noteReadFailure(context) }
-            return nil
-        }
-    }
-
-    /// Integer in column 0 of the first row; nil when no row or the read failed.
-    func scalarInt(_ sql: String, context: String = #function, recordFailure: Bool = true,
-                   bind: (OpaquePointer?) -> Void = { _ in }) -> Int64? {
-        queryFirst(sql, context: context, recordFailure: recordFailure, bind: bind) { $0.int64(0) }
-    }
-
-    /// Text in column 0 of the first row (NULL reads as ""); nil when no row or the read failed.
-    func scalarText(_ sql: String, context: String = #function, recordFailure: Bool = true,
-                    bind: (OpaquePointer?) -> Void = { _ in }) -> String? {
-        queryFirst(sql, context: context, recordFailure: recordFailure, bind: bind) { $0.text(0) }
-    }
-
-    // MARK: Schema probes (cached)
-
-    /// Whether a table exists. Only a "yes" is cached (schema changes made
-    /// through another connection can add tables, never silently drop ones
-    /// this manager relies on); a probe that can't run answers false.
-    func tableExists(_ name: String) -> Bool {
-        if schemaFacts.tables[name] == true { return true }
-        let found = query("SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?;", context: "tableExists",
-                          recordFailure: false, bind: { self.bindText($0, index: 1, value: name) }) { _ in true }
-        let exists = found?.isEmpty == false
-        if exists, db != nil { schemaFacts.tables[name] = true }
-        return exists
-    }
-
-    /// Column names of `table` in declaration order; [] when the table is
-    /// missing or the probe can't run. Only a non-empty answer is cached.
-    func columnNames(_ table: String) -> [String] {
-        if let known = schemaFacts.columns[table] { return known }
-        let names = query("PRAGMA table_info(\(table));", context: "columnNames", recordFailure: false, row: { $0.optionalText(1) }) ?? []
-        if !names.isEmpty, db != nil { schemaFacts.columns[table] = names }
-        return names
-    }
-
-    func columnExists(_ table: String, _ column: String) -> Bool {
-        columnNames(table).contains(column)
     }
 }

@@ -638,14 +638,6 @@ extension DatabaseManager {
 
     // MARK: - Bulk operations (one transaction each)
 
-    /// Runs `body` inside one transaction (re-entrant). Returns true only if
-    /// nothing failed and COMMIT succeeded; on failure everything is rolled back.
-    func inTransaction(_ body: () -> Void) -> Bool {
-        beginTransaction()
-        body()
-        return endTransaction()
-    }
-
     /// Sets/clears the favorite flag on many entries atomically. Metadata
     /// only — bodies are never re-read or re-encrypted. Returns how many rows
     /// changed, or nil (nothing applied) if any statement failed.

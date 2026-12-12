@@ -76,24 +76,3 @@ nonisolated enum DataFailure: Equatable, Sendable {
         }
     }
 }
-
-extension DatabaseManager {
-    /// Why the last statement on this connection failed.
-    var lastSQLiteCause: SQLiteCause {
-        SQLiteCause(code: db.map { sqlite3_errcode($0) } ?? SQLITE_MISUSE)
-    }
-
-    /// SQLite's own text for the last failure (private log only).
-    var lastSQLiteDetail: String {
-        db.map { String(cString: sqlite3_errmsg($0)) } ?? "no connection"
-    }
-
-    /// Reports `failure` with its fixed wording; `detail` (SQLite / Foundation
-    /// text) is logged privately and never shown.
-    func report(_ failure: DataFailure, detail: String? = nil) {
-        if let detail {
-            OmegaLog.database.error("\(failure.message, privacy: .private) — \(detail, privacy: .private)")
-        }
-        reportError(failure.message)
-    }
-}

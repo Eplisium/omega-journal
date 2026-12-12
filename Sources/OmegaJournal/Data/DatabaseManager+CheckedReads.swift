@@ -14,13 +14,6 @@ struct ReadFailure: Error, Equatable {
 }
 
 extension DatabaseManager {
-    /// Runs `body` and says whether any read inside it failed.
-    func trackingReads<T>(_ body: () -> T) -> (value: T, failed: Bool) {
-        let before = readFailureCount
-        let value = body()
-        return (value, readFailureCount != before)
-    }
-
     /// `.success(nil)` only when the entry provably doesn't exist.
     func fetchEntryChecked(id: String) -> Result<JournalEntry?, ReadFailure> {
         let read = trackingReads { fetchEntry(id: id) }

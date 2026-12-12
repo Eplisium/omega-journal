@@ -143,7 +143,7 @@ extension DatabaseManager {
             self.bindText($0, index: 1, value: id)
         }) else { return }
         if transactionDepth > 0 {
-            pendingFileRemovals.append(dir)
+            removeFileAfterCommit(dir)
         } else {
             try? FileManager.default.removeItem(atPath: dir)
         }

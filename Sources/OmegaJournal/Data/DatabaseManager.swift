@@ -39,114 +39,61 @@ nonisolated struct OpenedBody: Sendable {
 
 // MARK: - Database Manager
 
-final class DatabaseManager {
+final class DatabaseManager: ConnectionBacked {
     static let shared = DatabaseManager()
 
-    /// Hook the app layer uses to surface write failures to the user. Called on
-    /// the main actor with a human-readable message. Failures that occur before
-    /// an app layer exists (migrations at first launch) are buffered and
-    /// flushed to the first handler that is installed.
+    /// The one connection this manager and all of its repositories share
+    /// (handle, statement cache, transactions, failure reporting, read
+    /// tracking). See `DatabaseConnection`.
+    let connection = DatabaseConnection()
+
+    // MARK: - Connection state (forwarded; call sites predate the split)
+
+    /// Hook the app layer uses to surface write failures to the user (see
+    /// `DatabaseConnection.onError`; failures before a handler exists are
+    /// buffered and flushed to the first one installed).
     var onError: ((String) -> Void)? {
-        didSet {
-            guard let onError, !pendingErrors.isEmpty else { return }
-            let buffered = pendingErrors
-            pendingErrors.removeAll()
-            buffered.forEach(onError)
-        }
+        get { connection.onError }
+        set { connection.onError = newValue }
     }
-    var pendingErrors: [String] = []
-    /// Messages already reported in the open transaction (see `reportError`).
-    var reportedInTransaction: Set<String> = []
-
-    /// Reports a failed write. Reporting never changes control flow — inside a
-    /// transaction the failure is also flagged for rollback; outside one the
-    /// swallow-and-continue behaviour that tests rely on is preserved.
-    func reportError(_ message: String) {
-        // Messages can quote file names or SQLite text: private in the log.
-        OmegaLog.database.error("\(message, privacy: .private)")
-        lastErrorMessage = message
-        // One operation, one toast: inside a transaction the same failure
-        // (e.g. every row of an import hitting the same full disk) is shown
-        // once; the outermost endTransaction resets this.
-        if transactionDepth > 0 {
-            guard reportedInTransaction.insert(message).inserted else { return }
-        }
-        if let onError {
-            onError(message)
-        } else {
-            // Keep only the most recent few; nothing is listening yet.
-            pendingErrors.append(message)
-            if pendingErrors.count > 5 { pendingErrors.removeFirst(pendingErrors.count - 5) }
-        }
+    var pendingErrors: [String] {
+        get { connection.pendingErrors }
+        set { connection.pendingErrors = newValue }
     }
-
-    // MARK: - Read failures
-
-    /// Bumped on every failed read (a statement that would not prepare, or a
-    /// step that ended in an error instead of running out of rows). Callers
-    /// compare it before and after a fetch: a read that failed must never be
-    /// mistaken for "no entries".
-    var readFailureCount = 0
-
-    /// Records a failed read: logged (SQLite text is private), counted, never
-    /// shown raw to the user — the view model shows fixed wording instead.
-    func noteReadFailure(_ context: String) {
-        readFailureCount += 1
-        let detail = db.map { String(cString: sqlite3_errmsg($0)) } ?? "no connection"
-        OmegaLog.database.error("Read failed (\(context, privacy: .public)): \(detail, privacy: .private)")
+    /// Last error text reported (for the throwing save variant).
+    var lastErrorMessage: String? {
+        get { connection.lastErrorMessage }
+        set { connection.lastErrorMessage = newValue }
     }
-
-    /// `prepare` for a read path: a failure is recorded with
-    /// `noteReadFailure` instead of silently reading as empty.
-    func prepareRead(_ sql: String, context: String = #function) -> OpaquePointer? {
-        do {
-            return try prepare(sql)
-        } catch {
-            noteReadFailure(context)
-            return nil
-        }
+    /// The SQLite handle (nil while closed).
+    var db: OpaquePointer? { connection.handle }
+    var statementCache: [String: OpaquePointer] { connection.statementCache }
+    var statementsInUse: Set<String> { connection.statementsInUse }
+    var statementCacheHits: Int { connection.statementCacheHits }
+    var schemaFacts: SchemaFacts { connection.schemaFacts }
+    var transactionDepth: Int { connection.transactionDepth }
+    /// True when writes are blocked (schema newer than app, failed migration…).
+    var isReadOnly: Bool {
+        get { connection.isReadOnly }
+        set { connection.isReadOnly = newValue }
     }
+    /// Upper bound on cached statements.
+    static var statementCacheLimit: Int { DatabaseConnection.statementCacheLimit }
 
-    /// Steps `stmt` through every row, then records a failure if the
-    /// statement stopped on an error rather than at the end of its rows.
-    func forEachRow(_ stmt: OpaquePointer?, context: String = #function, _ body: () -> Void) {
-        var rc = sqlite3_step(stmt)
-        while rc == SQLITE_ROW {
-            body()
-            rc = sqlite3_step(stmt)
-        }
-        if rc != SQLITE_DONE { noteReadFailure(context) }
-    }
-
-    /// Runs one UPDATE-style statement with bound parameters, checking the
-    /// step result and reporting failures. Returns whether the write landed.
+    /// Closes the connection after finalizing cached statements (see
+    /// `DatabaseConnection.closeConnection`). Never call `sqlite3_close`
+    /// on `db` directly.
     @discardableResult
-    func execChecked(_ sql: String, context: String, bind: (OpaquePointer?) -> Void) -> Bool {
-        guard let stmt = try? prepare(sql) else {
-            report(.prepare(context: context), detail: lastSQLiteDetail)
-            flagTransactionFailure()
-            return false
-        }
-        defer { sqlite3_finalize(stmt) }
-        bind(stmt)
-        if sqlite3_step(stmt) != SQLITE_DONE {
-            report(.write(context: context, cause: lastSQLiteCause), detail: lastSQLiteDetail)
-            flagTransactionFailure()
-            return false
-        }
-        return true
+    func closeConnection(requireCheckpoint: Bool = false) -> Bool {
+        connection.closeConnection(requireCheckpoint: requireCheckpoint)
     }
 
-    /// The SQLite connection. Only touched on the main actor, except by `deinit`,
-    /// which runs once nothing else can reach this manager.
-    nonisolated(unsafe) var db: OpaquePointer?
-    /// Prepared statements by SQL text (see DatabaseManager+StatementCache).
-    /// Main actor only, except `deinit`, which finalizes them before closing.
-    nonisolated(unsafe) var statementCache: [String: OpaquePointer] = [:]
-    /// SQL of cached statements currently checked out (re-entrancy guard).
-    var statementsInUse: Set<String> = []
-    /// Cache hits since open (tests).
-    var statementCacheHits = 0
+    /// Identifies the journal's current contents without a table scan (see
+    /// `DatabaseConnection.WriteGeneration`); nil while closed.
+    func writeGeneration() -> DatabaseConnection.WriteGeneration? {
+        connection.writeGeneration()
+    }
+
     var dbPath: String
     var attachmentsDir: String
 
@@ -160,14 +107,9 @@ final class DatabaseManager {
     /// migration failed / key is unavailable. The app stays launchable; while
     /// `isReadOnly` every write is refused by SQLite (`PRAGMA query_only`).
     var startupError: String?
-    /// True when writes are blocked (schema newer than app, failed migration…).
-    var isReadOnly = false
     var openFailed = false
     /// Non-nil once the encryption key was found missing/unusable.
     var encryptionKeyError: String?
-    /// Last error text reported (for the throwing save variant).
-    var lastErrorMessage: String?
-
     let isPrimaryInstance: Bool
     /// When true, launch-time housekeeping (tag reconcile, trash purge, the
     /// daily backup) waits for `runDeferredMaintenance()` instead of running
@@ -275,14 +217,12 @@ final class DatabaseManager {
         // Another file may be opened here (restore, import): nothing cached
         // from the previous one may be reused.
         clearBodyCache()
-        schemaFacts.removeAll()
-        // Statements belong to the connection being replaced.
-        finalizeCachedStatements()
         openFailed = false
         isReadOnly = false
         startupError = nil
-        if sqlite3_open(dbPath, &db) != SQLITE_OK {
-            let msg = String(cString: sqlite3_errmsg(db))
+        // Statements and schema probes belong to the file being replaced;
+        // `open` drops them.
+        if let msg = connection.open(path: dbPath) {
             openFailed = true
             isReadOnly = true
             let failure = DataFailure.open(cause: lastSQLiteCause)
@@ -311,7 +251,7 @@ final class DatabaseManager {
         // rather than a later generic consequence of it.
         if !isReadOnly || startupError == nil { startupError = reason }
         isReadOnly = true
-        _ = sqlite3_exec(db, "PRAGMA query_only=ON;", nil, nil, nil)
+        connection.execQuietly("PRAGMA query_only=ON;")
         reportError(reason)
     }
 
@@ -391,131 +331,6 @@ final class DatabaseManager {
     /// reopened.
     /// Bounded (least-recently-used, byte budget) — see `W2DataBodyCache`.
     let bodyCache = W2DataBodyCache()
-    /// Cached schema probes (see `SchemaFacts`, DatabaseManager+Query).
-    var schemaFacts = SchemaFacts()
-
-    // MARK: - SQL Helpers
-
-    /// Failures are reported and flag the open transaction for rollback, so callers
-    /// only need the result when they branch on it.
-    @discardableResult
-    func exec(_ sql: String) -> Bool {
-        if SchemaFacts.isSchemaChange(sql) { schemaFacts.removeAll() }
-        var err: UnsafeMutablePointer<CChar>?
-        if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
-            let msg = err.map { String(cString: $0) } ?? "unknown"
-            sqlite3_free(err)
-            report(.statement(cause: lastSQLiteCause), detail: msg)
-            flagTransactionFailure()
-            return false
-        }
-        return true
-    }
-
-    func prepare(_ sql: String) throws -> OpaquePointer? {
-        var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, sql, -1, &stmt, nil) != SQLITE_OK {
-            let msg = String(cString: sqlite3_errmsg(db))
-            throw SQLiteError.message("Prepare failed: \(msg)\nSQL: \(sql)")
-        }
-        return stmt
-    }
-
-    func bindText(_ stmt: OpaquePointer?, index: Int32, value: String) {
-        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        sqlite3_bind_text(stmt, index, value, -1, SQLITE_TRANSIENT)
-    }
-
-    func bindBlob(_ stmt: OpaquePointer?, index: Int32, value: Data) {
-        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-        let bound = value.withUnsafeBytes { raw in sqlite3_bind_blob(stmt, index, raw.baseAddress, Int32(raw.count), SQLITE_TRANSIENT) }
-        if bound != SQLITE_OK {
-            report(.write(context: "Couldn't store encrypted data", cause: lastSQLiteCause), detail: lastSQLiteDetail)
-        }
-    }
-
-    func blobAt(_ stmt: OpaquePointer?, index: Int32) -> Data? {
-        guard sqlite3_column_type(stmt, index) != SQLITE_NULL else { return nil }
-        guard let bytes = sqlite3_column_blob(stmt, index) else { return nil }
-        return Data(bytes: bytes, count: Int(sqlite3_column_bytes(stmt, index)))
-    }
-
-    /// Runs a one-shot statement with the given text parameters bound left-to-right
-    /// (1, 2, 3…). Failures do not throw or log; inside a transaction they flag it for rollback — used for internal mutations where the
-    /// caller doesn't need the result. Internal (not private) so the tag-storage
-    /// reconciliation and its tests can simulate historical write patterns.
-    func execParameterized(_ sql: String, _ values: String...) {
-        guard let stmt = try? prepare(sql) else {
-            flagTransactionFailure()
-            return
-        }
-        defer { sqlite3_finalize(stmt) }
-        for (i, v) in values.enumerated() { bindText(stmt, index: Int32(i + 1), value: v) }
-        if sqlite3_step(stmt) != SQLITE_DONE {
-            flagTransactionFailure()
-        }
-    }
-
-    // MARK: - Transactions
-
-    /// Depth of the active transaction stack. The connection is
-    /// single-threaded (every caller is on the main actor), so a plain counter
-    /// is sufficient; re-entrancy lets composed mutations each request their
-    /// own transaction and still behave correctly when nested inside a larger
-    /// one (only the outermost begin/commit touches SQLite).
-    var transactionDepth = 0
-    /// Set when any statement fails inside the active transaction. The
-    /// outermost unwind then rolls back instead of committing a partial write.
-    /// Failures outside a transaction keep the historical swallow-and-continue
-    /// behaviour (tests rely on simulating failed writes that way).
-    var transactionFailed = false
-
-    func flagTransactionFailure() {
-        if transactionDepth > 0 { transactionFailed = true }
-    }
-
-    func beginTransaction() {
-        if transactionDepth == 0 {
-            pendingFileRemovals.removeAll()
-            if !exec("BEGIN IMMEDIATE TRANSACTION;") { transactionFailed = true }
-        }
-        transactionDepth += 1
-    }
-
-    /// Files to delete once the OUTERMOST transaction has committed. Removing
-    /// them inside the transaction would destroy data a rollback then restores
-    /// rows for.
-    var pendingFileRemovals: [String] = []
-
-    /// Must be balanced with `beginTransaction` — wrap bodies in
-    /// `defer { endTransaction() }` so early returns cannot strand an open
-    /// transaction (an open one would buffer every later write uncommitted).
-    /// Returns true when nothing failed: at the outermost level that means
-    /// COMMIT succeeded; when nested it means no failure has been flagged yet.
-    @discardableResult
-    func endTransaction() -> Bool {
-        guard transactionDepth > 0 else { return true }
-        transactionDepth -= 1
-        guard transactionDepth == 0 else { return !transactionFailed }
-        var committed = false
-        if transactionFailed {
-            _ = sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
-        } else {
-            committed = sqlite3_exec(db, "COMMIT;", nil, nil, nil) == SQLITE_OK
-            if !committed {
-                report(.commit(cause: lastSQLiteCause), detail: lastSQLiteDetail)
-                _ = sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
-            }
-        }
-        transactionFailed = false
-        reportedInTransaction.removeAll()
-        let files = pendingFileRemovals
-        pendingFileRemovals.removeAll()
-        if committed {
-            for path in files { try? FileManager.default.removeItem(atPath: path) }
-        }
-        return committed
-    }
 
     // MARK: - Test hooks
 
@@ -583,8 +398,6 @@ final class DatabaseManager {
 
     deinit {
         JournalCrypto.unregisterEncryptedDataProbe(owner: self)
-        // sqlite3_close refuses while statements are alive.
-        for stmt in statementCache.values { sqlite3_finalize(stmt) }
-        sqlite3_close(db)
+        // The connection finalizes its statements and closes in its own deinit.
     }
 }
