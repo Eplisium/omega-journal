@@ -34,27 +34,21 @@ public struct PlaceStamp: Equatable, Sendable {
     public var isEmpty: Bool { location.isEmpty && weather.isEmpty && coordinate == nil }
 }
 
+/// Typed view over `StampComment` that parses `geo=` into a coordinate.
 public enum PlaceStampCodec {
-    private static let tailRegex = try! NSRegularExpression(pattern: #"(?:\r?\n\r?\n)?<!--\s*stamp:\s*([^>]*?)\s*-->\s*$"#)
-    private static var allowed: CharacterSet {
-        var c = CharacterSet.alphanumerics
-        c.insert(charactersIn: " ,.°+_()'/")
-        return c
-    }
-
     /// Same split rule as `EntryStampCodec.split`, plus `geo=`.
     public static func split(_ body: String) -> (stamp: PlaceStamp?, rest: String) {
-        guard body.contains("<!--") else { return (nil, body) }
-        let ns = body as NSString
-        guard let m = tailRegex.firstMatch(in: body, range: NSRange(location: 0, length: ns.length)) else { return (nil, body) }
+        guard let (fields, rest) = StampComment.split(body) else { return (nil, body) }
         var stamp = PlaceStamp()
-        for part in ns.substring(with: m.range(at: 1)).components(separatedBy: ";") {
-            let kv = part.trimmingCharacters(in: .whitespaces)
-            if kv.hasPrefix("loc=") { stamp.location = String(kv.dropFirst(4)).removingPercentEncoding ?? "" }
-            else if kv.hasPrefix("wx=") { stamp.weather = String(kv.dropFirst(3)).removingPercentEncoding ?? "" }
-            else if kv.hasPrefix("geo=") { stamp.coordinate = parseCoordinate(String(kv.dropFirst(4))) }
+        for field in fields {
+            switch field.key {
+            case "loc": stamp.location = StampComment.decode(field.value)
+            case "wx": stamp.weather = StampComment.decode(field.value)
+            case "geo": stamp.coordinate = parseCoordinate(field.value)
+            default: break
+            }
         }
-        return (stamp, ns.substring(to: m.range.location))
+        return (stamp, rest)
     }
 
     static func parseCoordinate(_ s: String) -> PlaceCoordinate? {
@@ -72,15 +66,9 @@ public enum PlaceStampCodec {
     /// `rest` with the stamp appended; output stays readable by `EntryStampCodec.split`.
     public static func join(stamp: PlaceStamp?, rest: String) -> String {
         guard let stamp, !stamp.isEmpty else { return rest }
-        var parts: [String] = []
-        let loc = stamp.location.trimmingCharacters(in: .whitespacesAndNewlines)
-        let wx = stamp.weather.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !loc.isEmpty { parts.append("loc=" + (loc.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")) }
-        if !wx.isEmpty { parts.append("wx=" + (wx.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")) }
-        if let c = stamp.coordinate, c.isValid { parts.append("geo=" + format(c)) }
-        guard !parts.isEmpty else { return rest }
-        let comment = "<!-- stamp: " + parts.joined(separator: "; ") + " -->"
-        return rest.isEmpty ? comment : rest + "\n\n" + comment
+        var fields = StampComment.textFields(location: stamp.location, weather: stamp.weather)
+        if let c = stamp.coordinate, c.isValid { fields.append(StampField(key: "geo", value: format(c))) }
+        return StampComment.join(fields: fields, rest: rest)
     }
 
     /// Replaces (or adds) the place on `body`, keeping any weather already stamped.
