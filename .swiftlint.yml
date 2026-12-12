@@ -5,8 +5,9 @@
 # Deliberately `only_rules`: the codebase has its own consistent style, and style rules
 # (identifier_name, line_length, trailing_comma, ...) would only produce churn. Every rule
 # here flags something that can be a real bug, a leak, a crash or an accessibility gap.
-# CI runs it with `--strict --baseline scripts/swiftlint-baseline.json` (.github/workflows/ci.yml,
-# job "lint"): a new finding fails the build; fix it rather than growing the baseline.
+# CI runs it with `--strict` (.github/workflows/ci.yml, job "lint"): any finding fails the
+# build. There is no baseline: fix the finding, or, only where a rule is genuinely wrong for
+# one line, add `// swiftlint:disable:next <rule>` with the reason on the line above.
 #
 # Tests/.swiftlint.yml relaxes force_try for test code.
 
@@ -19,7 +20,7 @@ excluded:
 
 only_rules:
   # Crashes
-  - force_try                         # static NSRegularExpression literals are the known exceptions
+  - force_try                         # regex literals: NSRegularExpression.compiled(_:) (Core)
   - force_cast
   - fatal_error_message
   # Concurrency, lifetime and leaks
@@ -125,6 +126,21 @@ custom_rules:
     included: 'Sources/OmegaJournal/Views/(Browse|Calendar|Insights|Today|Settings|Ask|Map|Components)/.*\.swift$'
     regex: '(Text|OmegaEyebrow|section|disclosureSection)\("[A-Z][A-Z'' ]{2,}"[,)]'
     message: "Use OmegaEyebrow with a sentence-case string instead of an all-caps literal."
+    severity: error
+  # foregroundColor(_:) is deprecated; foregroundStyle(_:) takes the same Color and
+  # renders identically. Write Color.primary / Color.secondary explicitly: a bare
+  # `.secondary` in foregroundStyle is the hierarchical style, which looks different.
+  # Only the modifier call is matched: the AttributedString attribute
+  # (`run.foregroundColor = c`) and NSAttributedString keys (`.foregroundColor: c`)
+  # are other APIs and stay. Excluded until the app-shell restructure lands (R3):
+  # App/, ViewModels/, Intents/ and Views/Browse/Sidebar*.swift.
+  foreground_color_modifier:
+    name: "Deprecated foregroundColor modifier"
+    included: '(Sources|Tests)/.*\.swift$'
+    excluded: 'Sources/OmegaJournal/(App|ViewModels|Intents)/|Sources/OmegaJournal/Views/Browse/Sidebar[^/]*\.swift$'
+    regex: '\.foregroundColor\('
+    excluded_match_kinds: [comment, doccomment]
+    message: "Use .foregroundStyle(_:) (Color.primary / Color.secondary spelled out, not the hierarchical .primary / .secondary)."
     severity: error
   # Radii and tints come from OmegaTheme tokens in the views-owned folders.
   views_style_literal:
