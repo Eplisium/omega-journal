@@ -141,7 +141,7 @@ struct DatabaseConnectionTests {
         #expect(afterSave != first)
 
         // A commit from another connection moves it too.
-        DataSafetyTests.run(db.dbPath, "INSERT INTO settings (key, value) VALUES ('external', '1');")
+        TestSQL.run(db.dbPath, "INSERT INTO settings (key, value) VALUES ('external', '1');")
         let afterExternal = try #require(db.writeGeneration())
         #expect(afterExternal != afterSave)
 
