@@ -49,14 +49,16 @@ disposable: start each session with a fresh directory (`rm -rf /tmp/omega-dev`).
 Sources/OmegaJournalCore/   Pure, unit-testable logic (no AppKit, no database):
                             search sanitizing, Markdown helpers, date grouping…
 Sources/OmegaJournal/       The app
-  Data/                     DatabaseManager (all SQL), encryption, backups
-  ViewModels/               JournalViewModel — the single source of UI state
+  App/                      Windows, launch gate, sidebar destinations, window registry
+  Data/                     DatabaseManager (all SQL) and its repositories, encryption, backups
+  ViewModels/               JournalViewModel (one per window), editor session, save queue
   Views/                    SwiftUI views, grouped by area (Browse, Editor, …)
-Tests/OmegaJournalTests/    Swift Testing suites
+Tests/OmegaJournalTests/    Swift Testing suites for the app (database, view models, views)
+Tests/OmegaJournalCoreTests/ Pure suites for OmegaJournalCore (no app module)
 ```
 
 Data flows one way: `DatabaseManager` → `JournalViewModel` → views. Views never
-run SQL directly.
+run SQL directly. [docs/architecture.md](docs/architecture.md) has the longer map.
 
 `AGENTS.md` holds the deeper architectural rules (autosave race handling, the
 dual tag store, the launch gate). Please skim it before touching `Data/` or
@@ -65,16 +67,17 @@ dual tag store, the launch gate). Please skim it before touching `Data/` or
 ## Tests
 
 - We use **Swift Testing** (`@Suite`, `@Test`, `#expect`) — please don't add XCTest.
-- Prefer putting new logic in `OmegaJournalCore` so it can be tested without UI.
-- **Critical:** tests must never open your real journal. A suite that may reach
-  `DatabaseManager.shared` or `JournalViewModel()` calls `TestSharedEnvironment.pin()`
-  first, which points `OMEGA_JOURNAL_TEST_DATABASE_PATH` and
-  `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH` at a temporary folder for the run. A test that
-  counts rows builds its own `DatabaseManager(databasePath:attachmentsPath:)` (see
-  `Tests/OmegaJournalTests/ArchiveTrashLifecycleTests.swift`). Database suites use
-  `.serialized`.
+- Prefer putting new logic in `OmegaJournalCore` so it can be tested without UI; its
+  tests go in `Tests/OmegaJournalCoreTests`.
+- **Tests never open your real journal.** Inside a test run the app points
+  `OMEGA_JOURNAL_TEST_DATABASE_PATH` and `OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH` at a
+  throwaway folder before anything opens the database (`TestRunnerIsolation`), so you don't
+  need any setup for that. A test that counts rows or checks settings uses its own journal:
+  `withTestJournal { journal in … }` or `TestJournal` (see
+  `Tests/OmegaJournalTests/Support/TestJournal.swift`). Database suites use `.serialized`.
 - Don't sleep for a fixed time to wait for autosave: use `TestWait.until { … }` or
-  `TestWait.pendingAutosave(vm)` with `TestWait.settled(_:)`.
+  `TestWait.pendingAutosave(vm)` with `TestWait.settled(_:)`. SwiftLint rejects
+  `Task.sleep(nanoseconds:)` in tests.
 - Changing the schema? Add the version to `scripts/make_migration_fixtures.py`, run it,
   and commit the new fixture. CI checks they match.
 - Bug fixes should come with a test that fails before the fix.
