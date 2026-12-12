@@ -193,6 +193,56 @@ struct EditorSessionTests {
         vm.stopEditing()
         #expect(vm.db.fetchEntry(id: kept.id)?.isTrashed == true)
     }
+
+    // MARK: Step 4 — createEntry(opensEditor:)
+
+    @Test("createEntry(opensEditor: false) stores the entry and leaves the editor, its draft and the selection alone")
+    func createWithoutEditor() throws {
+        let (vm, root) = try Self.makeVM()
+        defer { Self.tearDown(vm, root) }
+        let draft = vm.createEntry()
+        vm.isZenMode = true
+        let quiet = vm.createEntry(body: "background", opensEditor: false)
+        #expect(vm.db.fetchEntry(id: quiet.id)?.body == "background")
+        #expect(vm.entry(id: quiet.id) != nil)
+        #expect(vm.editingEntryId == draft.id && vm.newDraftId == draft.id)
+        #expect(vm.selectedEntryId == draft.id && vm.isZenMode)
+        #expect(vm.db.fetchEntry(id: draft.id) != nil, "the untouched draft was not discarded")
+    }
+
+    @Test("draining quick captures keeps the open editor, its blank draft, its auto context and Zen")
+    func quickCaptureDrainKeepsEditor() throws {
+        QuickCaptureInbox.removeAll()
+        defer { QuickCaptureInbox.removeAll() }
+        let (vm, root) = try Self.makeVM()
+        defer { Self.tearDown(vm, root) }
+        let draft = vm.createEntry()
+        vm.noteAutomaticContext(onDraft: draft.id, body: "<!-- omega: place=Home -->")
+        vm.isZenMode = true
+        QuickCaptureInbox.submit(QuickCaptureItem(body: "captured from the menu bar", mood: .good, tags: []))
+        let created = vm.drainQuickCaptureInbox()
+        #expect(created.count == 1)
+        #expect(vm.editingEntryId == draft.id && vm.newDraftId == draft.id && vm.isZenMode)
+        #expect(vm.autoContextDraft?.id == draft.id)
+        #expect(vm.selectedEntryId == draft.id)
+        // Done still discards the untouched draft afterwards.
+        vm.stopEditing()
+        #expect(vm.db.fetchEntry(id: draft.id) == nil)
+        #expect(vm.db.fetchEntry(id: created[0].id)?.mood == .good)
+    }
+
+    @Test("draining with no editor open selects the last capture and opens nothing")
+    func quickCaptureDrainWithoutEditor() throws {
+        QuickCaptureInbox.removeAll()
+        defer { QuickCaptureInbox.removeAll() }
+        let (vm, root) = try Self.makeVM()
+        defer { Self.tearDown(vm, root) }
+        QuickCaptureInbox.submit(QuickCaptureItem(body: "one", mood: .neutral, tags: []))
+        QuickCaptureInbox.submit(QuickCaptureItem(body: "two", mood: .neutral, tags: []))
+        let created = vm.drainQuickCaptureInbox()
+        #expect(created.count == 2)
+        #expect(vm.editingEntryId == nil && vm.selectedEntryId == created.last?.id)
+    }
 }
 
 extension SaveStatus {

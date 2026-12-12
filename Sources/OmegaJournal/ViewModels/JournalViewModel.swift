@@ -644,12 +644,16 @@ final class JournalViewModel {
 
     // MARK: - Creating entries
 
+    /// Creates and stores an entry. With `opensEditor` (the default) it is
+    /// selected and opened in the editor, discarding an untouched blank
+    /// draft the editor had open; without, the open editor, its draft and
+    /// the selection are left exactly as they are (quick-capture drain).
     @discardableResult
     func createEntry(title: String = "", body: String = "", tags: [String] = [], mood: Mood = .neutral,
-                     journalId: String? = nil, isHidden: Bool = false) -> JournalEntry {
+                     journalId: String? = nil, isHidden: Bool = false, opensEditor: Bool = true) -> JournalEntry {
         flushPendingSave()
         // A new editor opening over an untouched blank draft discards it.
-        discardUntouchedDraft()
+        if opensEditor { discardUntouchedDraft() }
         var entry = JournalEntry.new()
         entry.journalId = journalId ?? newEntryJournalId
         entry.title = title
@@ -660,8 +664,10 @@ final class JournalViewModel {
         _ = attemptSnapshotWrite(entry)
         updateSaveStateAfterWrite()
         insertCreated(entry)
-        selectedEntryId = entry.id
-        editor.open(entry.id, asNewDraft: EditorSession.isBlank(entry))
+        if opensEditor {
+            selectedEntryId = entry.id
+            editor.open(entry.id, asNewDraft: EditorSession.isBlank(entry))
+        }
         refreshTagCounts()
         return entry
     }
@@ -848,39 +854,31 @@ final class JournalViewModel {
         tagRewriteGeneration &+= 1
     }
 
-    /// Saves every capture queued by the menu-bar popover. The user's current
-    /// edit session is flushed first and resumed afterwards.
+    /// Saves every capture queued by the menu-bar popover. The captures are
+    /// created without opening an editor, so an open editor (its entry, its
+    /// blank draft, Zen) simply stays open; its pending edit is flushed first.
     @discardableResult
     func drainQuickCaptureInbox() -> [JournalEntry] {
         let items = QuickCaptureInbox.drain()
         guard !items.isEmpty else { return [] }
-        let resumeId = editingEntryId
-        let resumeDraft = newDraftId
-        let resumeZen = isZenMode
         flushPendingSave()
-        // The open editor is resumed below, so the captures' createEntry must
-        // not treat it as an abandoned blank draft and discard it.
-        editor.close(.leftScope)
         var created: [JournalEntry] = []
         for item in items {
             guard let body = QuickCapture.normalized(item.body) else { continue }
             // One write, mood included (it used to be a second, unchecked save).
-            let entry = createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags,
-                                    mood: item.mood)
-            // createEntry opened an editor on the capture; close it without
-            // touching the resumed entry's state.
-            editor.close(.leftScope)
-            created.append(entry)
+            created.append(createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags,
+                                       mood: item.mood, opensEditor: false))
         }
-        saveState = currentFailureState ?? .idle
+        let settled = currentFailureState ?? .idle
+        if saveState != settled { saveState = settled }
         refreshTagCounts()
         GoalManager.shared.loadGoals()
-        if let resumeId, let previous = entry(id: resumeId), !previous.isTrashed {
-            startEditing(previous)
-            if resumeDraft == resumeId { newDraftId = resumeDraft }
-            if resumeZen && editingEntryId == resumeId { isZenMode = true }
-        } else if let last = created.last {
-            selectedEntryId = last.id
+        if let editing = editingEntryId, let current = entry(id: editing), !current.isTrashed {
+            // The open editor keeps going (entry, draft markers, Zen untouched).
+            selectedEntryId = current.id
+        } else {
+            if editingEntryId != nil { editor.close(.leftScope) }
+            if let last = created.last { selectedEntryId = last.id }
         }
         if !created.isEmpty {
             showToast(created.count == 1 ? "Saved quick capture" : "Saved \(created.count) quick captures")
