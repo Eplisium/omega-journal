@@ -55,7 +55,7 @@ struct OrganizationDBTests {
         #expect(vm.db.fetchAllEntries(scope: .active, journalId: work.id).map(\.id) == [w.id])
         #expect(vm.db.entryCount(scope: .active, journalId: work.id) == 1)
         #expect(vm.db.tagsWithCounts(journalId: work.id).map(\.tag).contains("workonly") && !vm.db.tagsWithCounts(journalId: work.id).map(\.tag).contains("homeonly"))
-        #expect(vm.db.fullTextSearch("ORG", journalId: JournalDefaults.defaultJournalId).allSatisfy { $0.journalId == JournalDefaults.defaultJournalId })
+        #expect(vm.db.ftsRankedIds("ORG", journalId: JournalDefaults.defaultJournalId).allSatisfy { vm.db.fetchEntry(id: $0)?.journalId == JournalDefaults.defaultJournalId })
 
         vm.journals = vm.db.fetchJournals()
         vm.setActiveJournal(work.id)

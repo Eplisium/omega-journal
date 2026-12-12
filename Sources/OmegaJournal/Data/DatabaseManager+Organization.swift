@@ -169,13 +169,6 @@ extension DatabaseManager {
     func allTagNames() -> [String] {
         query("SELECT name FROM tags;", context: "allTagNames") { $0.optionalText(0) } ?? []
     }
-
-    // MARK: - Smart-folder / search support
-
-    /// Matching records for the pure matchers. Bodies are decrypted (one fetch).
-    func searchRecords(scope: EntryScope = .active, journalId: String? = nil) -> [SearchQuery.Record] {
-        fetchAllEntries(scope: scope, journalId: journalId).map(\.searchRecord)
-    }
 }
 
 extension JournalEntry {

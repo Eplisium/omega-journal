@@ -62,22 +62,6 @@ enum ExportManager {
         let dataBase64: String
     }
 
-    /// Decoded attachment payload ready to hand to `DatabaseManager.saveAttachment`.
-    struct DecodedAttachment: Equatable {
-        let filename: String
-        let mimeType: String
-        let data: Data
-    }
-
-    /// Attachments carried by a JSON entry; entries from older files, or with
-    /// undecodable payloads, yield fewer/no attachments rather than failing.
-    static func decodeAttachments(_ entry: JSONEntry) -> [DecodedAttachment] {
-        (entry.attachments ?? []).compactMap { a in
-            guard let data = Data(base64Encoded: a.dataBase64) else { return nil }
-            return DecodedAttachment(filename: a.filename, mimeType: a.mimeType, data: data)
-        }
-    }
-
     /// Bump when the JSON layout changes. v3 = adds isHidden; v4 = adds formatVersion;
     /// v5 = optional per-entry attachments (older files stay importable);
     /// v6 = optional revisions; v7 = optional `archive` section (notebooks,

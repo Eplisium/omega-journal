@@ -87,8 +87,8 @@ struct TagMutationHonestyTests {
         #expect(vm.db.deleteTag("drop"))
         #expect(vm.db.fetchEntry(id: e.id)?.tags == ["keep"])
         #expect(vm.db.fetchTagsForEntry(e.id) == ["keep"])
-        #expect(vm.db.fullTextSearch("drop").isEmpty)
-        #expect(vm.db.fullTextSearch("keep").map(\.id) == [e.id])
+        #expect(vm.db.ftsRankedIds("drop").isEmpty)
+        #expect(vm.db.ftsRankedIds("keep") == [e.id])
         #expect(vm.db.deleteTag("never-existed"))
     }
 

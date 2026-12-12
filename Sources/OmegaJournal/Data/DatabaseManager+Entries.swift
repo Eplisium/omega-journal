@@ -159,21 +159,6 @@ extension DatabaseManager {
         return (result, failed)
     }
 
-    func fullTextSearch(_ query: String, scope: EntryScope = .active, journalId: String? = nil) -> [JournalEntry] {
-        guard let ftsQuery = sanitizeFTSQuery(query) else { return [] }
-        let sql = """
-            SELECT \(Self.entryColumns)
-            FROM entries e
-            INNER JOIN entries_fts f ON e.id = f.entry_id
-            WHERE entries_fts MATCH ? AND \(scopeClause(scope, journalId: journalId))
-            ORDER BY rank;
-        """
-        guard let stmt = prepareRead(sql) else { return [] }
-        bindText(stmt, index: 1, value: ftsQuery)
-        bindJournalFilter(stmt, journalId)
-        return collectEntries(stmt)
-    }
-
     /// Entry ids of FTS hits (title/tags) in rank order, scope-filtered.
     /// Nothing is decrypted: ranking only needs ids.
     func ftsRankedIds(_ query: String, scope: EntryScope = .active, journalId: String? = nil) -> [String] {

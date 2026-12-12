@@ -69,9 +69,9 @@ struct CheckinPersistenceTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let store = CheckinStore(db: db)
         store.setValue(CheckinMetric.energyId, 4)
-        #expect(store.value(CheckinMetric.energyId) == 4 && store.hasTodayCheckin)
+        #expect(store.value(CheckinMetric.energyId) == 4)
         store.setValue(CheckinMetric.energyId, nil)
-        #expect(!store.hasTodayCheckin)
+        #expect(store.value(CheckinMetric.energyId) == nil)
         #expect(store.addHabit(name: "Read"))
         let h = try #require(store.habits.first)
         store.toggleHabit(h.id)

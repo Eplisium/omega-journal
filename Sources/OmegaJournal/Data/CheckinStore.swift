@@ -64,8 +64,6 @@ final class CheckinStore {
 
     func removeMetric(_ id: String) { if db.removeMetric(id: id) { reload() } }
 
-    var hasTodayCheckin: Bool { !(values[Self.todayKey()] ?? [:]).isEmpty }
-
     /// Metrics that exist and have a value on `day` (values of removed metrics don't count).
     func loggedMetricCount(day: String = CheckinStore.todayKey()) -> Int {
         let today = values[day] ?? [:]

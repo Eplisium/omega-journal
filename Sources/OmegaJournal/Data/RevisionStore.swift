@@ -174,10 +174,4 @@ extension DatabaseManager {
             }
         }
     }
-
-    func deleteRevisions(entryId: String) {
-        execChecked("DELETE FROM entry_revisions WHERE entry_id = ?;", context: "Deleting revisions failed") { stmt in
-            bindText(stmt, index: 1, value: entryId)
-        }
-    }
 }

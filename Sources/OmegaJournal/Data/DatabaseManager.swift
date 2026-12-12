@@ -572,7 +572,6 @@ final class DatabaseManager {
         scalarInt(sql, recordFailure: false).map(Int.init) ?? -1
     }
 
-    func setSchemaVersionForTesting(_ v: Int) { _ = setSchemaVersion(v) }
 
     func setAttachmentsDirectoryForTesting(_ path: String) {
         attachmentsDir = path

@@ -112,13 +112,6 @@ extension DatabaseManager {
     }
 
     @discardableResult
-    func archiveHabit(id: String, archived: Bool = true) -> Bool {
-        execChecked("UPDATE habits SET is_archived = ? WHERE id = ?;", context: "Archiving habit failed") { stmt in
-            sqlite3_bind_int(stmt, 1, archived ? 1 : 0); bindText(stmt, index: 2, value: id)
-        }
-    }
-
-    @discardableResult
     func deleteHabit(id: String) -> Bool {
         beginTransaction()
         execChecked("DELETE FROM habit_log WHERE habit_id = ?;", context: "Deleting habit log failed") { bindText($0, index: 1, value: id) }
