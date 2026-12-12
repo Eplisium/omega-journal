@@ -182,11 +182,11 @@ struct SidebarTagsSection: View {
 
 // MARK: Goals card
 
-/// Today's daily goals. Owns its GoalManager read, so progress updates
-/// re-run only this card.
+/// Today's daily goals. Owns its GoalManager read (the window model's
+/// `goals`), so progress updates re-run only this card.
 struct SidebarGoalsCard: View {
     private let theme = ThemeManager.shared
-    private let goals = GoalManager.shared
+    let goals: GoalManager
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {

@@ -17,9 +17,9 @@ extension JournalViewModel {
             var seen = Set<String>()
             all.removeAll { !seen.insert($0.id).inserted }
             let probe = ExportManager.epubEntries(all, scope: scope, includeHidden: true)
-            var includeHidden = BiometricAuth.shared.isAuthenticated
+            var includeHidden = auth.isAuthenticated
             if probe.entries.contains(where: \.isHidden), !includeHidden {
-                includeHidden = await BiometricAuth.shared.authenticate()
+                includeHidden = await auth.authenticate()
             }
             let (entries, omitted) = ExportManager.epubEntries(all, scope: scope, includeHidden: includeHidden)
             guard !entries.isEmpty else {

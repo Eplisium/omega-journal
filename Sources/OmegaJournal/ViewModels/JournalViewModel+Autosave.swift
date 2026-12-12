@@ -83,7 +83,7 @@ extension JournalViewModel {
         flushPendingSave()
         if searchResults != nil { refreshQuery() }
         refreshDerivedAfterSave(before: before, after: storedListEntry(id: snapshot.id) ?? snapshot)
-        GoalManager.shared.loadGoals()
+        goals.loadGoals()
     }
 
     /// Forces any pending debounced save to disk right away, then retries any

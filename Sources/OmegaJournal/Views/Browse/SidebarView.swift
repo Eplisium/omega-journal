@@ -7,7 +7,7 @@ struct SidebarView: View {
     var vm: JournalViewModel
     @Binding var selection: SidebarItem?
     private let theme = ThemeManager.shared
-    private let auth = BiometricAuth.shared
+    private var auth: BiometricAuth { vm.auth }
 
     // Collapsed/expanded state of every section persists across launches.
     @AppStorage(ShellPrefs.sidebarLibraryExpanded) private var libraryExpanded = true
@@ -87,7 +87,7 @@ struct SidebarView: View {
                                            dropTarget: $dropTarget, showTagManager: $showTagManager)
                     }
 
-                    SidebarGoalsCard()
+                    SidebarGoalsCard(goals: vm.goals)
                 }
                 .padding(.horizontal, OmegaTheme.Spacing.ms)
                 .padding(.top, OmegaTheme.Spacing.ms)

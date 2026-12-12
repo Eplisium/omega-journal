@@ -65,7 +65,7 @@ extension JournalViewModel {
     }
 
     var streakSummary: StreakSummary {
-        GoalManager.shared.streakSummary(writingDays: Self.pastWritingDays(writingDays))
+        goals.streakSummary(writingDays: Self.pastWritingDays(writingDays))
     }
     var streakUnit: String { streakSummary.unit }
 

@@ -66,7 +66,7 @@ final class WidgetSnapshotPublisher {
             }
             store = groupStore
         }
-        let snapshot = Self.makeSnapshot(for: vm, goals: GoalManager.shared, now: now)
+        let snapshot = Self.makeSnapshot(for: vm, goals: vm.goals, now: now)
         // Same numbers as last time: skip the disk write and the widget reload.
         if let lastPublished, Self.sameContent(lastPublished, snapshot) { return nil }
         do {

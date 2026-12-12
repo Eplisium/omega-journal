@@ -12,14 +12,14 @@ extension JournalViewModel {
     var hiddenLocked: Bool { !isSessionUnlocked }
 
     /// Whether hidden entries are unlocked for this view model: the
-    /// biometric session, or (debug builds, tests only) a per-VM override so
-    /// tests never flip the process-wide `BiometricAuth.shared` that
+    /// injected biometric session (`auth`), or (debug builds, tests only) a
+    /// per-VM override so tests never flip the process-wide session that
     /// parallel suites share.
     var isSessionUnlocked: Bool {
         #if DEBUG
         if let override = sessionUnlockedOverride { return override }
         #endif
-        return BiometricAuth.shared.isAuthenticated
+        return auth.isAuthenticated
     }
 
     // MARK: - Loading

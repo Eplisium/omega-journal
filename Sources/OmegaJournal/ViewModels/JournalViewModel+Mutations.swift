@@ -116,7 +116,7 @@ extension JournalViewModel {
             reapplyUnsavedSnapshots()
         }
         refreshTagCounts()
-        GoalManager.shared.loadGoals()
+        goals.loadGoals()
         refreshQuery()
         dropDanglingSelectionAndEditor()
     }
@@ -265,7 +265,7 @@ extension JournalViewModel {
         // Unhiding reveals that the entry exists as a normal card — require auth.
         if !newValue && !isSessionUnlocked {
             Task {
-                guard await BiometricAuth.shared.authenticate() else { return }
+                guard await auth.authenticate() else { return }
                 applyHidden(entry, hidden: false)
             }
             return

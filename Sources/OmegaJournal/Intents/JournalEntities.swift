@@ -260,7 +260,7 @@ extension JournalViewModel: IntentJournalSource {
         db.fetchJournals().map { ($0.id, $0.name) }
     }
 
-    var intentHiddenLocked: Bool { !BiometricAuth.shared.isAuthenticated }
+    var intentHiddenLocked: Bool { !auth.isAuthenticated }
 
     /// Locked, or due to lock (background past the timeout / idle past the
     /// idle limit): the lock screen would cover the window on return, so

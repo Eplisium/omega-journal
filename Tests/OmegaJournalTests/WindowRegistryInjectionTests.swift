@@ -63,4 +63,21 @@ struct WindowRegistryInjectionTests {
             #expect(defaulted.auth === BiometricAuth.shared)
         }
     }
+
+    @Test("the model's hidden gate and lock use its injected session, not the app's")
+    func injectedSessionDrivesHiddenGate() {
+        withTestJournal("registry-auth") { journal in
+            let auth = BiometricAuth(forTesting: (), db: journal.db)
+            let vm = JournalViewModel(database: journal.db, auth: auth)
+            let sharedBefore = BiometricAuth.shared.isAuthenticated
+            #expect(vm.hiddenLocked)
+            #expect(vm.intentHiddenLocked)
+            auth.setAuthenticatedForTesting(true)
+            #expect(vm.isSessionUnlocked)
+            #expect(!vm.intentHiddenLocked)
+            vm.lockHiddenEntries()
+            #expect(!auth.isAuthenticated, "locks the injected session")
+            #expect(BiometricAuth.shared.isAuthenticated == sharedBefore, "the app's session is untouched")
+        }
+    }
 }

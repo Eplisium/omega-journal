@@ -114,7 +114,7 @@ final class JournalViewModel {
     @ObservationIgnored var organizationDerivedLocked: Bool?
     @ObservationIgnored var searchDerivedLocked: Bool?
     #if DEBUG
-    /// Test seam for `isSessionUnlocked` (nil = follow BiometricAuth.shared).
+    /// Test seam for `isSessionUnlocked` (nil = follow the injected `auth`).
     /// Like the real session, a change is only applied by `sessionDidChange()`
     /// (or any refresh); tests call it where the notification would arrive.
     @ObservationIgnored var sessionUnlockedOverride: Bool?
@@ -223,7 +223,7 @@ final class JournalViewModel {
         // (delivered asynchronously on the main queue, after the change).
         // This covers every lock path (idle relock, App Lock, resign-active)
         // without every mutation site needing to remember to do it.
-        BiometricAuth.shared.observeSessionChanges(owner: self) { [weak self] in
+        auth.observeSessionChanges(owner: self) { [weak self] in
             self?.sessionDidChange()
         }
     }
@@ -317,7 +317,7 @@ final class JournalViewModel {
         tagCountsDerivedLocked = hiddenLocked
         allTags = db.tagsWithCounts(includeHidden: isSessionUnlocked, journalId: activeJournalId)
         refreshOrganization()
-        GoalManager.shared.loadGoals()
+        goals.loadGoals()
         refreshQuery()
         dropDanglingSelectionAndEditor()
     }
@@ -749,7 +749,7 @@ final class JournalViewModel {
     @discardableResult
     func revealIfNeeded(_ entry: JournalEntry) async -> Bool {
         if entry.isHidden && !isSessionUnlocked {
-            return await BiometricAuth.shared.authenticate()
+            return await auth.authenticate()
         }
         return true
     }
@@ -763,7 +763,7 @@ final class JournalViewModel {
             stopEditing()
         }
         // Every other window reacts in `sessionDidChange` (`hiddenSessionDidLock`).
-        BiometricAuth.shared.lock()
+        auth.lock()
         showToast("Hidden entries locked")
         // Tag counts must re-derive immediately: the locked sidebar must not
         // advertise tags used on hidden entries (privacy rule in AGENTS.md).
@@ -799,7 +799,7 @@ final class JournalViewModel {
         }
         if entry.isHidden && !isSessionUnlocked {
             Task {
-                guard await BiometricAuth.shared.authenticate() else { return }
+                guard await auth.authenticate() else { return }
                 openEditor(on: entry.id)
             }
             return
@@ -814,7 +814,7 @@ final class JournalViewModel {
             flushPendingSave()
             if discardUntouchedDraft() {
                 refreshTagCounts()
-                GoalManager.shared.loadGoals()
+                goals.loadGoals()
             }
         }
         editor.open(id)
@@ -837,7 +837,7 @@ final class JournalViewModel {
         // (and retryable) after the editor closes.
         editor.close(.done)
         refreshTagCounts()
-        GoalManager.shared.loadGoals()
+        goals.loadGoals()
     }
 
     // MARK: Blank drafts (rules: `EditorSession`)
@@ -901,7 +901,7 @@ final class JournalViewModel {
         let settled = currentFailureState ?? .idle
         if saveState != settled { saveState = settled }
         refreshTagCounts()
-        GoalManager.shared.loadGoals()
+        goals.loadGoals()
         if let editing = editingEntryId, let current = entry(id: editing), !current.isTrashed {
             // The open editor keeps going (entry, draft markers, Zen untouched).
             selectedEntryId = current.id
