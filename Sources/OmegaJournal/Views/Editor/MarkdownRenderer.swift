@@ -71,10 +71,12 @@ nonisolated enum MarkdownRenderer {
         var run = AttributedString()
         var runHasContent = false
         var runStart = 0
+        /// Kind of the last block appended to the run (nil at a run start).
+        var lastKind: BlockKind?
 
         func flush() {
             if runHasContent { segments.append(.text(id: runStart, run)) }
-            run = AttributedString(); runHasContent = false
+            run = AttributedString(); runHasContent = false; lastKind = nil
         }
 
         for parsed in MarkdownLogic.parseBlocks(markdown) {
@@ -90,13 +92,56 @@ nonisolated enum MarkdownRenderer {
                                        alignments: alignments,
                                        rows: rows.map { $0.map { cell($0, bold: false) } }))
             } else {
-                if runHasContent { run.append(AttributedString("\n")) } else { runStart = item.line }
+                let kind = BlockKind(item.block)
+                if runHasContent {
+                    run.append(AttributedString("\n"))
+                    // Differing adjacent blocks (heading → paragraph, paragraph → list, code
+                    // edges…) get a short spacer line, unless the author typed a blank.
+                    if let lastKind, lastKind != .blank, kind != .blank, lastKind != kind {
+                        run.append(blockSpacer(style: style))
+                    }
+                } else {
+                    runStart = item.line
+                }
                 run.append(renderBlock(item, style: style))
                 runHasContent = true
+                lastKind = kind
             }
         }
         flush()
         return segments
+    }
+
+    // MARK: Block spacing
+
+    /// What counts as "the same kind" for spacing: list items of any flavour
+    /// stay tight together, as do consecutive lines of one paragraph or quote.
+    enum BlockKind: Equatable {
+        case blank, heading, paragraph, quote, list, code, rule, table
+
+        init(_ block: MarkdownBlockItem.Block) {
+            switch block {
+            case .blank: self = .blank
+            case .heading: self = .heading
+            case .paragraph: self = .paragraph
+            case .quote: self = .quote
+            case .bullet, .ordered, .task: self = .list
+            case .codeFence: self = .code
+            case .rule: self = .rule
+            case .table: self = .table
+            }
+        }
+    }
+
+    /// Height of the spacer line, as a fraction of the 16 pt body size.
+    static let blockSpacerScale: CGFloat = 0.4
+
+    /// An empty line in a small font: extra space between blocks while the run
+    /// stays one selectable Text.
+    static func blockSpacer(style: MarkdownRenderStyle) -> AttributedString {
+        var spacer = AttributedString("\n")
+        spacer.font = .system(size: 16 * blockSpacerScale * style.textScale)
+        return spacer
     }
 
     // MARK: Blocks
