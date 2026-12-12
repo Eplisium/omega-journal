@@ -28,8 +28,7 @@ struct EntryListView: View {
     /// (scope pill + subtitle) — it used to replace "All Entries" only, so a
     /// notebook looked like a destination there and was invisible elsewhere.
     var collectionTitle: String {
-        if case .smartFolder(let id) = selection { return vm.smartFolder(id: id)?.name ?? "Smart Folder" }
-        return selection?.title ?? "All Entries"
+        selection.map(vm.sidebarTitle(for:)) ?? "All Entries"
     }
 
     var collectionSubtitle: String {
@@ -41,11 +40,8 @@ struct EntryListView: View {
 
     /// How a no-results state may widen the search for this destination.
     static func recoveryContext(for selection: SidebarItem?) -> (isLibraryRoot: Bool, canWidenToLibrary: Bool) {
-        switch selection {
-        case .all, nil: (true, true)
-        case .favorites, .thisWeek, .mood, .tag, .smartFolder: (false, true)
-        case .archive, .hidden, .trash, .today, .calendar, .map, .insights, .onThisDay: (false, false)
-        }
+        guard let row = selection?.descriptor else { return (true, true) }
+        return (row.isLibraryRoot, row.canWidenToLibrary)
     }
 
     var recoveryState: ShellListRecovery.EmptyState? {
@@ -112,25 +108,7 @@ struct EntryListView: View {
     /// `body` computes it ONCE and passes the result down; don't call it from subviews.
     var displayed: [JournalEntry] {
         Self.displayedEvaluations += 1
-        let base: [JournalEntry]
-        switch selection {
-        case .favorites: base = vm.libraryEntries.filter(\.isFavorite)
-        case .thisWeek:
-            base = vm.libraryEntries.filter { JournalViewModel.isInThisWeekWindow($0.createdAt) }
-        case .mood(let m): base = vm.libraryEntries.filter { $0.mood == m }
-        case .tag(let t): base = EntryFilter.entries(vm.libraryEntries, taggedWith: t, hiddenLocked: vm.hiddenLocked)
-        case .smartFolder(let id):
-            base = vm.smartFolder(id: id).map { vm.smartFolderEntries($0, from: vm.libraryEntries) } ?? []
-        // Same privacy-scoped source as the sidebar badge and Today/On This Day surfaces.
-        case .onThisDay: base = vm.reflectiveOnThisDay
-        case .archive: base = vm.entriesMatchingCurrentSearch(in: vm.archivedEntries)
-        case .hidden: base = vm.entriesMatchingCurrentSearch(in: vm.hiddenEntries)
-        case .trash: base = vm.entriesMatchingCurrentSearch(in: vm.trashedEntries)
-        default: base = vm.libraryEntries
-        }
-        guard vm.filter.isActive else { return base }
-        let locked = vm.hiddenLocked
-        return base.filter { vm.filter.matches($0, hiddenLocked: locked) }
+        return vm.displayedEntries(for: selection)
     }
 
     var isSearchingCurrentCollection: Bool {
@@ -140,12 +118,7 @@ struct EntryListView: View {
     var isTrash: Bool { selection == .trash }
 
     var bulkStorage: BulkEntryStorage {
-        switch selection {
-        case .archive: .archive
-        case .hidden: .hidden
-        case .trash: .trash
-        default: .library
-        }
+        selection?.descriptor.bulkStorage ?? .library
     }
 
     var bulkActions: [BulkEntryAction] {
@@ -505,25 +478,12 @@ struct EntryListView: View {
 
     var emptyTitle: String {
         if let recovery = recoveryState { return recovery.title }
-        switch selection {
-        case .trash: return "Trash is empty"
-        case .archive: return "Nothing archived"
-        case .hidden: return "No hidden entries"
-        case .favorites: return "No favorites yet"
-        case .onThisDay: return "Nothing from this day"
-        default: return "No entries yet"
-        }
+        return selection?.descriptor.emptyTitle ?? SidebarItem.defaultEmptyTitle
     }
 
     var emptySubtitle: String {
         if let recovery = recoveryState { return recovery.subtitle }
-        switch selection {
-        case .trash: return "Deleted entries appear here for \(DatabaseManager.trashRetentionDays) days."
-        case .archive: return "Archived entries are hidden from your main list."
-        case .hidden: return "Hide entries from the context menu or read view toolbar."
-        case .favorites: return "Star an entry to keep it close."
-        default: return "Start writing — your thoughts belong somewhere."
-        }
+        return selection?.descriptor.emptySubtitle ?? SidebarItem.defaultEmptySubtitle
     }
 }
 

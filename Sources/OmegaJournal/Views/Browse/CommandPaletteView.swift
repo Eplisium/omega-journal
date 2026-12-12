@@ -195,8 +195,7 @@ struct CommandPaletteView: View {
         }
 
         // Navigation
-        let destinations: [SidebarItem] = [.today, .all, .favorites, .thisWeek, .calendar, .map, .insights, .onThisDay, .archive, .hidden, .trash]
-        for dest in destinations {
+        for dest in SidebarItem.paletteDestinations {
             list.append(Command(title: "Go to \(dest.title)", subtitle: "Navigate", icon: dest.icon, group: "Navigate") {
                 selection = dest
                 vm.selectedEntryId = nil

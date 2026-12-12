@@ -45,20 +45,15 @@ struct SidebarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     section("Today") {
-                        row(.today)
+                        ForEach(SidebarItem.Section.today.items, id: \.self) { row($0) }
                     }
 
                     disclosureSection("Library", isExpanded: $libraryExpanded) {
-                        row(.all, badge: vm.entries.count)
-                        row(.favorites, badge: vm.favoriteCount)
-                        row(.thisWeek, badge: vm.entriesThisWeek)
+                        ForEach(SidebarItem.Section.library.items, id: \.self) { row($0) }
                     }
 
                     disclosureSection("Reflect", isExpanded: $reflectExpanded) {
-                        row(.calendar)
-                        row(.map)
-                        row(.insights)
-                        row(.onThisDay, badge: vm.reflectiveOnThisDay.count)
+                        ForEach(SidebarItem.Section.reflect.items, id: \.self) { row($0) }
                     }
 
                     if !vm.smartFolders.filter(\.isPinned).isEmpty { pinnedSection }
@@ -70,18 +65,19 @@ struct SidebarView: View {
                     // Storage sits above the open-ended lists so Archive / Hidden /
                     // Trash never get pushed below the fold by a long tag list.
                     disclosureSection("Storage", isExpanded: $storageExpanded) {
-                        row(.archive, badge: vm.archivedEntries.count, dropTargetId: "archive") { ids in
+                        // Storage rows carry extras (drop target, tip), so they are
+                        // listed by hand; `keyboardOrder` reads the same table group.
+                        row(.archive, dropTargetId: "archive") { ids in
                             vm.dropEntriesOnArchive(ids: ids)
                         }
-                        row(.hidden, badge: vm.hiddenCount)
+                        row(.hidden)
                             .w2ShellTip(W2ShellHiddenEntriesTip(), arrowEdge: .leading)
-                        row(.trash, badge: vm.trashedEntries.count)
+                        row(.trash)
                     }
 
                     disclosureSection("Moods", isExpanded: $moodsExpanded) {
                         ForEach(Mood.allCases) { mood in
-                            let count = vm.moodCounts[mood] ?? 0
-                            if count > 0 { row(.mood(mood), badge: count) }
+                            if (vm.sidebarBadge(for: .mood(mood)) ?? 0) > 0 { row(.mood(mood)) }
                         }
                     }
 
@@ -164,13 +160,14 @@ struct SidebarView: View {
     private var keyboardOrder: [SidebarItem] {
         typealias G = ShellSidebarKeyboard.Group<SidebarItem>
         var groups: [G] = [
-            G([.today]),
-            G([.all, .favorites, .thisWeek], isExpanded: libraryExpanded),
-            G([.calendar, .map, .insights, .onThisDay], isExpanded: reflectExpanded),
+            G(SidebarItem.Section.today.items),
+            G(SidebarItem.Section.library.items, isExpanded: libraryExpanded),
+            G(SidebarItem.Section.reflect.items, isExpanded: reflectExpanded),
             G(vm.smartFolders.filter(\.isPinned).map { .smartFolder($0.id) }),
             G(vm.smartFolders.filter { !$0.isPinned }.map { .smartFolder($0.id) }, isExpanded: smartExpanded),
-            G([.archive, .hidden, .trash], isExpanded: storageExpanded),
-            G(Mood.allCases.filter { (vm.moodCounts[$0] ?? 0) > 0 }.map { .mood($0) }, isExpanded: moodsExpanded),
+            G(SidebarItem.Section.storage.items, isExpanded: storageExpanded),
+            G(Mood.allCases.map { SidebarItem.mood($0) }.filter { (vm.sidebarBadge(for: $0) ?? 0) > 0 },
+              isExpanded: moodsExpanded),
         ]
         if !vm.tagTree.isEmpty {
             let visible = SidebarTagsSection.visibleNodes(
@@ -191,10 +188,7 @@ struct SidebarView: View {
         return .handled
     }
 
-    private func typeSelectTitle(_ item: SidebarItem) -> String {
-        if case .smartFolder(let id) = item { return vm.smartFolder(id: id)?.name ?? item.title }
-        return item.title
-    }
+    private func typeSelectTitle(_ item: SidebarItem) -> String { vm.sidebarTitle(for: item) }
 
     private func typeSelect(_ text: String) -> KeyPress.Result {
         let order = keyboardOrder
@@ -270,7 +264,7 @@ struct SidebarView: View {
     private var pinnedSection: some View {
         section("Pinned") {
             ForEach(vm.smartFolders.filter(\.isPinned)) { folder in
-                row(.smartFolder(folder.id), badge: vm.smartFolderCounts[folder.id] ?? 0)
+                row(.smartFolder(folder.id))
                     .contextMenu { folderMenu(folder) }
             }
         }
@@ -298,7 +292,7 @@ struct SidebarView: View {
                     .padding(.horizontal, OmegaTheme.Spacing.s).padding(.vertical, OmegaTheme.Spacing.xs)
             }
             ForEach(vm.smartFolders.filter { !$0.isPinned }) { folder in
-                row(.smartFolder(folder.id), badge: vm.smartFolderCounts[folder.id] ?? 0)
+                row(.smartFolder(folder.id))
                     .contextMenu { folderMenu(folder) }
             }
         }
@@ -360,14 +354,12 @@ struct SidebarView: View {
         SidebarSectionAddButton(label: label, icon: icon, action: action)
     }
 
-    private func row(_ item: SidebarItem, badge: Int? = nil, dropTargetId: String? = nil,
+    /// A destination row: title, icon and badge come from the destination
+    /// table (`SidebarItem.descriptor`, `vm.sidebarBadge(for:)`).
+    private func row(_ item: SidebarItem, dropTargetId: String? = nil,
                      onDrop: (([String]) -> Void)? = nil) -> some View {
-        let title: String = {
-            if case .smartFolder(let id) = item { return vm.smartFolder(id: id)?.name ?? "Smart Folder" }
-            return item.title
-        }()
         let base = SidebarRowButton(
-            title: title, icon: item.icon, dot: nil, badge: badge, indent: 0,
+            title: vm.sidebarTitle(for: item), icon: item.icon, dot: nil, badge: vm.sidebarBadge(for: item), indent: 0,
             isSelected: selection == item, tint: tint(for: item), theme: theme,
             isDropTarget: dropTargetId != nil && dropTarget == dropTargetId
         ) {

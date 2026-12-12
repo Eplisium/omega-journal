@@ -115,10 +115,9 @@ final class W2ShellWindowCommands {
             if vm.showCommandPalette { W2ShellTips.commandPaletteUsed() }
         case .zenMode:
             if vm.editingEntryId != nil { vm.isZenMode.toggle() }
-        case .showToday: select(.today)
-        case .showJournal: select(.all)
-        case .showCalendar: select(.calendar)
-        case .showInsights: select(.insights)
+        case .showToday, .showJournal, .showCalendar, .showInsights:
+            // The destination table names the place each View-menu command shows.
+            if let item = SidebarItem.destination(for: id) { select(item) }
         case .lockHiddenEntries:
             W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()
         case .formatBold, .formatItalic, .formatStrikethrough, .formatCode,
