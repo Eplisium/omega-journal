@@ -253,7 +253,7 @@ struct EditorView: View {
 
     /// Words written today in OTHER entries (the goal counts entries created today, like the Today view).
     private func loadGoalBaseline() {
-        let total = vm.db.wordCountSum(since: Calendar.current.startOfDay(for: Date()))
+        let total = vm.db.wordCountSum(since: Calendar.current.startOfDay(for: Date()), includeHidden: BiometricAuth.shared.isAuthenticated)
         otherWordsToday = max(0, total - (entryCountsTowardToday ? entry.wordCount : 0))
     }
 

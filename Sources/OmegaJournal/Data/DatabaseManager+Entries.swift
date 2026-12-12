@@ -753,9 +753,9 @@ extension DatabaseManager {
 
     /// Entry count since a timestamp — used by goal tracking. Ends at `until`
     /// (default: end of today) and skips hidden entries unless
-    /// `includeHidden` (default: the current biometric session).
-    func entryCount(since: Date, until: Date? = nil,
-                    includeHidden: Bool = BiometricAuth.shared.isAuthenticated) -> Int {
+    /// `includeHidden`. Callers pass the lock state explicitly: the data
+    /// layer never reads the biometric session itself.
+    func entryCount(since: Date, until: Date? = nil, includeHidden: Bool) -> Int {
         goalAggregate("SELECT COUNT(*) FROM entries WHERE \(goalWindowClause(includeHidden: includeHidden));",
                       since: since, until: until ?? Self.endOfToday())
     }
@@ -763,8 +763,7 @@ extension DatabaseManager {
     /// Sum of word counts since a timestamp — used by goal tracking and the
     /// editor goal ring. Reads the stored `word_count` column so no body text
     /// is loaded. Same window and hidden-entry rule as `entryCount(since:)`.
-    func wordCountSum(since: Date, until: Date? = nil,
-                      includeHidden: Bool = BiometricAuth.shared.isAuthenticated) -> Int {
+    func wordCountSum(since: Date, until: Date? = nil, includeHidden: Bool) -> Int {
         goalAggregate("SELECT COALESCE(SUM(word_count), 0) FROM entries WHERE \(goalWindowClause(includeHidden: includeHidden));",
                       since: since, until: until ?? Self.endOfToday())
     }

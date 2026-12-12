@@ -221,9 +221,9 @@ struct DataHardeningGoalTests {
         #expect(goals.goals.first { $0.type == .dailyEntries }?.current == 1)
         #expect(goals.goals.first { $0.type == .weeklyEntries }?.current == 1)
         // The editor goal ring's call (default arguments) is session-aware too.
-        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date())) == 7)
+        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date()), includeHidden: BiometricAuth.shared.isAuthenticated) == 7)
         BiometricAuth.shared.setAuthenticatedForTesting(true)
-        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date())) == 407)
+        #expect(db.wordCountSum(since: Calendar.current.startOfDay(for: Date()), includeHidden: BiometricAuth.shared.isAuthenticated) == 407)
         auth.setAuthenticatedForTesting(true)
         #expect(GoalManager(db: db, auth: auth).goals.first { $0.type == .dailyWords }?.current == 407)
     }
