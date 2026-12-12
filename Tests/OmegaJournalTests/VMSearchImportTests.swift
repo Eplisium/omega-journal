@@ -90,10 +90,14 @@ struct VMSearchImportTests {
     @Test("sort order and filter persist across view models")
     func persistedViewState() throws {
         try Self.isolate()
-        let vm = JournalViewModel()
+        // A private journal shared by both models: the shared test database
+        // never keeps a title sort or a favorites-only filter for later suites.
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let vm = JournalViewModel(database: db)
         vm.setSortOrder(.titleAsc)
         vm.filter.favoritesOnly = true
-        let vm2 = JournalViewModel()
+        let vm2 = JournalViewModel(database: db)
         #expect(vm2.sortOrder == .titleAsc)
         #expect(vm2.filter.favoritesOnly)
     }
