@@ -96,16 +96,6 @@ struct CalendarView: View {
     /// and grows past the bottom of the window on long entries.
     @State private var workspaceSize: CGSize = .zero
 
-    private var privacyInclusionBinding: Binding<Bool> {
-        Binding(
-            get: { vm.analyticsVisibility == .includePrivate },
-            set: { includePrivate in
-                guard biometricAuth.isAuthenticated else { return }
-                vm.analyticsVisibility = includePrivate ? .includePrivate : .visibleOnly
-            }
-        )
-    }
-
     var body: some View {
         let snap = snapshot
         return VStack(spacing: 0) {
@@ -233,15 +223,9 @@ struct CalendarView: View {
     }
 
     private func reflectiveScopeControl(_ snap: CalendarMonthSnapshot) -> some View {
-        ReflectionScopeBar(
-            visibility: vm.effectiveAnalyticsVisibility,
-            excludedCount: snap.excludedPrivateCount,
-            scopeNoun: monthTitle,
-            isAuthenticated: biometricAuth.isAuthenticated,
-            includePrivate: privacyInclusionBinding,
-            onUnlock: requestPrivateInclusion,
-            surfaceName: "Calendar"
-        )
+        ReflectiveScopeControl(vm: vm, visibility: vm.effectiveAnalyticsVisibility,
+                               excludedCount: snap.excludedPrivateCount, scopeNoun: monthTitle,
+                               surfaceName: "Calendar")
     }
 
     // MARK: - Summary
@@ -383,13 +367,6 @@ struct CalendarView: View {
     }
 
     // MARK: - Actions and helpers
-
-    private func requestPrivateInclusion() {
-        Task { @MainActor in
-            guard await biometricAuth.authenticate() else { return }
-            vm.analyticsVisibility = .includePrivate
-        }
-    }
 
     private func openEntry(_ entry: JournalEntry) {
         Task { @MainActor in

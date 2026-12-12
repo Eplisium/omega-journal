@@ -144,23 +144,12 @@ struct InsightsWorkspaceContent: View {
 
     private var scopeSection: some View {
         let _ = probe?.hit(.scope)
-        return ReflectionScopeBar(
+        return ReflectiveScopeControl(
+            vm: vm,
             visibility: data.visibility,
             excludedCount: data.excludedPrivateCount,
             scopeNoun: data.period == .allTime ? "your journal" : "this period",
-            isAuthenticated: biometricAuth.isAuthenticated,
-            includePrivate: privateInclusionBinding,
-            onUnlock: requestPrivateInclusion,
             surfaceName: "Insights"
-        )
-    }
-
-    private var privateInclusionBinding: Binding<Bool> {
-        Binding(
-            get: { [vm] in vm.analyticsVisibility == .includePrivate },
-            set: { [vm] includePrivate in
-                vm.analyticsVisibility = includePrivate ? .includePrivate : .visibleOnly
-            }
         )
     }
 
@@ -227,15 +216,8 @@ struct InsightsWorkspaceContent: View {
             if biometricAuth.isAuthenticated {
                 vm.analyticsVisibility = .includePrivate
             } else {
-                requestPrivateInclusion()
+                ReflectiveScopeControl.requestInclusion(vm: vm, auth: biometricAuth)
             }
-        }
-    }
-
-    private func requestPrivateInclusion() {
-        Task { @MainActor in
-            guard await biometricAuth.authenticate() else { return }
-            vm.analyticsVisibility = .includePrivate
         }
     }
 }
