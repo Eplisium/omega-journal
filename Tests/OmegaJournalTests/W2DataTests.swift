@@ -448,8 +448,8 @@ struct W2DataArchiveTests {
         #expect(r.added == 1 && r.skipped == ["broken.md"])
         #expect(vm.importMarkdownFiles([ok], toast: false).duplicates == 1)
         // Guard: markdown saves happen inside one transaction.
-        let source = try DataHardeningTempFileTests.packageSource("Sources/OmegaJournal/Data/W2DataImport.swift")
-        let body = try #require(DataHardeningTempFileTests.functionBody(source, "func importMarkdownFiles("))
+        let source = try DataHardeningTempFileTests.packageSource("Sources/OmegaJournal/Data/ImportPipeline.swift")
+        let body = try #require(DataHardeningTempFileTests.functionBody(source, "static func run("))
         #expect(body.contains("db.inTransaction"))
     }
 }

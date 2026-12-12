@@ -607,7 +607,7 @@ struct DataHardeningTempFileTests {
         #expect(vm.importJSON(data: json) == 0)   // ids are never overwritten
         // Guard: the decrypted export (every body, hidden ones too) must not be
         // staged as a plaintext file a crash would leave in the temp folder.
-        let source = try Self.packageSource("Sources/OmegaJournal/Data/ImportService.swift")
+        let source = try Self.packageSource("Sources/OmegaJournal/ViewModels/JournalViewModel+Import.swift")
         let body = try #require(Self.functionBody(source, "func importEncryptedExport("))
         #expect(!body.contains("temporaryDirectory") && !body.contains(".write(to:"))
     }
