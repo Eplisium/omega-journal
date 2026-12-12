@@ -739,8 +739,7 @@ extension DatabaseManager {
     /// Start of tomorrow: goal windows end here, so an entry dated later
     /// (planned from the Calendar) never counts as written.
     static func endOfToday(now: Date = Date(), calendar: Calendar = .current) -> Date {
-        let start = calendar.startOfDay(for: now)
-        return calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(24 * 3600)
+        DayStep.dayInterval(containing: now, calendar: calendar).end
     }
 
     /// WHERE clause shared by the goal aggregates: live, unarchived entries
