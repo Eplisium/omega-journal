@@ -17,7 +17,7 @@ public struct StampField: Equatable, Sendable {
 
 public enum StampComment {
     /// Optional blank-line separator, the comment, then only whitespace to the end.
-    static let tailRegex = try! NSRegularExpression(pattern: #"(?:\r?\n\r?\n)?<!--\s*stamp:\s*([^>]*?)\s*-->\s*$"#)
+    static let tailRegex = try? NSRegularExpression(pattern: #"(?:\r?\n\r?\n)?<!--\s*stamp:\s*([^>]*?)\s*-->\s*$"#)
 
     /// Characters kept as-is in a `loc`/`wx` value; everything else is percent-encoded
     /// (`;`, `=`, `-` and `>` can never break the comment).
@@ -36,7 +36,7 @@ public enum StampComment {
     /// Splits a trailing stamp comment off `body`: its fields in written order (later
     /// duplicates win when a caller folds them) and the text before it. nil = no stamp.
     public static func split(_ body: String) -> (fields: [StampField], rest: String)? {
-        guard body.contains("<!--") else { return nil }
+        guard body.contains("<!--"), let tailRegex else { return nil }
         let ns = body as NSString
         guard let m = tailRegex.firstMatch(in: body, range: NSRange(location: 0, length: ns.length)) else { return nil }
         var fields: [StampField] = []
