@@ -137,29 +137,48 @@ extension DatabaseManager {
 
     /// Renames `old` AND every `old/…` descendant to live under `new`. If a target tag already exists the
     /// entries are merged into it (junction links de-duplicated). The surviving tag keeps an existing color;
-    /// otherwise it inherits the old one. Returns the number of tags re-pointed.
+    /// otherwise it inherits the old one. Returns the number of tags re-pointed (0 when there was nothing to
+    /// rename), or nil when the rename failed and was rolled back.
     @discardableResult
-    func renameTagTree(from old: String, to newName: String) -> Int {
+    func renameTagTree(from old: String, to newName: String) -> Int? {
         guard let target = TagPath.normalize(newName), target != old else { return 0 }
         // Moving a tag beneath itself would orphan it. Case-insensitive, like
         // `TagPath.renamed` (which picks the affected tags): `work` -> `Work/sub`
         // is beneath itself too. A case-only rename (`work` -> `Work`) is fine.
         let oldKey = old.lowercased(), targetKey = target.lowercased()
         guard !(targetKey + "/").hasPrefix(oldKey + "/") || targetKey == oldKey else { return 0 }
+        let readsBefore = readFailureCount
         let colors = tagColors()
         let affected = allTagNames().filter { TagPath.renamed($0, from: old, to: target) != nil }
+        guard readFailureCount == readsBefore else { return nil }
         guard !affected.isEmpty else { return 0 }
         beginTransaction()
+        var ok = true
         for name in affected {
             guard let dest = TagPath.renamed(name, from: old, to: target) else { continue }
             let inherited = colors[dest] == nil ? colors[name] : nil
-            renameTag(from: name, to: dest, reindex: false)
+            guard renameTag(from: name, to: dest, reindex: false) else { ok = false; break }
+            // A failed color write flags the transaction (checked at the end).
             if let inherited { setTagColor(dest, hex: inherited) }
         }
         // One search-index rebuild for the whole tree, inside the transaction.
-        rebuildFTS()
-        _ = endTransaction()
-        return affected.count
+        if ok { ok = rebuildFTS() }
+        if !ok { flagTransactionFailure() }
+        return endTransaction() && ok ? affected.count : nil
+    }
+
+    /// Deletes `tag` and every `tag/…` descendant from every entry in ONE
+    /// transaction: all of the tree goes, or (false) none of it.
+    @discardableResult
+    func deleteTagTree(_ tag: String) -> Bool {
+        let readsBefore = readFailureCount
+        let names = allTagNames().filter { TagPath.isSameOrDescendant($0, of: tag) }
+        guard readFailureCount == readsBefore else { return false }
+        beginTransaction()
+        var ok = true
+        for name in names where !applyTagDelete(name) { ok = false; break }
+        if !ok { flagTransactionFailure() }
+        return endTransaction() && ok
     }
 
     func allTagNames() -> [String] {
