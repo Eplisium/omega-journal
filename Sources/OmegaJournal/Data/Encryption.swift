@@ -216,17 +216,41 @@ enum JournalCrypto {
 
     // MARK: - Seal / open
 
-    static func encrypt(_ plaintext: Data) throws -> Data {
-        let box = try AES.GCM.seal(plaintext, using: try key())
-        guard let combined = box.combined else {
+    /// The one sealing format: AES-GCM "combined" (nonce + ciphertext + tag),
+    /// no associated data. Every encrypted body, revision, setting,
+    /// attachment and backup uses it; nothing else should call AES.GCM.
+    nonisolated static func seal(_ data: Data, key: SymmetricKey) throws -> Data {
+        guard let combined = try AES.GCM.seal(data, using: key).combined else {
             throw CocoaError(.coderInvalidValue)
         }
         return combined
     }
 
+    /// Opens a value sealed by `seal(_:key:)`.
+    nonisolated static func open(_ data: Data, key: SymmetricKey) throws -> Data {
+        try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: key)
+    }
+
+    /// Re-seals a value from one key to another (portable restore re-key).
+    nonisolated static func reseal(_ data: Data, from source: SymmetricKey, to target: SymmetricKey) throws -> Data {
+        try seal(try open(data, key: source), key: target)
+    }
+
+    /// Every column sealed with the journal key. Drives the portable-restore
+    /// re-key and the "is there encrypted data?" mint guard; add a column here
+    /// and both follow. Settings sealed with the key are marked by
+    /// `DatabaseManager.encryptedSettingPrefix` instead (TEXT, base64).
+    nonisolated static let encryptedColumns: [EncryptedColumn] = [
+        EncryptedColumn(table: "entries", column: "body_enc"),
+        EncryptedColumn(table: "entry_revisions", column: "body_enc"),
+    ]
+
+    static func encrypt(_ plaintext: Data) throws -> Data {
+        try seal(plaintext, key: try key())
+    }
+
     static func decrypt(_ sealed: Data) throws -> Data {
-        let box = try AES.GCM.SealedBox(combined: sealed)
-        return try AES.GCM.open(box, using: try key())
+        try open(sealed, key: try key())
     }
 
     static func encryptString(_ plaintext: String) throws -> Data {
@@ -250,8 +274,7 @@ enum JournalCrypto {
     /// so batch decryption can run it on worker threads (the caller fetches
     /// the key once, on the main actor, through `key()`).
     nonisolated static func decryptString(_ sealed: Data, using key: SymmetricKey) throws -> String {
-        let box = try AES.GCM.SealedBox(combined: sealed)
-        return try utf8String(try AES.GCM.open(box, using: key))
+        try utf8String(try open(sealed, key: key))
     }
 
     // MARK: - Files
@@ -341,4 +364,11 @@ enum JournalCrypto {
     static func decryptBackup(at sealedURL: URL, to plaintextURL: URL) throws {
         try readEncrypted(from: sealedURL).write(to: plaintextURL, options: .atomic)
     }
+}
+
+/// A BLOB column holding values sealed with the journal key (see
+/// `JournalCrypto.encryptedColumns`).
+nonisolated struct EncryptedColumn: Equatable, Sendable {
+    let table: String
+    let column: String
 }

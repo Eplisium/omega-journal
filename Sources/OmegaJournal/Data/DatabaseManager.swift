@@ -312,31 +312,59 @@ final class DatabaseManager {
     /// Fails CLOSED: when the question can't be answered (closed connection,
     /// prepare or step error) the answer is "yes", so a key lookup failure is
     /// never taken as permission to mint a fresh key over encrypted data.
+    ///
+    /// Counts every place the journal key seals data — each column in
+    /// `JournalCrypto.encryptedColumns` (entry bodies AND version history)
+    /// plus `enc1:` settings — not just entry bodies. A journal holding only
+    /// revisions or sealed settings would otherwise look empty, and a fresh
+    /// key would orphan them. This only ever turns a "no" into a "yes", so
+    /// the guard can get stricter, never looser.
     func hasEncryptedRows() -> Bool {
         func unknown() -> Bool {
             OmegaLog.encryption.error("Couldn't check for encrypted entries; assuming they exist")
             return true
         }
         guard db != nil else { return unknown() }
-        // A brand-new file (no `entries` table yet) provably holds nothing.
-        switch schemaHasEntriesTable() {
+        for sealed in JournalCrypto.encryptedColumns {
+            // A table that doesn't exist yet (brand-new file) provably holds nothing.
+            switch schemaHasTable(sealed.table) {
+            case .some(false): continue
+            case .none: return unknown()
+            case .some(true): break
+            }
+            switch anyRow("SELECT 1 FROM \(sealed.table) WHERE \(sealed.column) IS NOT NULL LIMIT 1;") {
+            case .some(true): return true
+            case .some(false): continue
+            case .none: return unknown()
+            }
+        }
+        let prefix = Self.encryptedSettingPrefix
+        switch schemaHasTable("settings") {
         case .some(false): return false
         case .none: return unknown()
         case .some(true): break
         }
-        guard let stmt = try? prepare("SELECT 1 FROM entries WHERE body_enc IS NOT NULL LIMIT 1;") else { return unknown() }
+        return anyRow("SELECT 1 FROM settings WHERE substr(value, 1, \(prefix.count)) = '\(prefix)' LIMIT 1;") ?? unknown()
+    }
+
+    /// Whether `sql` yields a row; nil when the question can't be answered.
+    private func anyRow(_ sql: String) -> Bool? {
+        guard let stmt = try? prepare(sql) else { return nil }
         defer { sqlite3_finalize(stmt) }
         switch sqlite3_step(stmt) {
         case SQLITE_ROW: return true
         case SQLITE_DONE: return false
-        default: return unknown()
+        default: return nil
         }
     }
 
-    /// Whether the schema has an `entries` table; nil when that can't be read.
-    private func schemaHasEntriesTable() -> Bool? {
-        guard let stmt = try? prepare("SELECT 1 FROM sqlite_temp_master WHERE name = 'entries' UNION ALL SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = 'entries';") else { return nil }
+    /// Whether the schema (temp or main) has a table or view `name`; nil
+    /// when that can't be read. Uncached on purpose: the mint guard must
+    /// see the live schema.
+    private func schemaHasTable(_ name: String) -> Bool? {
+        guard let stmt = try? prepare("SELECT 1 FROM sqlite_temp_master WHERE name = ?1 UNION ALL SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?1;") else { return nil }
         defer { sqlite3_finalize(stmt) }
+        bindText(stmt, index: 1, value: name)
         switch sqlite3_step(stmt) {
         case SQLITE_ROW: return true
         case SQLITE_DONE: return false
