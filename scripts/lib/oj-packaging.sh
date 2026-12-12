@@ -22,11 +22,14 @@
 OJ_PACKAGING_DIR="$OJ_PROJECT_DIR/packaging"
 OJ_PRODUCTION_BUNDLE_ID="com.eplisium.omega-journal"
 OJ_TEAM_ID="WWC5HJN6AL"
+# shellcheck disable=SC2034  # read by the scripts that source this file
 OJ_APP_NAME="Omega Journal"
 OJ_EXECUTABLE="OmegaJournal"
 OJ_WIDGET_EXECUTABLE="OmegaJournalWidgets"
 OJ_WIDGET_APPEX="$OJ_WIDGET_EXECUTABLE.appex"
 OJ_WIDGET_EXTENSION_POINT="com.apple.widgetkit-extension"
+# Deployment floor (macOS 14 Sonoma); scripts/check_deployment_target.sh keeps every copy in step.
+OJ_MIN_OS="14.0"
 # App Intents whose metadata must end up in Metadata.appintents (checked after extraction).
 OJ_APP_INTENTS="NewJournalEntryIntent QuickCaptureIntent OpenTodayIntent OpenOnThisDayIntent TodaysWritingProgressIntent"
 
@@ -158,17 +161,24 @@ oj_check_binary_sdk() {
     fi
 }
 
-# Generates AppIcon.icns with make_icon.swift into $1 without touching the repo-root app.
+# Writes AppIcon.icns to $1 from the master artwork packaging/AppIcon-1024.png
+# (1024x1024, transparent; replace that PNG to change the icon). Ten exact-pixel PNGs
+# via sips, then iconutil. $2 overrides the master (tests).
 oj_make_icon() {
-    local dest="$1" tmp
+    local dest="$1" master="${2:-$OJ_PACKAGING_DIR/AppIcon-1024.png}" tmp px name
+    [ -f "$master" ] || oj_die "icon master missing: $master"
+    [ "$(sips -g pixelWidth "$master" 2>/dev/null | awk '/pixelWidth/{print $2}')" -ge 1024 ] 2>/dev/null \
+        || oj_die "icon master must be at least 1024x1024: $master"
     tmp="$(mktemp -d "${TMPDIR:-/tmp}/oj-icon.XXXXXX")"
-    mkdir -p "$tmp/$OJ_APP_NAME.app/Contents/Resources"
-    OMEGA_JOURNAL_PROJECT_DIR="$tmp" OMEGA_JOURNAL_ICON_SOURCE="$OJ_PROJECT_DIR/packaging/AppIcon-1024.png" \
-        swift "$OJ_PROJECT_DIR/make_icon.swift" >/dev/null \
-        || { rm -rf "$tmp"; oj_die "icon generation (make_icon.swift) failed"; }
-    [ -f "$tmp/$OJ_APP_NAME.app/Contents/Resources/AppIcon.icns" ] \
-        || { rm -rf "$tmp"; oj_die "make_icon.swift did not produce AppIcon.icns"; }
-    cp "$tmp/$OJ_APP_NAME.app/Contents/Resources/AppIcon.icns" "$dest"
+    mkdir -p "$tmp/AppIcon.iconset"
+    for px in 16 32 128 256 512; do
+        for name in "icon_${px}x${px}:$px" "icon_${px}x${px}@2x:$((px * 2))"; do
+            sips -s format png -z "${name#*:}" "${name#*:}" "$master" --out "$tmp/AppIcon.iconset/${name%%:*}.png" >/dev/null \
+                || { rm -rf "$tmp"; oj_die "sips could not resize the icon to ${name#*:}px"; }
+        done
+    done
+    iconutil -c icns "$tmp/AppIcon.iconset" -o "$dest" \
+        || { rm -rf "$tmp"; oj_die "iconutil could not build AppIcon.icns"; }
     rm -rf "$tmp"
 }
 
@@ -300,10 +310,10 @@ oj_appintents_metadata() {
         --sdk-root "$(oj_sdk_path)" \
         --xcode-version "$xcode_build" \
         --platform-family macOS \
-        --deployment-target 14.0 \
+        --deployment-target "$OJ_MIN_OS" \
         --bundle-identifier "$bundle_id" \
         --output "$app/Contents/Resources" \
-        --target-triple "$arch-apple-macos14.0" \
+        --target-triple "$arch-apple-macos$OJ_MIN_OS" \
         --binary-file "$app/Contents/MacOS/$OJ_EXECUTABLE" \
         --dependency-file "$work/link-deps.dat" \
         --stringsdata-file "$work/ExtractedAppShortcutsMetadata.stringsdata" \

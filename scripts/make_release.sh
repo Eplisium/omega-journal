@@ -85,18 +85,12 @@ else
     oj_sign_app "$APP" "$IDENTITY" "$ENTITLEMENTS" --runtime --timestamp --widget-entitlements "$WIDGET_ENTITLEMENTS"
 fi
 
-# Guard the shipped bug: the hardened runtime must come with the microphone entitlement.
-[ "$(oj_entitlement "$APP" ':com.apple.security.device.audio-input')" = "true" ] \
-    || oj_die "signed app is missing com.apple.security.device.audio-input (voice memos would fail)"
-[ -z "$(oj_entitlement "$APP" ':com.apple.security.app-sandbox')" ] \
-    || oj_die "direct build must not be sandboxed"
-[[ "$(codesign -d --verbose=2 "$APP" 2>&1)" == *"flags="*"runtime"* ]] \
-    || oj_die "hardened runtime flag missing from signature"
-# Widget extension: present, WidgetKit, sandboxed, same App Group as the app, hardened
-# runtime; App Intents metadata present and complete.
-oj_verify_widget "$APP" "$OJ_PRODUCTION_BUNDLE_ID" runtime
-[ -z "$(oj_entitlement "$APP/Contents/PlugIns/$OJ_WIDGET_APPEX" ':com.apple.security.device.audio-input')" ] \
-    || oj_die "widget extension must not carry the app's entitlements (was it signed with --deep?)"
+# The shipped DMG gets the full bundle check: Info.plist and usage strings, minimum OS,
+# signature + hardened runtime (app and widget), microphone entitlement (the 1.0.2 DMG
+# lacked it), no sandbox, widget extension without the app's entitlements, privacy
+# manifest, App Intents metadata.
+bash "$PROJECT_DIR/scripts/verify_bundle.sh" "$APP" --channel direct --bundle-id "$OJ_PRODUCTION_BUNDLE_ID" --hardened-runtime \
+    || oj_die "bundle verification failed (scripts/verify_bundle.sh, see above)"
 
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/oj-dmg.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT

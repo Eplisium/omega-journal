@@ -2,6 +2,7 @@
 # Validates a packaged "Omega Journal.app" without needing any signing identity.
 #
 #   scripts/verify_bundle.sh ["Omega Journal.app"] [--channel direct|appstore] [--bundle-id <id>]
+#                            [--hardened-runtime] [--no-widget]
 #
 # Works on ad-hoc signed bundles (CI: `OMEGA_JOURNAL_SIGN_IDENTITY=- bash build_app.sh`), on
 # Apple Development / Developer ID builds, and on `scripts/make_mas.sh --dev` output.
@@ -20,28 +21,40 @@
 #                     bundle id, executable, sandbox + App Group entitlements
 #   Privacy manifest  Contents/Resources/PrivacyInfo.xcprivacy present, valid, identical to
 #                     packaging/PrivacyInfo.xcprivacy, no tracking, a reason for every API type
-#   Resources         AppIcon.icns, Metadata.appintents
+#   Resources         AppIcon.icns, Metadata.appintents describing every App Intent
+#   --hardened-runtime  also require the hardened runtime flag on the app and widget signatures
+#                     (scripts/make_release.sh and scripts/make_mas.sh pass it)
+#   --no-widget       the widget extension must be absent (OMEGA_JOURNAL_MAS_SKIP_WIDGET=1)
+#
+# Constants (bundle id, team, executables, minimum OS) come from scripts/lib/oj-packaging.sh.
 #
 # Prints one line per check and exits non-zero if any check failed (all checks always run).
 # Bash 3.2 compatible (macOS /bin/bash). Read-only: never launches or modifies the bundle.
 set -uo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PRODUCTION_ID="com.eplisium.omega-journal"
-TEAM_ID="WWC5HJN6AL"
-EXECUTABLE="OmegaJournal"
-WIDGET_EXECUTABLE="OmegaJournalWidgets"
-WIDGET_POINT="com.apple.widgetkit-extension"
-MIN_OS="14.0"
+OJ_PROJECT_DIR="$PROJECT_DIR"
+# shellcheck source=lib/oj-packaging.sh
+source "$PROJECT_DIR/scripts/lib/oj-packaging.sh"
+PRODUCTION_ID="$OJ_PRODUCTION_BUNDLE_ID"
+TEAM_ID="$OJ_TEAM_ID"
+EXECUTABLE="$OJ_EXECUTABLE"
+WIDGET_EXECUTABLE="$OJ_WIDGET_EXECUTABLE"
+WIDGET_POINT="$OJ_WIDGET_EXTENSION_POINT"
+MIN_OS="$OJ_MIN_OS"
 PB=/usr/libexec/PlistBuddy
 
-APP="$PROJECT_DIR/Omega Journal.app"
+APP="$OJ_PROJECT_DIR/$OJ_APP_NAME.app"
 CHANNEL=""
 BUNDLE_ID=""
+HARDENED=0
+WIDGET=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --channel) CHANNEL="${2:-}"; shift;;
         --bundle-id) BUNDLE_ID="${2:-}"; shift;;
+        --hardened-runtime) HARDENED=1;;
+        --no-widget) WIDGET=0;;
         -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0;;
         -*) echo "unknown option: $1" >&2; exit 2;;
         *) APP="$1";;
@@ -148,6 +161,10 @@ fi
 # ---------------------------------------------------------------- signature + entitlements
 section "Signature and entitlements"
 check "codesign --verify --deep --strict" codesign --verify --deep --strict "$APP"
+has_runtime() { [[ "$(codesign -d --verbose=2 "$1" 2>&1)" == *"flags="*"runtime"* ]]; }
+if [ "$HARDENED" = "1" ]; then
+    check "app hardened runtime" has_runtime "$APP"
+fi
 APP_ENT="$WORK/app.entitlements"
 codesign -d --entitlements - --xml "$APP" > "$APP_ENT" 2>/dev/null
 if [ -s "$APP_ENT" ] && plutil -lint -s "$APP_ENT" 2>/dev/null; then
@@ -179,7 +196,9 @@ done
 
 # ---------------------------------------------------------------- widget extension
 section "Widget extension"
-if [ ! -d "$APPEX" ]; then
+if [ "$WIDGET" = "0" ]; then
+    check "no widget extension (--no-widget)" test ! -e "$APPEX"
+elif [ ! -d "$APPEX" ]; then
     fail "widget extension missing ($APPEX)"
 else
     pass "Contents/PlugIns/$WIDGET_EXECUTABLE.appex present"
@@ -196,8 +215,11 @@ else
     codesign -d --entitlements - --xml "$APPEX" > "$WENT" 2>/dev/null
     expect "widget com.apple.security.app-sandbox" "$(ent "$WENT" com.apple.security.app-sandbox)" "true"
     expect "widget com.apple.security.application-groups[0]" "$(ent "$WENT" com.apple.security.application-groups:0)" "$GROUP"
-    for forbidden in com.apple.security.network.client com.apple.security.device.audio-input \
-                     com.apple.security.files.user-selected.read-write; do
+    if [ "$HARDENED" = "1" ]; then
+        check "widget hardened runtime" has_runtime "$APPEX"
+    fi
+    for forbidden in com.apple.security.network.client com.apple.security.network.server \
+                     com.apple.security.device.audio-input com.apple.security.files.user-selected.read-write; do
         if [ "$(ent "$WENT" "$forbidden")" = "true" ]; then fail "widget must not have $forbidden"; else pass "widget has no $forbidden"; fi
     done
 fi
@@ -236,6 +258,10 @@ fi
 section "Resources"
 check "AppIcon.icns present" test -s "$APP/Contents/Resources/AppIcon.icns"
 check "Metadata.appintents present" test -f "$APP/Contents/Resources/Metadata.appintents/extract.actionsdata"
+# oj_verify_appintents_metadata exits on failure, so run it in a subshell.
+# shellcheck disable=SC2016  # $1/$2 belong to the inner bash
+check "Metadata.appintents describes $OJ_APP_INTENTS and the App Shortcuts" \
+    bash -c 'OJ_PROJECT_DIR="$1"; source "$1/scripts/lib/oj-packaging.sh"; oj_verify_appintents_metadata "$2"' _ "$PROJECT_DIR" "$APP"
 if [ "$CHANNEL" = "direct" ]; then
     check "no container-migration.plist in a direct build" test ! -e "$APP/Contents/Resources/container-migration.plist"
 fi

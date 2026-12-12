@@ -88,7 +88,19 @@ struct WidgetPackagingTests {
         for script in ["build_app.sh", "scripts/make_release.sh", "scripts/make_mas.sh"] {
             let s = try Self.text(script)
             #expect(s.contains("--widget-entitlements"), "\(script)")
-            #expect(s.contains("oj_verify_widget"), "\(script)")
+        }
+        #expect(try Self.text("build_app.sh").contains("oj_verify_widget"))
+        // The release pipelines run the full verifier, widget checks included.
+        for script in ["scripts/make_release.sh", "scripts/make_mas.sh"] {
+            let s = try Self.text(script)
+            #expect(s.contains("scripts/verify_bundle.sh") && s.contains("--hardened-runtime"), "\(script)")
+        }
+        let verifier = try Self.text("scripts/verify_bundle.sh")
+        #expect(verifier.contains("source \"$PROJECT_DIR/scripts/lib/oj-packaging.sh\""))
+        #expect(verifier.contains("--hardened-runtime) HARDENED=1"))
+        #expect(verifier.contains("oj_verify_appintents_metadata"))
+        for constant in ["PRODUCTION_ID=\"com.", "TEAM_ID=\"WWC", "MIN_OS=\"14"] {
+            #expect(!verifier.contains(constant), "verify_bundle.sh re-declares \(constant)")
         }
         let mas = try Self.text("scripts/make_mas.sh")
         #expect(mas.contains("OMEGA_JOURNAL_MAS_WIDGET_PROFILE"))

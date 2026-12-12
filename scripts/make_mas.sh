@@ -232,8 +232,9 @@ if [ "$DEV" = "1" ]; then
     # The real manifest would MOVE the real journal into the QA container. Dev builds
     # embed either nothing or a probe manifest for a fake folder.
     if [ -n "$PROBE" ]; then
-        [[ "$PROBE" =~ ^[A-Za-z0-9._-]+$ ]] && [ "$PROBE" != "OmegaJournal" ] \
-            || oj_die "--migration-probe needs a plain folder name other than OmegaJournal"
+        if ! [[ "$PROBE" =~ ^[A-Za-z0-9._-]+$ ]] || [ "$PROBE" = "OmegaJournal" ]; then
+            oj_die "--migration-probe needs a plain folder name other than OmegaJournal"
+        fi
         MIGRATION="$WORK/container-migration.plist"
         plutil -create xml1 "$MIGRATION"
         plutil -insert Move -array "$MIGRATION"
@@ -275,25 +276,16 @@ fi
 # ---------------------------------------------------------------------------
 oj_note "Verifying bundle"
 pb=/usr/libexec/PlistBuddy
-plist="$APP/Contents/Info.plist"
-[ "$($pb -c 'Print :OJDistributionChannel' "$plist")" = "appstore" ] || oj_die "OJDistributionChannel is not appstore"
-[ "$($pb -c 'Print :CFBundleIdentifier' "$plist")" = "$BUNDLE_ID" ] || oj_die "unexpected bundle id"
-[ "$($pb -c 'Print :ITSAppUsesNonExemptEncryption' "$plist")" = "false" ] || oj_die "ITSAppUsesNonExemptEncryption must be false"
-[ -f "$APP/Contents/Resources/PrivacyInfo.xcprivacy" ] || oj_die "PrivacyInfo.xcprivacy missing"
-[ "$(oj_entitlement "$APP" ':com.apple.security.app-sandbox')" = "true" ] || oj_die "App Sandbox entitlement missing"
-[ "$(oj_entitlement "$APP" ':com.apple.security.device.audio-input')" = "true" ] || oj_die "audio-input entitlement missing"
+# The full bundle check (scripts/verify_bundle.sh): channel appstore, bundle id,
+# ITSAppUsesNonExemptEncryption, privacy manifest, sandbox, audio-input, network.client
+# (outgoing only, for Apple's MapKit; see packaging/OmegaJournal-AppStore.entitlements),
+# never network.server, hardened runtime, widget extension (sandboxed, App Group, no
+# network entitlement) or its absence with OMEGA_JOURNAL_MAS_SKIP_WIDGET=1, App Intents metadata.
+VERIFY_ARGS=(--channel appstore --bundle-id "$BUNDLE_ID" --hardened-runtime)
+if [ "$SKIP_WIDGET" = "1" ]; then VERIFY_ARGS+=(--no-widget); fi
+bash "$PROJECT_DIR/scripts/verify_bundle.sh" "$APP" "${VERIFY_ARGS[@]}" \
+    || oj_die "bundle verification failed (scripts/verify_bundle.sh, see above)"
 ENT_XML="$(oj_dump_entitlements "$APP")"
-# Outgoing connections only, for Apple's MapKit (Map tiles, Add context's place lookup);
-# see packaging/OmegaJournal-AppStore.entitlements. Never a server entitlement.
-[ "$(oj_entitlement "$APP" ':com.apple.security.network.client')" = "true" ] || oj_die "network.client entitlement missing (MapKit needs it in the sandbox)"
-case "$ENT_XML" in *com.apple.security.network.server*) oj_die "network.server entitlement present; the app must not have one";; esac
-if [ "$SKIP_WIDGET" = "1" ]; then
-    [ ! -d "$APPEX" ] || oj_die "OMEGA_JOURNAL_MAS_SKIP_WIDGET=1 but $OJ_WIDGET_APPEX is present"
-    oj_verify_appintents_metadata "$APP"
-else
-    oj_verify_widget "$APP" "$BUNDLE_ID" runtime
-    case "$(oj_dump_entitlements "$APPEX")" in *com.apple.security.network.*) oj_die "widget extension has a network entitlement";; esac
-fi
 
 if [ "$DEV" = "1" ]; then
     echo ""
