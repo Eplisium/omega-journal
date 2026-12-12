@@ -217,6 +217,7 @@ extension JournalViewModel {
         }
         loadTemplates()
         reload()
+        reloadPeers()
     }
 }
 
