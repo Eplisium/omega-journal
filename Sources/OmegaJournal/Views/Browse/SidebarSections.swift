@@ -35,7 +35,7 @@ struct SidebarDisclosureSection<Trailing: View, Content: View>: View {
                         OmegaEyebrow(verbatim: title)
                         Image(systemName: "chevron.right")
                             .font(OmegaTheme.font(.meta, .bold))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                             .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         Spacer()
                     }
@@ -67,7 +67,7 @@ struct SidebarSectionAddButton: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .frame(width: OmegaTheme.scaled(20), height: OmegaTheme.scaled(18))
                 .contentShape(Rectangle())
         }
@@ -105,7 +105,7 @@ struct SidebarTagsSection: View {
                 } label: {
                     Text(showAll ? "Show fewer" : "Show all \(total) tags")
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .padding(.horizontal, OmegaTheme.Spacing.s)
                         .padding(.vertical, OmegaTheme.Spacing.xs)
                         .contentShape(Rectangle())
@@ -198,15 +198,15 @@ struct SidebarGoalsCard: View {
                     HStack(spacing: 5) {
                         Image(systemName: goal.isComplete ? "checkmark.circle.fill" : goal.type.icon)
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(goal.isComplete ? theme.successColor : theme.accentColor)
+                            .foregroundStyle(goal.isComplete ? theme.successColor : theme.accentColor)
                             .accessibilityHidden(true)
                         Text(goal.type.rawValue)
                             .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(theme.bodyTextColor)
+                            .foregroundStyle(theme.bodyTextColor)
                         Spacer()
                         Text(goal.displayProgress)
                             .font(OmegaTheme.font(.meta, design: .rounded))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -246,7 +246,7 @@ struct SidebarFooter: View {
                     Image(systemName: "square.and.pencil").font(OmegaTheme.font(.meta, .semibold))
                     Text("New Entry").font(OmegaTheme.font(.meta, .medium))
                 }
-                .foregroundColor(theme.onAccentColor)
+                .foregroundStyle(theme.onAccentColor)
                 .frame(maxWidth: .infinity)
                 .ojUnlessGlass(.primaryAction) { label in
                     label
@@ -263,7 +263,7 @@ struct SidebarFooter: View {
             Button { openSettings() } label: {
                 Image(systemName: "gearshape")
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .ojUnlessGlass(.toolbarControl) { icon in
                         icon
                             .frame(width: OmegaTheme.scaled(28), height: OmegaTheme.scaled(28))

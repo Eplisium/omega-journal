@@ -175,9 +175,8 @@ pinned to a commit SHA (tag in a comment). Jobs:
 - **Package.** Builds `build_app.sh` and `make_mas.sh --dev` ad-hoc signed, with no
   secrets, and checks both bundles with `scripts/verify_bundle.sh`. That script also runs
   locally on any built app.
-- **SwiftLint.** `.swiftlint.yml` enables correctness rules only. `--strict` against
-  `scripts/swiftlint-baseline.json`: findings already in the baseline are reported, new
-  ones fail.
+- **SwiftLint.** `.swiftlint.yml` enables correctness rules plus repo guards (custom
+  rules). `--strict`, no baseline: any finding fails.
 - **Script checks.** ShellCheck on every script (release pipeline included), Python
   syntax, migration fixtures vs. generator, and `scripts/check_deployment_target.sh`.
 - **Test on macOS 15** (oldest hosted macOS, Xcode 26.3 / Swift 6.2) and **Thread

@@ -132,8 +132,7 @@ custom_rules:
   # `.secondary` in foregroundStyle is the hierarchical style, which looks different.
   # Only the modifier call is matched: the AttributedString attribute
   # (`run.foregroundColor = c`) and NSAttributedString keys (`.foregroundColor: c`)
-  # are other APIs and stay. Excluded until the app-shell restructure lands (R3):
-  # App/, ViewModels/, Intents/ and Views/Browse/Sidebar*.swift.
+  # are other APIs and stay.
   foreground_color_modifier:
     name: "Deprecated foregroundColor modifier"
     included: '(Sources|Tests)/.*\.swift$'

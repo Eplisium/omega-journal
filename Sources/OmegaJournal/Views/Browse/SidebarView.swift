@@ -222,7 +222,7 @@ struct SidebarView: View {
             if !auth.isAuthenticated && vm.hiddenCount > 0 {
                 Text("Counts exclude hidden entries while locked.")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor.opacity(0.8))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.8))
                     .padding(.horizontal, OmegaTheme.Spacing.s).padding(.top, OmegaTheme.Spacing.xxs)
             }
         }
@@ -289,7 +289,7 @@ struct SidebarView: View {
             if vm.smartFolders.isEmpty {
                 Text("Save a search or build a folder from tags, moods, dates and more.")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .padding(.horizontal, OmegaTheme.Spacing.s).padding(.vertical, OmegaTheme.Spacing.xs)
             }
             ForEach(vm.smartFolders.filter { !$0.isPinned }) { folder in
@@ -314,16 +314,16 @@ struct SidebarView: View {
                     .frame(width: OmegaTheme.scaled(26), height: OmegaTheme.scaled(26))
                 Text("Ω")
                     .font(OmegaTheme.font(.bodyLarge, .bold, design: .serif))
-                    .foregroundColor(theme.onAccentColor)
+                    .foregroundStyle(theme.onAccentColor)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text("Omega Journal")
                     .font(OmegaTheme.font(.body, .semibold, design: .serif))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                 Text("\(vm.entries.count) entries · \(vm.totalWordCount.formatted()) words")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             Spacer()
         }
@@ -424,7 +424,7 @@ struct SidebarRowButton: View {
                 Button { onDisclosure?() } label: {
                     Image(systemName: "chevron.right")
                         .font(OmegaTheme.font(.meta, .bold))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .rotationEffect(.degrees(disclosure == .expanded ? 90 : 0))
                         .frame(width: OmegaTheme.scaled(12), height: OmegaTheme.scaled(16))
                         .contentShape(Rectangle())
@@ -441,18 +441,18 @@ struct SidebarRowButton: View {
                     } else if let icon {
                         Image(systemName: icon)
                             .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(isSelected ? tint : theme.secondaryTextColor)
+                            .foregroundStyle(isSelected ? tint : theme.secondaryTextColor)
                             .frame(width: OmegaTheme.scaled(15))
                     }
                     Text(title)
                         .font(OmegaTheme.font(.caption, isSelected ? .semibold : .regular))
-                        .foregroundColor(isSelected ? theme.titleTextColor : theme.bodyTextColor)
+                        .foregroundStyle(isSelected ? theme.titleTextColor : theme.bodyTextColor)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     if isSelected && style == .scope {
                         Image(systemName: "checkmark")
                             .font(OmegaTheme.font(.meta, .bold))
-                            .foregroundColor(tint)
+                            .foregroundStyle(tint)
                             .accessibilityHidden(true)
                     }
                     if let badge, badge > 0 {
@@ -460,7 +460,7 @@ struct SidebarRowButton: View {
                         Text("\(badge)")
                             .font(OmegaTheme.font(.meta, .regular, design: .rounded))
                             .monospacedDigit()
-                            .foregroundColor(showsFill ? tint : theme.secondaryTextColor.opacity(0.8))
+                            .foregroundStyle(showsFill ? tint : theme.secondaryTextColor.opacity(0.8))
                     }
                 }
                 .contentShape(Rectangle())

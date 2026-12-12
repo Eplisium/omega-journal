@@ -83,7 +83,7 @@ dual tag store, the launch gate). Please skim it before touching `Data/` or
 
 1. Fork, create a branch, make your change.
 2. Run `swift build && swift test` — CI runs the same on every PR, plus SwiftLint
-   (new findings fail; `swiftlint lint --strict --baseline scripts/swiftlint-baseline.json`)
+   (any finding fails; `swiftlint lint --strict`)
    and ShellCheck on scripts.
 3. For UI changes, include a before/after screenshot. **Use demo content only —
    never screenshots of a real journal.**

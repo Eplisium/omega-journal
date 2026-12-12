@@ -59,12 +59,12 @@ struct DetailView: View {
                             .frame(width: 74, height: 74)
                         Text("Ω")
                             .font(OmegaTheme.font(.bodyLarge, .light, design: .serif))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                     }
 
                     Text(greeting)
                         .font(OmegaTheme.font(.caption, .semibold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
 
                     Text(vm.entries.isEmpty
                          ? "Your journal is empty. Let's change that."
@@ -72,7 +72,7 @@ struct DetailView: View {
                             ? "\(vm.entries.count) entries · \(StreakCopy.streakLine(vm.streakSummary))"
                             : "Pick an entry to read, or start something new.")
                         .font(OmegaTheme.font(.caption))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
 
                 // Today's prompt
@@ -80,21 +80,21 @@ struct DetailView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "sparkles")
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                         Text("TODAY'S PROMPT")
                             .font(OmegaTheme.font(.meta, .semibold))
                             .tracking(0.7)
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                     }
                     Text(PromptGenerator.today())
                         .font(OmegaTheme.font(.bodyLarge, .medium, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
                         Button { vm.createEntryFromPrompt() } label: {
                             Text("Write about this")
                                 .font(OmegaTheme.font(.meta, .medium))
-                                .foregroundColor(theme.onAccentColor)
+                                .foregroundStyle(theme.onAccentColor)
                                 .padding(.horizontal, 11)
                                 .padding(.vertical, 5)
                                 .background(Capsule().fill(theme.accentColor))
@@ -138,11 +138,11 @@ struct DetailView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "clock.arrow.circlepath")
                                 .font(OmegaTheme.font(.meta))
-                                .foregroundColor(theme.accentColor)
+                                .foregroundStyle(theme.accentColor)
                             Text("ON THIS DAY")
                                 .font(OmegaTheme.font(.meta, .semibold))
                                 .tracking(0.7)
-                                .foregroundColor(theme.secondaryTextColor)
+                                .foregroundStyle(theme.secondaryTextColor)
                         }
                         ForEach(vm.reflectiveOnThisDay.prefix(3)) { entry in
                             Button { vm.select(entry) } label: {
@@ -151,16 +151,16 @@ struct DetailView: View {
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(entry.displayTitle)
                                             .font(OmegaTheme.font(.caption, .medium))
-                                            .foregroundColor(theme.titleTextColor)
+                                            .foregroundStyle(theme.titleTextColor)
                                             .lineLimit(1)
                                         Text(entry.createdAt.formatted(.dateTime.year()))
                                             .font(OmegaTheme.font(.meta))
-                                            .foregroundColor(theme.secondaryTextColor)
+                                            .foregroundStyle(theme.secondaryTextColor)
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.right")
                                         .font(OmegaTheme.font(.meta))
-                                        .foregroundColor(theme.secondaryTextColor)
+                                        .foregroundStyle(theme.secondaryTextColor)
                                 }
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 7)
@@ -201,13 +201,13 @@ struct DetailView: View {
             VStack(spacing: 5) {
                 Image(systemName: icon)
                     .font(OmegaTheme.font(.bodyLarge, .light))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                 Text(label)
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                 Text(shortcut)
                     .font(OmegaTheme.font(.meta, design: .rounded))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             .frame(width: 84, height: 68)
             .background(

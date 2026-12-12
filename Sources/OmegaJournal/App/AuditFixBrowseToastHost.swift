@@ -113,17 +113,17 @@ struct ToastView: View {
         HStack(spacing: 10) {
             Image(systemName: toast.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(toast.isError ? .orange : .green)
+                .foregroundStyle(toast.isError ? .orange : .green)
                 .accessibilityHidden(true)
             Text(toast.message)
                 .font(OmegaTheme.font(.caption, .medium))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .accessibilityLabel(toast.isError ? "Error: \(toast.message)" : toast.message)
             if let label = toast.actionLabel {
                 Button(label, action: onAction)
                     .buttonStyle(.plain)
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     // Tab-reachable with Full Keyboard Access; ⌘Z otherwise.
                     .keyboardShortcut(undoShortcutActive && label.lowercased() == "undo"
                                       ? KeyboardShortcut("z", modifiers: .command) : nil)

@@ -84,7 +84,7 @@ struct OnboardingTourView: View {
             .accessibilityLabel("Step \(page + 1) of \(cards.count)")
             HStack {
                 Button("Skip") { onboarding.completeTour() }
-                    .buttonStyle(.plain).foregroundColor(theme.secondaryTextColor)
+                    .buttonStyle(.plain).foregroundStyle(theme.secondaryTextColor)
                 Spacer()
                 if page > 0 { Button("Back") { go(page - 1) } }
                 if page < cards.count - 1 {
@@ -125,15 +125,15 @@ struct WhatsNewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.l) {
             Text("What's new in Omega Journal")
-                .font(OmegaTheme.font(.title, .bold, design: .serif)).foregroundColor(theme.titleTextColor)
+                .font(OmegaTheme.font(.title, .bold, design: .serif)).foregroundStyle(theme.titleTextColor)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Self.items, id: \.1) { item in
                 HStack(alignment: .top, spacing: OmegaTheme.Spacing.m) {
-                    Image(systemName: item.0).font(OmegaTheme.font(.bodyLarge)).foregroundColor(theme.accentColor).frame(width: 24)
+                    Image(systemName: item.0).font(OmegaTheme.font(.bodyLarge)).foregroundStyle(theme.accentColor).frame(width: 24)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.1).font(OmegaTheme.font(.body, .semibold)).foregroundColor(theme.titleTextColor)
-                        Text(item.2).font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+                        Text(item.1).font(OmegaTheme.font(.body, .semibold)).foregroundStyle(theme.titleTextColor)
+                        Text(item.2).font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
                     }
                 }
             }

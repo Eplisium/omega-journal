@@ -141,12 +141,15 @@ Rules:
   `DatabaseManager.shared` or `ThemeManager.shared` (ThemeManager reads the DB):
   doing so reintroduces the "app never opens" hang while macOS waits on the
   Keychain prompt.
-- Quit flow: `applicationWillTerminate` posts `.quitTimeSave`; ContentView's
-  `onReceive` calls `vm.flushPendingSave()` synchronously (the 700ms debounced
+- Quit flow: `applicationWillTerminate` runs `W2ShellQuitWork.run()`, which calls
+  `W2ShellWindowRegistry.flushAll()` synchronously on every window (the 700ms debounced
   autosave must land before `DatabaseManager.shared` deinits and closes the DB).
-- Lock/unlock: `applicationDidResignActive` posts `.lockHiddenEntries` unless
-  `BiometricAuth.shared.isAuthenticating` (the auth dialog itself resigns the
-  app — don't lock mid-prompt).
+- Lock/unlock: `applicationDidResignActive` calls
+  `W2ShellWindowRegistry.shared.lockHiddenEntriesEverywhere()` unless
+  `BiometricAuth.shared.isAuthenticating` (the auth dialog itself resigns the app — don't
+  lock mid-prompt). Every window closes its hidden editor in `sessionDidChange()`.
+- App-internal signals use `vm.windowRequests` / the registry, not NotificationCenter
+  (see the header of App/WindowRequests.swift for the remaining system-boundary uses).
 - `EntryRow` (EntryListView.swift) reads selection/bulk state directly from its
   `vm` (the `@Observable` JournalViewModel) instead of receiving value copies — passed-in copies go
   stale inside LazyVStack and made bulk-select taps open entries. Keep it that
@@ -166,8 +169,10 @@ Rules:
   on `main`, `HEAD == origin/main`, new tag, `VERSION` matches, CI green for `HEAD`. Don't bypass it with
   `OMEGA_JOURNAL_SKIP_PREFLIGHT=1` for a real release. Both pipelines archive UUID-checked dSYMs; the DMG pipeline
   writes the Homebrew cask to `dist/homebrew/`. Agents never run the real release or push the tap.
-- CI pins every action to a commit SHA (tag in a comment). SwiftLint is `--strict` against
-  `scripts/swiftlint-baseline.json`: fix new findings, don't grow the baseline. Every script must pass
+- CI pins every action to a commit SHA (tag in a comment). SwiftLint is `--strict` with no baseline:
+  fix every finding (a `// swiftlint:disable:next <rule>` with a reason only where a rule is wrong for one
+  line). `.foregroundColor(` is banned by a custom rule: use `.foregroundStyle(` with `Color.primary` /
+  `Color.secondary` spelled out. Every script must pass
   `shellcheck -x`. `scripts/check_deployment_target.sh` keeps all macOS 14 declarations in step.
 - `W2EngUpdateChecker` (direct channel only, off by default) is the only networking code the app owns.
   `W2EngDiagnostics` stores MetricKit payloads locally; `OJSignpost.interval("name") { }` marks Instruments intervals.
