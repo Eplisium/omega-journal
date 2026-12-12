@@ -65,6 +65,9 @@ struct BackupPanel: View {
     @State private var status: String?
     @State private var statusIsError = false
     @State private var pendingRestore: BackupInfo?
+    /// Serialises backup / integrity / verify / restore; buttons are
+    /// disabled while one runs.
+    @State private var work = BackupWork()
 
     var body: some View {
         PanelCard(card: .backups,
@@ -80,14 +83,18 @@ struct BackupPanel: View {
                 }
                 Spacer(minLength: 12)
                 Button(folderCopy.chooseLabel) { chooseFolder() }
-                if folderState != .notSet { Button("Clear") { vm.db.setChosenBackupFolder(nil); refresh() } }
+                if folderState != .notSet { Button("Clear") { _ = vm.setChosenBackupFolder(nil); refresh() } }
             }
             .accessibilityElement(children: .contain)
             HStack {
                 Button { backupNow() } label: { Label("Back up now", systemImage: "arrow.clockwise.icloud") }
                 Button { checkIntegrity() } label: { Label("Check integrity", systemImage: "checkmark.shield") }
+                if work.isBusy {
+                    ProgressView().controlSize(.small).accessibilityLabel("Working")
+                }
                 Spacer()
             }
+            .disabled(work.isBusy)
             if let status {
                 Text(status).font(OmegaTheme.captionFont)
                     .foregroundColor(statusIsError ? theme.dangerColor : theme.successColor)
@@ -109,8 +116,8 @@ struct BackupPanel: View {
                                     .font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
                             }
                             Spacer()
-                            Button("Verify") { verify(b) }
-                            Button("Restore…") { pendingRestore = b }
+                            Button("Verify") { verify(b) }.disabled(work.isBusy)
+                            Button("Restore…") { pendingRestore = b }.disabled(work.isBusy)
                         }
                     }
                 }
@@ -129,8 +136,7 @@ struct BackupPanel: View {
     private var folderCopy: MASSandboxBackupFolderCopy { MASSandboxBackupFolderCopy(state: folderState) }
 
     private func refresh() {
-        folderState = vm.db.backupFolderState()
-        backups = vm.db.backupInfos()
+        (folderState, backups) = vm.backupPanelState()
     }
 
     private func report(_ text: String, error: Bool = false) { status = text; statusIsError = error }
@@ -148,10 +154,10 @@ struct BackupPanel: View {
         guard FileManager.default.isWritableFile(atPath: url.path) else {
             report("That folder isn't writable.", error: true); return
         }
-        guard !DatabaseManager.samePath(url, vm.db.backupsDirectory) else {
+        guard !vm.isJournalBackupsFolder(url) else {
             report("That is the journal's own backups folder — choose a different one.", error: true); return
         }
-        guard vm.db.setChosenBackupFolder(url) else {
+        guard vm.setChosenBackupFolder(url) else {
             report("Omega Journal couldn't get lasting permission for that folder. Try a different folder.", error: true); return
         }
         refresh()
@@ -159,33 +165,41 @@ struct BackupPanel: View {
     }
 
     private func backupNow() {
-        vm.flushBeforeImmediateMutation()
-        if vm.db.backupNow() != nil { report("Backup complete (kept with your manual backups)."); refresh() }
-        else { report("Backup failed — see the error message.", error: true) }
+        Task {
+            guard let made = await work.run(.backup, { await vm.backUpNow() }) else { return }
+            if made != nil { report("Backup complete (kept with your manual backups)."); refresh() }
+            else { report("Backup failed — see the error message.", error: true) }
+        }
     }
 
     private func checkIntegrity() {
-        let r = vm.db.integrityReport()
-        report(r.ok ? "Integrity check passed — your journal database is healthy." : "Problems found: " + r.details.prefix(3).joined(separator: "; "), error: !r.ok)
+        Task {
+            guard let r = await work.run(.integrity, { await vm.checkJournalIntegrity() }) else { return }
+            report(r.ok ? "Integrity check passed — your journal database is healthy." : "Problems found: " + r.details.prefix(3).joined(separator: "; "), error: !r.ok)
+        }
     }
 
     private func verify(_ b: BackupInfo) {
-        do {
-            let v = try vm.db.verifyBackup(at: b.url)
-            report("Backup is valid: \(v.entryCount) entries, schema v\(v.schemaVersion).")
-        } catch { report(error.localizedDescription, error: true) }
+        Task {
+            guard let result = await work.run(.verify, { await vm.verifyBackup(b) }) else { return }
+            switch result {
+            case .success(let v): report("Backup is valid: \(v.entryCount) entries, schema v\(v.schemaVersion).")
+            case .failure(let error): report(error.localizedDescription, error: true)
+            }
+        }
     }
 
     private func restore(_ b: BackupInfo) {
-        vm.flushBeforeImmediateMutation()
-        do {
-            try vm.db.restoreBackup(from: b.url)
-            vm.reloadAfterRestore()
-            CheckinStore.shared.reload()
-            report("Restored \(b.date.formatted(date: .abbreviated, time: .shortened)).")
-            refresh()
-        } catch { report(error.localizedDescription, error: true) }
         pendingRestore = nil
+        Task {
+            guard let result = await work.run(.restore, { await vm.restoreBackup(b) }) else { return }
+            switch result {
+            case .success:
+                report("Restored \(b.date.formatted(date: .abbreviated, time: .shortened)).")
+                refresh()
+            case .failure(let error): report(error.localizedDescription, error: true)
+            }
+        }
     }
 }
 

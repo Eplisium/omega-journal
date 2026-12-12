@@ -117,11 +117,9 @@ enum AskJournalCorpus {
 
     static func records(from vm: JournalViewModel, scope: W2EditAskScope) -> [SearchQuery.Record] {
         guard scope == .allNotebooks, !(vm.activeJournalId ?? "").isEmpty else { return records(from: vm) }
-        // The lists are scoped to the selected notebook; read every notebook.
-        let fetched = vm.db.fetchScopesChecked([(.active, vm.sortOrder), (.archived, vm.sortOrder)], journalId: nil)
-        let all = (fetched.entries[.active] ?? []) + (fetched.entries[.archived] ?? [])
-        // Unsaved edits on screen win over storage.
-        return records(of: all.map { vm.entry(id: $0.id) ?? $0 })
+        // The lists are scoped to the selected notebook; read every notebook
+        // (unsaved edits on screen win over storage).
+        return records(of: vm.allNotebookEntries())
     }
 
     private static func records(of entries: [JournalEntry]) -> [SearchQuery.Record] {
@@ -142,6 +140,9 @@ struct AskJournalView: View {
 
     @State private var model = AskJournalModel()
     @State private var enabled = SmartAssist.isEnabled()
+    /// The hidden-entries opt-in, refreshed on appear and on every Smart
+    /// Assist setting change (never read from SQLite in `body`).
+    @State private var includesHidden = false
     @AppStorage(W2EditAskScope.storageKey) private var scopeRaw = W2EditAskScope.thisNotebook.rawValue
     private var scope: W2EditAskScope { W2EditAskScope(rawValue: scopeRaw) ?? .thisNotebook }
     @FocusState private var questionFocused: Bool
@@ -171,13 +172,17 @@ struct AskJournalView: View {
         .padding(20)
         .frame(width: 560, height: 520)
         .background(theme.backgroundColor)
-        .onAppear { questionFocused = true }
+        .onAppear {
+            questionFocused = true
+            includesHidden = vm.smartAssistIncludesHidden()
+        }
         .onDisappear { model.reset() }
         .onChange(of: BiometricAuth.shared.isAuthenticated) { _, unlocked in
             if !unlocked { model.hiddenEntriesLocked() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .smartAssistSettingChanged)) { _ in
             enabled = SmartAssist.isEnabled()
+            includesHidden = vm.smartAssistIncludesHidden()
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: model.phase)
     }
@@ -191,7 +196,7 @@ struct AskJournalView: View {
                     .foregroundColor(theme.titleTextColor)
                     .accessibilityAddTraits(.isHeader)
             }
-            Label(W2EditAskScope.privacyLine(includesHidden: SmartAssist.includesHidden(vm.db)), systemImage: "lock.fill")
+            Label(W2EditAskScope.privacyLine(includesHidden: includesHidden), systemImage: "lock.fill")
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)
             if let notebook = vm.activeJournalId.flatMap({ id in vm.journals.first { $0.id == id } }) {
@@ -228,8 +233,8 @@ struct AskJournalView: View {
 
     private func ask() {
         guard model.canAsk else { return }
-        model.includesHidden = { [db = vm.db] in SmartAssist.includesHidden(db) }
-        model.ask(records: AskJournalCorpus.records(from: vm, scope: scope), enabled: SmartAssist.isEnabled(vm.db))
+        model.includesHidden = { [vm] in vm.smartAssistIncludesHidden() }
+        model.ask(records: AskJournalCorpus.records(from: vm, scope: scope), enabled: vm.smartAssistEnabled())
     }
 
     @ViewBuilder

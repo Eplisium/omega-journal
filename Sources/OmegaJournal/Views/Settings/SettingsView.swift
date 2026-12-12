@@ -55,10 +55,9 @@ struct SettingsView: View {
     private let theme = ThemeManager.shared
     private let goals = GoalManager.shared
 
-    @State private var customAccent = ThemeManager.shared.accentColor
-    @State private var customBackground = ThemeManager.shared.backgroundColor
-    @State private var customSidebar = ThemeManager.shared.sidebarColor
-    @State private var customCard = ThemeManager.shared.cardColor
+    /// Re-seeded from the live theme on appear and whenever it changes
+    /// elsewhere (command palette, presets), so the pickers never go stale.
+    @State private var customColors = CustomThemeColors(theme: .shared)
     @State private var showEmptyTrashConfirmation = false
     @AppStorage(ShellPrefs.lockOnResignKey) private var lockOnResign = true
     @AppStorage(SpotlightIndexer.enabledKey) private var spotlightTitles = false
@@ -103,6 +102,8 @@ struct SettingsView: View {
         // Results of Settings actions (export, import, Empty Trash) and their
         // errors toast in this window while it is in front.
         .modifier(WindowToastHost(vm: vm))
+        .onAppear { customColors = CustomThemeColors(theme: theme) }
+        .onChange(of: CustomThemeColors.liveKey(theme)) { _, live in customColors = live }
         .confirmationDialog(
             "Empty Trash?",
             isPresented: $showEmptyTrashConfirmation,
@@ -326,22 +327,22 @@ struct SettingsView: View {
     private func customColorsCard(_ card: SettingsCardID) -> some View {
         SettingsCard(title: card.title, icon: card.icon) {
             SettingsRow(title: "Accent") {
-                ColorPicker("Accent color", selection: $customAccent, supportsOpacity: false)
+                ColorPicker("Accent color", selection: $customColors.accent, supportsOpacity: false)
                     .labelsHidden()
             }
             SettingsRowDivider()
             SettingsRow(title: "Background") {
-                ColorPicker("Background color", selection: $customBackground, supportsOpacity: false)
+                ColorPicker("Background color", selection: $customColors.background, supportsOpacity: false)
                     .labelsHidden()
             }
             SettingsRowDivider()
             SettingsRow(title: "Sidebar") {
-                ColorPicker("Sidebar color", selection: $customSidebar, supportsOpacity: false)
+                ColorPicker("Sidebar color", selection: $customColors.sidebar, supportsOpacity: false)
                     .labelsHidden()
             }
             SettingsRowDivider()
             SettingsRow(title: "Cards") {
-                ColorPicker("Card color", selection: $customCard, supportsOpacity: false)
+                ColorPicker("Card color", selection: $customColors.card, supportsOpacity: false)
                     .labelsHidden()
             }
             if customContrast < ContrastChecker.minimumBodyRatio {
@@ -362,10 +363,10 @@ struct SettingsView: View {
                 Spacer()
                 SettingsPillButton(title: "Apply Custom Theme", icon: "checkmark.circle.fill", prominent: true) {
                     theme.applyCustom(
-                        accent: customAccent,
-                        background: customBackground,
-                        sidebar: customSidebar,
-                        card: customCard
+                        accent: customColors.accent,
+                        background: customColors.background,
+                        sidebar: customColors.sidebar,
+                        card: customColors.card
                     )
                 }
             }
@@ -374,7 +375,7 @@ struct SettingsView: View {
     }
 
     private var customContrast: Double {
-        ThemeManager.contrast(background: customBackground, sidebar: customSidebar, card: customCard)
+        ThemeManager.contrast(background: customColors.background, sidebar: customColors.sidebar, card: customColors.card)
     }
 
     private func accentOverrideBinding(for preset: ThemePreset) -> Binding<Color> {
@@ -571,7 +572,7 @@ struct SettingsView: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .onChange(of: spotlightTitles) { _, on in
-                        if on { SpotlightIndexer.shared.scheduleReindex(db: vm.db) } else { SpotlightIndexer.shared.removeAll() }
+                        vm.setSpotlightTitlesIndexed(on)
                     }
             }
         }
@@ -635,10 +636,10 @@ struct SettingsView: View {
             SettingsRow(
                 title: "Journal location",
                 subtitle: SettingsStorageLocation.displayFolder(
-                    forDatabasePath: vm.db.dbPath, home: AppEnvironment.realHomeDirectory.path)
+                    forDatabasePath: vm.journalDatabaseURL.path, home: AppEnvironment.realHomeDirectory.path)
             ) {
                 SettingsPillButton(title: "Show in Finder", icon: "folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: vm.db.dbPath)])
+                    NSWorkspace.shared.activateFileViewerSelecting([vm.journalDatabaseURL])
                 }
             }
             // Only the sandboxed (App Store) build has a separate journal to
