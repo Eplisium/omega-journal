@@ -141,7 +141,7 @@ final class WidgetSnapshotPublisher {
             weeklyStreakTarget: goals.weeklyStreakTarget, prompt: PromptGenerator.prompt(for:), now: now)
     }
 
-    /// Cheap change detector evaluated in ContentView's body: one aggregate
+    /// Cheap change detector evaluated in `WidgetSnapshotPublishing`'s body: one aggregate
     /// row over the whole journal plus the edits not stored yet, no body
     /// parsing. A notebook switch only re-scopes the view model's lists, so it
     /// leaves this unchanged; a change in any notebook moves it.
@@ -219,14 +219,16 @@ enum W2EditStorageStampMemo {
 }
 
 /// Attached to ContentView (which exists only after the launch gate adopted
-/// the key). `fingerprint` is computed by ContentView's body, so this works
-/// whether the view model is observed via Combine or Observation.
+/// the key). The fingerprint is computed here, in the modifier's own body,
+/// so its Observation reads (list counts, notebook counts, goals) re-run
+/// only this modifier after a mutation, not the whole window's body.
 struct WidgetSnapshotPublishing: ViewModifier {
     let vm: JournalViewModel
-    let fingerprint: Int
+    var goals: GoalManager = .shared
 
     func body(content: Content) -> some View {
-        content
+        let fingerprint = WidgetSnapshotPublisher.fingerprint(of: vm, goals: goals)
+        return content
             .onAppear { WidgetSnapshotPublisher.shared.schedule(vm) }
             .onChange(of: fingerprint) { _, _ in WidgetSnapshotPublisher.shared.schedule(vm) }
             // New day: today's words reset and the prompt changes.

@@ -161,7 +161,7 @@ struct WidgetSnapshotScopeTests {
         vm.setActiveJournal(work.id)
         let goals = GoalManager(db: db)
         let flag = WidgetSnapshotChangeFlag()
-        // What ContentView's body does: the fingerprint's reads are its dependencies.
+        // What WidgetSnapshotPublishing's body does: the fingerprint's reads are its dependencies.
         withObservationTracking { _ = WidgetSnapshotPublisher.fingerprint(of: vm, goals: goals) } onChange: { flag.set() }
         var other = JournalEntry.new()
         other.journalId = JournalDefaults.defaultJournalId
@@ -169,6 +169,6 @@ struct WidgetSnapshotScopeTests {
         #expect(db.saveEntry(other))
         vm.reload() // every mutation path ends in a reload or a library update
         #expect(vm.entries.isEmpty, "precondition: the Work list itself did not change")
-        #expect(flag.fired, "ContentView would never recompute the fingerprint")
+        #expect(flag.fired, "the publishing modifier would never recompute the fingerprint")
     }
 }
