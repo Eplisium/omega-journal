@@ -62,7 +62,7 @@ struct SaveQueueTests {
         queue.delay = .milliseconds(10)
         var fired = 0
         queue.queue(Self.entry("A")) { fired += 1 }
-        #expect(await TestWait.until(timeout: .seconds(5)) { fired == 1 })
+        #expect(await TestWait.until(timeout: .seconds(20)) { fired == 1 })
         queue.queue(Self.entry("B")) { fired += 1 }
         queue.persistPending()
         try await Task.sleep(for: .milliseconds(60))

@@ -103,7 +103,7 @@ struct EditorTextModelTests {
         model.userEdited("a b")
         #expect(!textRead.isSet)
         #expect(model.previewText == "a", "the preview waits for the debounce")
-        #expect(await TestWait.until(timeout: .seconds(5)) { model.previewText == "a b" })
+        #expect(await TestWait.until(timeout: .seconds(20)) { model.previewText == "a b" })
 
         let long = String(repeating: "word ", count: EditorSeed.liveCountLimit / 5 + 10)
         model.replace(long)

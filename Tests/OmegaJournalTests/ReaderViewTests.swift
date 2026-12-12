@@ -66,7 +66,7 @@ struct ReaderViewTests {
         defer { window.contentView = nil; window.close() }
         func scansNow() -> Int { BacklinksPanel.backlinkScans[target.id] ?? 0 }
         func splitsNow() -> Int { ReaderCache.bodyPartsSplits[current.body.hashValue] ?? 0 }
-        #expect(await TestWait.until(timeout: .seconds(5)) { TestHost.settle(window, hosting); return scansNow() > 0 })
+        #expect(await TestWait.until(timeout: .seconds(20)) { TestHost.settle(window, hosting); return scansNow() > 0 })
         await TestHost.drain(window, hosting)
         // Counters keyed by this entry / body: other suites may render readers
         // while this test awaits.
@@ -91,7 +91,7 @@ struct ReaderViewTests {
         // Another entry's edit can change backlinks: one rescan.
         let linkerNow = try #require(vm.entry(id: linker.id))
         vm.updateBody("No link any more.", for: linkerNow)
-        #expect(await TestWait.until(timeout: .seconds(5)) { TestHost.settle(window, hosting); return scansNow() > scans })
+        #expect(await TestWait.until(timeout: .seconds(20)) { TestHost.settle(window, hosting); return scansNow() > scans })
         withExtendedLifetime(owner) {}
     }
 }

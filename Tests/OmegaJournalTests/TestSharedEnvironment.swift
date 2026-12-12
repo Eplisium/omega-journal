@@ -151,9 +151,12 @@ enum TestWait {
         let deadline = clock.now.advanced(by: timeout)
         while !condition() {
             if clock.now >= deadline {
-                // Past the deadline only because this task didn't get to run? Let
-                // queued work go first, then decide.
-                await Task.yield()
+                // Past the deadline only because this task didn't get a turn? In a
+                // parallel run ~1,000 main-actor tests share one queue, and a 10 ms
+                // sleep can take 5-7 s to resume, so the work being waited for is
+                // often already queued behind us. `Task.yield()` doesn't reliably
+                // let it go first; a real sleep resumes behind every queued job.
+                try? await Task.sleep(for: interval)
                 return condition()
             }
             try? await Task.sleep(for: interval)

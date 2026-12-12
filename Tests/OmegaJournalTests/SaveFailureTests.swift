@@ -25,9 +25,13 @@ struct SaveFailureTests {
         let writer = FailingWriter(); writer.install(on: vm)
         vm.autosaveDelay = .milliseconds(20)
         try edit(vm, id: id, body: "typed but not stored")
+        let debounce = TestWait.pendingAutosave(vm)
+        #expect(debounce != nil)
         #expect(vm.saveState == .pending)
-        // Nothing else flushes here: only the debounce can end .pending.
-        #expect(await TestWait.until(timeout: .seconds(5)) { vm.saveState != .pending })
+        // Nothing else flushes here: only the debounce can end .pending. Wait
+        // for the debounce task itself, not a wall-clock window: a parallel
+        // run can keep the main actor from running it for several seconds.
+        #expect(await TestWait.settled(debounce, timeout: .seconds(30)))
         #expect(writer.attempts >= 1)
         #expect(vm.saveState == .failed(.writeFailed))
         #expect(vm.saveState != .saved)
