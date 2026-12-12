@@ -206,7 +206,7 @@ struct ImportExportSafetyTests {
             #expect(db.entryCount(scope: .active, journalId: jid) == 1)
             #expect(db.fetchScopes([(.active, .dateDesc)], journalId: jid)[.active]?.map(\.id) == [e.id])
             #expect(db.ftsRankedIds("zebra", scope: .active, journalId: jid) == [e.id])
-            #expect(db.tagsWithCounts(journalId: jid).map(\.tag) == ["t-\(jid.count)"])
+            #expect(db.tagsWithCounts(includeHidden: true, journalId: jid).map(\.tag) == ["t-\(jid.count)"])
         }
     }
 

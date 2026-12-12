@@ -24,7 +24,7 @@ struct TagStorageReconciliationTests {
 
         // The junction table is the sidebar's source of truth; query it fresh
         // (vm.allTags is a cached snapshot taken at create time).
-        #expect(!vm.db.tagsWithCounts().contains { $0.tag == "alpha" },
+        #expect(!vm.db.tagsWithCounts(includeHidden: true).contains { $0.tag == "alpha" },
                 "precondition: junction loss means the sidebar counts 0")
 
         vm.db.reconcileTagStorage()
@@ -33,7 +33,7 @@ struct TagStorageReconciliationTests {
         #expect(healed.tags.contains("alpha"), "text column survives reconciliation")
         #expect(healed.tags.contains("beta"))
         #expect(healed.tags != ["alpha,beta"], "comma inside a tag name means separators were misparsed")
-        let counts = vm.db.tagsWithCounts()
+        let counts = vm.db.tagsWithCounts(includeHidden: true)
         #expect(counts.contains { $0.tag == "alpha" && $0.count == 1 })
         #expect(counts.contains { $0.tag == "beta" && $0.count == 1 })
         #expect(!counts.contains { $0.tag == "orphan-leftover" },
@@ -66,7 +66,7 @@ struct TagStorageReconciliationTests {
 
         let healed = try #require(vm.db.fetchEntry(id: entry.id))
         #expect(healed.tags.contains("gamma"))
-        #expect(vm.db.tagsWithCounts().contains { $0.tag == "gamma" && $0.count == 1 })
+        #expect(vm.db.tagsWithCounts(includeHidden: true).contains { $0.tag == "gamma" && $0.count == 1 })
 
         // Keep the shared singleton database empty for the other suites.
         vm.db.hardDeleteEntry(id: entry.id)

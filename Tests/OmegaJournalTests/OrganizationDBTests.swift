@@ -49,7 +49,7 @@ struct OrganizationDBTests {
         let w = make(vm, "ORG work", body: "unicornword", tags: ["workonly"], journal: work.id)
         #expect(vm.db.fetchAllEntries(scope: .active, journalId: work.id).map(\.id) == [w.id])
         #expect(vm.db.entryCount(scope: .active, journalId: work.id) == 1)
-        #expect(vm.db.tagsWithCounts(journalId: work.id).map(\.tag).contains("workonly") && !vm.db.tagsWithCounts(journalId: work.id).map(\.tag).contains("homeonly"))
+        #expect(vm.db.tagsWithCounts(includeHidden: true, journalId: work.id).map(\.tag).contains("workonly") && !vm.db.tagsWithCounts(includeHidden: true, journalId: work.id).map(\.tag).contains("homeonly"))
         #expect(vm.db.ftsRankedIds("ORG", journalId: JournalDefaults.defaultJournalId).allSatisfy { vm.db.fetchEntry(id: $0)?.journalId == JournalDefaults.defaultJournalId })
 
         vm.journals = vm.db.fetchJournals()
@@ -94,9 +94,9 @@ struct OrganizationDBTests {
         #expect(vm.db.tagColors()["orgp"] == TagColors.palette[0])
         #expect(!vm.db.setTagColor("orgp", hex: "not-a-color"))
         #expect(vm.db.renameTagTree(from: "orgp", to: "orgw") == 2)
-        let names = Set(vm.db.tagsWithCounts().map(\.tag))
+        let names = Set(vm.db.tagsWithCounts(includeHidden: true).map(\.tag))
         #expect(names.isSuperset(of: ["orgw", "orgw/alpha"]) && !names.contains("orgp") && !names.contains("orgp/alpha"))
-        #expect(vm.db.tagsWithCounts().first { $0.tag == "orgw/alpha" }?.count == 2)   // merged
+        #expect(vm.db.tagsWithCounts(includeHidden: true).first { $0.tag == "orgw/alpha" }?.count == 2)   // merged
         #expect(vm.db.tagColors()["orgw"] == TagColors.palette[0])                     // color inherited
     }
 

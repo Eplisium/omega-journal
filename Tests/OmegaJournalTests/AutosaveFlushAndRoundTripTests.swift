@@ -166,7 +166,7 @@ struct AutosaveFlushAndRoundTripTests {
 
         vm.db.renameTag(from: "solo", to: "solo")
 
-        #expect(vm.db.tagsWithCounts().contains { $0.tag == "solo" && $0.count == 1 })
+        #expect(vm.db.tagsWithCounts(includeHidden: true).contains { $0.tag == "solo" && $0.count == 1 })
         #expect(vm.db.fetchEntry(id: entry.id)?.tags.contains("solo") == true)
 
         vm.db.hardDeleteEntry(id: entry.id)

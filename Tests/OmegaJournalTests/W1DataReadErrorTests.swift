@@ -111,7 +111,7 @@ struct W1DataReadErrorTests {
         Self.installBoom(db)
         #expect(db.exec("CREATE TEMP VIEW entries AS SELECT * FROM main.entries WHERE boom();"))
         let before = db.readFailureCount
-        _ = db.tagsWithCounts()
+        _ = db.tagsWithCounts(includeHidden: true)
         #expect(db.readFailureCount > before)
         #expect(db.exec("DROP VIEW temp.entries;"))
     }

@@ -543,7 +543,7 @@ struct W2DataMaintenanceTests {
         #expect(db.saveEntry(W2DataEnv.entry("Elsewhere", "y")))
         let scopes = db.fetchScopes([(scope: .active, sort: .dateDesc)], journalId: odd)
         #expect(scopes[.active]?.map(\.id) == [inOdd.id])
-        #expect(db.tagsWithCounts(journalId: odd).map(\.tag) == ["oddtag"])
+        #expect(db.tagsWithCounts(includeHidden: true, journalId: odd).map(\.tag) == ["oddtag"])
         #expect(!db.journalClause(odd).contains("o'brien"))
         // Splicing quote-doubled values into SQL is a SwiftLint error (sql_quote_doubling).
     }

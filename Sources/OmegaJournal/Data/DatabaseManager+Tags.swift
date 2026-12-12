@@ -17,9 +17,9 @@ extension DatabaseManager {
     /// One query for every entry's tags, grouped by entry id.
     func allTagsByEntry() -> [String: [String]] { tagRepository.allTagsByEntry() }
 
-    /// Source-compatible default (`includeHidden: true`) for existing callers;
-    /// every app call site passes it explicitly and the repository requires it.
-    func tagsWithCounts(includeHidden: Bool = true, journalId: String? = nil) -> [(tag: String, count: Int)] {
+    /// Tag counts. `includeHidden` is required: whether hidden entries' tags
+    /// may be counted is a privacy decision every caller states explicitly.
+    func tagsWithCounts(includeHidden: Bool, journalId: String? = nil) -> [(tag: String, count: Int)] {
         tagRepository.tagsWithCounts(includeHidden: includeHidden, journalId: journalId)
     }
 
