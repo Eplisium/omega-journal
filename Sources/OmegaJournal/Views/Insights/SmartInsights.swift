@@ -62,34 +62,50 @@ struct InsightsThemeCache {
     }
 }
 
-struct CheckinCorrelationRow: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let result: CorrelationResult
-}
+extension CheckinStore {
+    /// Every metric with its loaded values, for `SmartInsightsStats`.
+    var smartInsightsMetrics: [SmartInsightsMetricSeries] {
+        metrics.map { SmartInsightsMetricSeries(id: $0.id, name: $0.name, values: series($0.id)) }
+    }
 
-struct HabitInsightRow: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let streak: Int
-    let rate30: Double
-    let moodDone: Double?
-    let moodNotDone: Double?
+    /// Every habit with the days it was done, for `SmartInsightsStats`.
+    var smartInsightsHabits: [SmartInsightsHabitLog] {
+        habits.map { SmartInsightsHabitLog(id: $0.id, name: $0.name, doneDays: habitLog[$0.id] ?? []) }
+    }
+
+    /// Changes whenever a metric, habit, value or habit tick changes. Reading
+    /// it in a view body also makes that view follow check-in edits.
+    var smartInsightsFingerprint: Int {
+        var hasher = Hasher()
+        hasher.combine(metrics)
+        hasher.combine(habits)
+        hasher.combine(values)
+        hasher.combine(habitLog)
+        return hasher.finalize()
+    }
 }
 
 extension JournalViewModel {
+    // Thin wrappers over `SmartInsightsStats` (OmegaJournalCore) in the
+    // user's current calendar. The maths lives in Core.
+
+    /// The fields the smart sections read (date, mood, tags), never text.
+    nonisolated static func smartInsightsRecords(_ source: [JournalEntry]) -> [SmartInsightsRecord] {
+        source.map { SmartInsightsRecord(date: $0.createdAt, mood: $0.mood.rawValue, tags: $0.tags) }
+    }
+
     func moodSamples(_ source: [JournalEntry]) -> [(date: Date, mood: Int)] {
-        source.map { ($0.createdAt, $0.mood.rawValue) }
+        SmartInsightsStats.moodSamples(Self.smartInsightsRecords(source))
     }
 
     /// Average mood per weekday for the scoped entries.
     func weekdayMood(for source: [JournalEntry]) -> [WeekdayMood] {
-        CheckinStats.moodByWeekday(moodSamples(source))
+        SmartInsightsStats.weekdayMood(Self.smartInsightsRecords(source), calendar: .current)
     }
 
     /// Tags that go with happier / lower days.
     func tagMood(for source: [JournalEntry]) -> [TagMood] {
-        CheckinStats.moodByTag(source.map { ($0.mood.rawValue, $0.tags) })
+        SmartInsightsStats.tagMood(Self.smartInsightsRecords(source))
     }
 
     /// What the theme pass reads: title + body of the most recent entries.
@@ -111,27 +127,17 @@ extension JournalViewModel {
 
     /// Mood vs each check-in metric (sleep, energy, stress, custom).
     func checkinCorrelations(for source: [JournalEntry], store: CheckinStore) -> [CheckinCorrelationRow] {
-        let mood = CheckinStats.dailyMood(moodSamples(source))
-        return store.metrics.compactMap { m in
-            guard let r = CheckinStats.correlation(metricValues: store.series(m.id), dailyMood: mood) else { return nil }
-            return CheckinCorrelationRow(id: m.id, name: m.name.lowercased(), result: r)
-        }
-        .sorted { abs($0.result.r) > abs($1.result.r) }
+        SmartInsightsStats.correlations(Self.smartInsightsRecords(source), metrics: store.smartInsightsMetrics,
+                                        calendar: .current)
     }
 
     func habitInsights(for source: [JournalEntry], store: CheckinStore) -> [HabitInsightRow] {
-        let mood = CheckinStats.dailyMood(moodSamples(source))
-        return store.habits.map { h in
-            let done = store.habitLog[h.id] ?? []
-            let split = HabitStats.moodWithHabit(doneDays: done, dailyMood: mood)
-            return HabitInsightRow(id: h.id, name: h.name, streak: store.streak(h.id),
-                                   rate30: HabitStats.completionRate(doneDays: done, days: 30, today: Date()),
-                                   moodDone: split.done, moodNotDone: split.notDone)
-        }
+        SmartInsightsStats.habitRows(Self.smartInsightsRecords(source), habits: store.smartInsightsHabits,
+                                     today: Date(), calendar: .current)
     }
 
     func streakRuns(for source: [JournalEntry]) -> [StreakRun] {
-        StreakHistory.runs(days: Set(source.map { Calendar.current.startOfDay(for: $0.createdAt) }))
+        SmartInsightsStats.streakRuns(Self.smartInsightsRecords(source), calendar: .current)
     }
 
     // MARK: Year in review
