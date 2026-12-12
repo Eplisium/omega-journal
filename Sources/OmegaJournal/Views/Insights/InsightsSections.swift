@@ -39,10 +39,10 @@ struct InsightsHeaderSection: View, Equatable {
         VStack(alignment: .leading, spacing: 5) {
             Text("Insights")
                 .font(OmegaTheme.font(.heading, .bold, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
             Text("A quieter way to notice your writing rhythm.")
                 .font(OmegaTheme.font(.body))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
     }
 
@@ -73,10 +73,10 @@ struct InsightsSummarySection: View, Equatable {
         VStack(alignment: .leading, spacing: 8) {
             Text("Your \(periodLabel.lowercased()) in writing")
                 .font(OmegaTheme.font(.meta, .medium, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
             Text(summaryBody)
                 .font(OmegaTheme.font(.body))
-                .foregroundColor(theme.bodyTextColor)
+                .foregroundStyle(theme.bodyTextColor)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(OmegaTheme.Spacing.lg)
@@ -119,11 +119,11 @@ struct InsightsSparseNote: View, Equatable {
         let _ = probe?.hit(.sparse)
         HStack(spacing: 10) {
             Image(systemName: "leaf")
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .accessibilityHidden(true)
             Text(ReflectionEmptyCopy.sparseMessage(writingDays: writingDays))
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -362,14 +362,14 @@ struct InsightsEmptySection: View, Equatable {
         VStack(spacing: 12) {
             Image(systemName: copy.icon)
                 .font(OmegaTheme.font(.display, .light))
-                .foregroundColor(theme.accentColor.opacity(0.7))
+                .foregroundStyle(theme.accentColor.opacity(0.7))
                 .accessibilityHidden(true)
             Text(copy.title)
                 .font(OmegaTheme.font(.heading, .semibold, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
             Text(copy.message)
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: OmegaTheme.scaled(420))
             HStack(spacing: 10) {
@@ -388,7 +388,7 @@ struct InsightsEmptySection: View, Equatable {
         Button { onAction(action) } label: {
             Label(action.title(isAuthenticated: isAuthenticated), systemImage: action.icon)
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(primary ? theme.onAccentColor : theme.accentColor)
+                .foregroundStyle(primary ? theme.onAccentColor : theme.accentColor)
                 .padding(.horizontal, OmegaTheme.Spacing.ml)
                 .padding(.vertical, OmegaTheme.Spacing.s)
                 .background(Capsule().fill(primary ? theme.accentColor : theme.accentColor.opacity(0.14)))

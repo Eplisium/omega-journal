@@ -138,16 +138,14 @@ jobs:
           unzip -q -o "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
           "$RUNNER_TEMP/swiftlint/swiftlint" version
 
-      # Findings that predate the gate live in scripts/swiftlint-baseline.json and are
-      # reported, not failed; anything new fails. Fixing a baselined finding needs no
-      # baseline change. To accept a finding on purpose, regenerate the baseline:
-      #   swiftlint lint --quiet --write-baseline scripts/swiftlint-baseline.json
-      - name: Lint (strict, new findings only)
+      # No baseline: any finding fails. Fix it, or (only where a rule is genuinely wrong
+      # for one line) add `// swiftlint:disable:next <rule>` with the reason above it.
+      - name: Lint (strict)
         run: |
           lint="$RUNNER_TEMP/swiftlint/swiftlint"
           total="$("$lint" lint --quiet --reporter json 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' || echo "?")"
-          echo "### SwiftLint: $total finding(s), baselined ones excluded from the gate" >> "$GITHUB_STEP_SUMMARY"
-          "$lint" lint --quiet --strict --baseline scripts/swiftlint-baseline.json --reporter github-actions-logging
+          echo "### SwiftLint: $total finding(s)" >> "$GITHUB_STEP_SUMMARY"
+          "$lint" lint --quiet --strict --reporter github-actions-logging
 
   scripts:
     name: Script checks

@@ -28,6 +28,6 @@ struct OmegaEyebrow: View {
             .textCase(.uppercase)
             .font(OmegaTheme.font(.meta, .semibold))
             .tracking(tracking)
-            .foregroundColor(theme.secondaryTextColor)
+            .foregroundStyle(theme.secondaryTextColor)
     }
 }

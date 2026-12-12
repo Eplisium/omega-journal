@@ -69,7 +69,7 @@ struct OmegaIconButton: View {
                 // hover highlight instead of a bordered tile.
                 Image(systemName: systemImage)
                     .font(OmegaTheme.font(size, .medium))
-                    .foregroundColor(iconColor)
+                    .foregroundStyle(iconColor)
                     .frame(width: OmegaTheme.scaled(OJGlassMetrics.clusterIcon),
                            height: OmegaTheme.scaled(OJGlassMetrics.clusterIcon))
                     .background(Circle().fill(wash))
@@ -77,7 +77,7 @@ struct OmegaIconButton: View {
             } else {
                 Image(systemName: systemImage)
                     .font(OmegaTheme.font(size, .medium))
-                    .foregroundColor(iconColor)
+                    .foregroundStyle(iconColor)
                     .frame(width: OmegaTheme.scaled(control.side), height: OmegaTheme.scaled(control.side))
                     .background(
                         RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)

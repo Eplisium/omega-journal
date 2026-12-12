@@ -115,8 +115,11 @@ final class QuickCapturePresence {
         defaults.set(value, forKey: QuickCapture.insertedKey)
     }
 
+    /// Strong captures on purpose: nothing here stores the binding, so there is no
+    /// cycle, and the binding can never outlive the presence and trap (as `unowned`
+    /// could) or read a made-up value (as `weak` would).
     var binding: Binding<Bool> {
-        Binding(get: { [unowned self] in isInserted }, set: { [unowned self] in set($0) })
+        Binding(get: { self.isInserted }, set: { self.set($0) })
     }
 }
 

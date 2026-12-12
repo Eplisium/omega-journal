@@ -36,12 +36,12 @@ struct EditorPreviewPane: View, Equatable {
                 if !title.isEmpty {
                     Text(title)
                         .font(OmegaTheme.font(.title, .bold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                 }
                 if markdown.isEmpty {
                     Text("Nothing to preview yet.")
                         .font(OmegaTheme.font(.body))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 } else {
                     let link = W2EditReaderCache.linkableTitles(vm)
                     MarkdownBodyView(markdown: markdown,

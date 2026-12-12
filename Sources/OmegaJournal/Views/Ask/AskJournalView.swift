@@ -185,15 +185,15 @@ struct AskJournalView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkles").foregroundColor(theme.accentColor).accessibilityHidden(true)
+                Image(systemName: "sparkles").foregroundStyle(theme.accentColor).accessibilityHidden(true)
                 Text("Ask your journal")
                     .font(OmegaTheme.serifTitleFont)
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .accessibilityAddTraits(.isHeader)
             }
             Label(W2EditAskScope.privacyLine(includesHidden: includesHidden), systemImage: "lock.fill")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
             if let notebook = vm.activeJournalId.flatMap({ id in vm.journals.first { $0.id == id } }) {
                 Picker("Search", selection: $scopeRaw) {
                     Text("This notebook (\(notebook.name))").tag(W2EditAskScope.thisNotebook.rawValue)
@@ -206,7 +206,7 @@ struct AskJournalView: View {
             } else {
                 Text("Searching all notebooks")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
         }
     }
@@ -238,11 +238,11 @@ struct AskJournalView: View {
         case .idle:
             Text("Answers come only from your own entries, with links to the entries they used.")
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         case .answering:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Looking through your entries…").font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+                Text("Looking through your entries…").font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
                 Spacer()
                 Button("Stop") { model.cancel() }
             }
@@ -250,17 +250,17 @@ struct AskJournalView: View {
         case .noMatches:
             Text("Nothing in your journal seems to match. Try different words.")
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         case .failed(let message):
             Text(message)
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(theme.dangerColor)
+                .foregroundStyle(theme.dangerColor)
                 .fixedSize(horizontal: false, vertical: true)
         case .answered(let answer, let sources):
             VStack(alignment: .leading, spacing: 14) {
                 Text(answer)
                     .font(OmegaTheme.font(.body))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Answer: \(answer)")
@@ -278,20 +278,20 @@ struct AskJournalView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(source.number)")
                     .font(OmegaTheme.font(.meta, .bold)).monospacedDigit()
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .frame(width: 18, height: 18)
                     .background(Circle().fill(theme.accentColor.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(source.title)
                         .font(OmegaTheme.font(.caption, .semibold))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .underline()
                     Text(source.createdAt.formatted(date: .abbreviated, time: .omitted))
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                Image(systemName: "arrow.up.right").font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
                     .accessibilityHidden(true)
             }
             .padding(.vertical, 6).padding(.horizontal, 8)
@@ -306,12 +306,12 @@ struct AskJournalView: View {
     private var unavailableNotice: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Ask your journal needs Apple Intelligence")
-                .font(OmegaTheme.font(.body, .semibold)).foregroundColor(theme.titleTextColor)
+                .font(OmegaTheme.font(.body, .semibold)).foregroundStyle(theme.titleTextColor)
             if case .unavailable(let why) = availability {
-                Text(why).font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+                Text(why).font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
             }
             Text("It works entirely on your Mac with Apple's on-device model, so it's only offered where that model can run. Everything else in Omega Journal works as usual.")
-                .font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+                .font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
@@ -321,9 +321,9 @@ struct AskJournalView: View {
     private var disabledNotice: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("On-device writing help is off")
-                .font(OmegaTheme.font(.body, .semibold)).foregroundColor(theme.titleTextColor)
+                .font(OmegaTheme.font(.body, .semibold)).foregroundStyle(theme.titleTextColor)
             Text("Ask your journal uses Apple's on-device model to read a few of your entries and answer. Nothing leaves this Mac, and hidden entries are left out unless they are unlocked and you allow them in Settings.")
-                .font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+                .font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Turn On On-Device Writing Help") {
                 SmartAssist.setEnabled(true)

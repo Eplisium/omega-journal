@@ -31,7 +31,7 @@ struct SettingsCard<Content: View>: View {
             HStack(spacing: 8) {
                 Image(systemName: icon)
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .frame(width: 22, height: 22)
                     .background(
                         RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous)
@@ -40,7 +40,7 @@ struct SettingsCard<Content: View>: View {
                 Text(title)
                     .font(OmegaTheme.font(.meta, .semibold))
                     .tracking(0.5)
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
 
             VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +53,7 @@ struct SettingsCard<Content: View>: View {
             if let footnote {
                 Text(footnote)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .padding(.leading, 2)
             }
         }
@@ -89,17 +89,17 @@ struct SettingsRow<Trailing: View>: View {
             if let icon {
                 Image(systemName: icon)
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .frame(width: 18)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(OmegaTheme.font(.caption, .medium))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                 if let subtitle {
                     Text(subtitle)
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -139,11 +139,11 @@ struct SettingsValueRow: View {
             // the control rows around them.
             Text(title)
                 .font(OmegaTheme.font(.caption, .medium))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
             Spacer(minLength: 12)
             Text(value)
                 .font(OmegaTheme.font(.caption, design: .rounded))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .monospacedDigit()
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -229,7 +229,7 @@ struct GoalTargetField: View {
             TextField("", text: $text)
                 .textFieldStyle(.plain)
                 .font(OmegaTheme.font(.caption, .semibold, design: .rounded))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 48)
                 .focused($isFocused)
@@ -238,7 +238,7 @@ struct GoalTargetField: View {
             // ("words" and "entries" no longer make ragged edges).
             Text(unit)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .frame(width: 44, alignment: .leading)
         }
         .padding(.horizontal, 9)

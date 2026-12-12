@@ -16,17 +16,17 @@ struct OmegaEmptyState: View {
                 Circle().fill(theme.accentColor.opacity(0.12)).frame(width: OmegaTheme.scaled(64), height: OmegaTheme.scaled(64))
                 Image(systemName: systemImage)
                     .font(OmegaTheme.font(.title, .light))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
             }
             .accessibilityHidden(true)
             Text(title)
                 .font(OmegaTheme.headingFont)
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .multilineTextAlignment(.center)
             if let message {
                 Text(message)
                     .font(OmegaTheme.bodyFont)
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: OmegaTheme.scaled(320))
             }

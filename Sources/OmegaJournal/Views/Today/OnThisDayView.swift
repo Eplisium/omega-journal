@@ -22,13 +22,13 @@ struct OnThisDayView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "clock.arrow.circlepath")
                             .font(OmegaTheme.font(.title, .medium))
-                            .foregroundColor(theme.memoryColor)
+                            .foregroundStyle(theme.memoryColor)
                         Text("On This Day")
                             .font(OmegaTheme.titleFont)
                     }
                     Text(todayFormatted)
                         .font(OmegaTheme.font(.body))
-                        .foregroundColor(.secondary)
+                        .foregroundStyle(Color.secondary)
                 }
 
                 if thisDay.isEmpty {
@@ -38,7 +38,7 @@ struct OnThisDayView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("You wrote on this day in \(thisDay.count == 1 ? "a previous year" : "previous years"):")
                             .font(OmegaTheme.font(.bodyLarge, .medium))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(Color.secondary)
 
                         ForEach(thisDay) { entry in
                             memoryCard(entry)
@@ -64,15 +64,15 @@ struct OnThisDayView: View {
                     .frame(width: OmegaTheme.scaled(90), height: OmegaTheme.scaled(90))
                 Image(systemName: "calendar.badge.clock")
                     .font(OmegaTheme.font(.display, .light))
-                    .foregroundColor(theme.memoryColor.opacity(0.7))
+                    .foregroundStyle(theme.memoryColor.opacity(0.7))
             }
             VStack(spacing: 8) {
                 Text("No memories for today yet")
                     .font(OmegaTheme.font(.heading, .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(Color.secondary)
                 Text("Keep journaling and your past entries will appear here on their anniversaries.")
                     .font(OmegaTheme.font(.body))
-                    .foregroundColor(.secondary.opacity(0.7))
+                    .foregroundStyle(Color.secondary.opacity(0.7))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: OmegaTheme.scaled(360))
             }
@@ -81,7 +81,7 @@ struct OnThisDayView: View {
                     Button(action: onWriteToday) {
                         Label("Write today's entry", systemImage: "square.and.pencil")
                             .font(OmegaTheme.font(.body, .semibold))
-                            .foregroundColor(theme.onAccentColor)
+                            .foregroundStyle(theme.onAccentColor)
                             .ojAccentCapsule(theme.accentColor, horizontal: 16, vertical: 9)
                     }
                     .ojGlassButtonStyle(prominent: true, height: 38)
@@ -90,7 +90,7 @@ struct OnThisDayView: View {
                     Button(action: onBrowseCalendar) {
                         Label("Browse the calendar", systemImage: "calendar")
                             .font(OmegaTheme.font(.body, .medium))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .padding(.horizontal, OmegaTheme.Spacing.ml).padding(.vertical, OmegaTheme.Spacing.ms)
                             .background(Capsule().strokeBorder(theme.accentColor.opacity(0.45), lineWidth: 1))
                     }
@@ -112,21 +112,21 @@ struct OnThisDayView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.title.isEmpty ? "Untitled" : entry.title)
                         .font(OmegaTheme.font(.heading, .semibold))
-                        .foregroundColor(.primary)
+                        .foregroundStyle(Color.primary)
                     HStack(spacing: 6) {
                         Text("\(yearsAgo) \(yearsAgo == 1 ? "year" : "years") ago")
                             .font(OmegaTheme.font(.caption, .medium))
-                            .foregroundColor(theme.memoryColor)
+                            .foregroundStyle(theme.memoryColor)
                         Text("·")
-                            .foregroundColor(.secondary.opacity(0.5))
+                            .foregroundStyle(Color.secondary.opacity(0.5))
                         Text(entry.createdAt.formatted(date: .long, time: .shortened))
                             .font(OmegaTheme.metaFont)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(Color.secondary)
                         Text("·")
-                            .foregroundColor(.secondary.opacity(0.5))
+                            .foregroundStyle(Color.secondary.opacity(0.5))
                         Text(entry.readingTime)
                             .font(OmegaTheme.metaFont)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
                 Spacer()
@@ -137,7 +137,7 @@ struct OnThisDayView: View {
                     ForEach(entry.tags, id: \.self) { tag in
                         Text("#\(tag)")
                             .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(theme.accentColor.opacity(0.85))
+                            .foregroundStyle(theme.accentColor.opacity(0.85))
                             .padding(.horizontal, OmegaTheme.Spacing.s)
                             .padding(.vertical, OmegaTheme.Spacing.xs)
                             .background(theme.accentColor.opacity(0.10))
@@ -148,7 +148,7 @@ struct OnThisDayView: View {
 
             Text(entry.isHidden && !biometricAuth.isAuthenticated ? "Hidden · unlock to read" : entry.preview)
                 .font(OmegaTheme.font(.bodyLarge))
-                .foregroundColor(.secondary)
+                .foregroundStyle(Color.secondary)
                 .lineLimit(4)
                 .lineSpacing(3)
         }

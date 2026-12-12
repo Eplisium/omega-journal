@@ -36,24 +36,24 @@ struct OmegaMetricTile: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.heading, .medium))
-                .foregroundColor(tint)
+                .foregroundStyle(tint)
                 .frame(width: OmegaTheme.scaled(33), height: OmegaTheme.scaled(33))
                 .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.row, style: .continuous).fill(tint.opacity(0.14)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(OmegaTheme.font(.heading, .bold, design: .rounded))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .lineLimit(1)
                 Text(label)
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                     .lineLimit(1)
                 if let detail {
                     // One line on every tile, so a row of tiles keeps one
                     // height (a 2-line detail made one tile taller than its peers).
                     Text(detail)
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .omegaTooltip(detail)
@@ -71,18 +71,18 @@ struct OmegaMetricTile: View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.bodyLarge, .medium))
-                .foregroundColor(tint)
+                .foregroundStyle(tint)
                 .frame(width: OmegaTheme.scaled(24), height: OmegaTheme.scaled(24))
                 .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous).fill(tint.opacity(0.12)))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(OmegaTheme.font(.bodyLarge, .bold, design: .rounded))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .lineLimit(1)
                 Text(label)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             Spacer(minLength: 0)
         }

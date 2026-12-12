@@ -28,18 +28,18 @@ struct CheckinCard: View {
                     HStack(spacing: OmegaTheme.Spacing.m) {
                         Image(systemName: metric.icon)
                             .font(OmegaTheme.font(.caption, .semibold))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .frame(width: OmegaTheme.scaled(18))
                             .accessibilityHidden(true)
                         Text(metric.name)
                             .font(OmegaTheme.bodyFont)
-                            .foregroundColor(theme.titleTextColor)
+                            .foregroundStyle(theme.titleTextColor)
                             .frame(width: OmegaTheme.scaled(84), alignment: .leading)
                         MetricInput(metric: metric, store: store)
                         Spacer(minLength: 0)
                         if isEditing {
                             Button { store.removeMetric(metric.id) } label: {
-                                Image(systemName: "minus.circle.fill").foregroundColor(theme.dangerColor)
+                                Image(systemName: "minus.circle.fill").foregroundStyle(theme.dangerColor)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Remove \(metric.name)")
@@ -53,7 +53,7 @@ struct CheckinCard: View {
 
     private var addSheet: some View {
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.l) {
-            Text("New metric").font(OmegaTheme.headingFont).foregroundColor(theme.titleTextColor)
+            Text("New metric").font(OmegaTheme.headingFont).foregroundStyle(theme.titleTextColor)
             TextField("Name (e.g. Water, Focus)", text: $newName).textFieldStyle(.roundedBorder)
             Picker("Type", selection: $newKind) {
                 Text("1–5 scale").tag(CheckinMetricKind.scale)
@@ -99,7 +99,7 @@ private struct MetricInput: View {
                         Text("\(n)")
                             .font(OmegaTheme.font(.caption, .semibold, design: .rounded))
                             .frame(width: OmegaTheme.scaled(26), height: OmegaTheme.scaled(26))
-                            .foregroundColor(selected ? theme.onAccentColor : theme.secondaryTextColor)
+                            .foregroundStyle(selected ? theme.onAccentColor : theme.secondaryTextColor)
                             .background(Circle().fill(selected ? theme.accentColor : theme.surface2))
                     }
                     .buttonStyle(.plain)
@@ -118,7 +118,7 @@ private struct MetricInput: View {
                     .onAppear { text = format(store.value(metric.id)) }
                     .onChange(of: text) { _, _ in commit() }
                 if !metric.unit.isEmpty {
-                    Text(metric.unit).font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
+                    Text(metric.unit).font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
                 }
             }
         }
@@ -162,7 +162,7 @@ struct HabitStrip: View {
                 }
                 if store.habits.isEmpty && !adding {
                     Text("No habits yet. Add one to see it on your heatmap.")
-                        .font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
+                        .font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
                 } else {
                     FlowLayout(spacing: OmegaTheme.Spacing.s) {
                         ForEach(store.habits) { habit in
@@ -177,7 +177,7 @@ struct HabitStrip: View {
                                     }
                                 }
                                 .font(OmegaTheme.font(.caption, .medium))
-                                .foregroundColor(done ? theme.onAccentColor : theme.titleTextColor)
+                                .foregroundStyle(done ? theme.onAccentColor : theme.titleTextColor)
                                 .padding(.horizontal, OmegaTheme.Spacing.ms).padding(.vertical, OmegaTheme.Spacing.sm)
                                 .background(Capsule().fill(done ? theme.accentColor : theme.surface2))
                             }

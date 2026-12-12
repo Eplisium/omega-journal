@@ -54,14 +54,14 @@ public enum MarkdownLogic {
     // The line classifiers are internal: `MarkdownHighlight` (the editor's
     // source colouring) uses the same ones as `parseBlocks`.
 
-    private static let quotePrefixRegex = try! NSRegularExpression(pattern: #"^(?:[ \t]*>[ \t]?)+"#)
-    private static let taskRegex = try! NSRegularExpression(pattern: #"^([ \t]*)([-*+]) \[([ xX])\](?: (.*))?$"#)
-    private static let bulletRegex = try! NSRegularExpression(pattern: #"^([ \t]*)([-*+])[ \t]+(.*)$"#)
-    private static let bulletMarkerOnlyRegex = try! NSRegularExpression(pattern: #"^([ \t]*)([-*+])[ \t]*$"#)
-    private static let orderedRegex = try! NSRegularExpression(pattern: #"^([ \t]*)(\d{1,9})([.)])(?:[ \t]+(.*))?$"#)
-    private static let headingRegex = try! NSRegularExpression(pattern: #"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$"#)
-    private static let tableSeparatorRegex = try! NSRegularExpression(
-        pattern: #"^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$"#)
+    private static let quotePrefixRegex = NSRegularExpression.compiled(#"^(?:[ \t]*>[ \t]?)+"#)
+    private static let taskRegex = NSRegularExpression.compiled(#"^([ \t]*)([-*+]) \[([ xX])\](?: (.*))?$"#)
+    private static let bulletRegex = NSRegularExpression.compiled(#"^([ \t]*)([-*+])[ \t]+(.*)$"#)
+    private static let bulletMarkerOnlyRegex = NSRegularExpression.compiled(#"^([ \t]*)([-*+])[ \t]*$"#)
+    private static let orderedRegex = NSRegularExpression.compiled(#"^([ \t]*)(\d{1,9})([.)])(?:[ \t]+(.*))?$"#)
+    private static let headingRegex = NSRegularExpression.compiled(#"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$"#)
+    private static let tableSeparatorRegex = NSRegularExpression.compiled(
+        #"^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$"#)
 
     /// The line classifiers, for `MarkdownHighlight`.
     enum LineClassifier {

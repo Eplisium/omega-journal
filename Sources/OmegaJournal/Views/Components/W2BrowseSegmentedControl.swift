@@ -30,7 +30,7 @@ struct W2BrowseSegmentedControl<Value: Hashable>: View {
                 } label: {
                     Text(title(option))
                         .font(OmegaTheme.font(.caption, isOn ? .semibold : .medium))
-                        .foregroundColor(isOn ? theme.titleTextColor : theme.secondaryTextColor)
+                        .foregroundStyle(isOn ? theme.titleTextColor : theme.secondaryTextColor)
                         .lineLimit(1)
                         .fixedSize()
                         .padding(.horizontal, OmegaTheme.Spacing.m)

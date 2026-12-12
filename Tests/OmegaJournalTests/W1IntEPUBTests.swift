@@ -44,8 +44,8 @@ struct W1IntEPUBTests {
         #expect(data.u16(at: 8) == 0)
         #expect(data.u16(at: 26) == 8)
         #expect(data.u16(at: 28) == 0)
-        #expect(String(decoding: data[30..<38], as: UTF8.self) == "mimetype")
-        #expect(String(decoding: data[38..<58], as: UTF8.self) == "application/epub+zip")
+        #expect(String(data: data[30..<38], encoding: .utf8) == "mimetype")
+        #expect(String(data: data[38..<58], encoding: .utf8) == "application/epub+zip")
         let (zip, files) = try Self.entries(of: data)
         #expect(zip.entries.first?.name == "mimetype")
         for name in ["META-INF/container.xml", "OEBPS/content.opf", "OEBPS/nav.xhtml", "OEBPS/toc.ncx", "OEBPS/style.css",
@@ -58,10 +58,11 @@ struct W1IntEPUBTests {
         let data = try EPUBBuilder.build(Self.book(), calendar: Self.utc)
         let (zip, files) = try Self.entries(of: data)
         for (name, entry) in files where name.hasSuffix(".xhtml") || name.hasSuffix(".opf") || name.hasSuffix(".xml") || name.hasSuffix(".ncx") {
-            let xml = String(decoding: try zip.contents(of: entry), as: UTF8.self)
+            let xml = try #require(String(data: try zip.contents(of: entry), encoding: .utf8))
             #expect(EPUBBuilder.isWellFormedXML(xml), "\(name) is not well-formed")
         }
-        let opf = String(decoding: try zip.contents(of: #require(files["OEBPS/content.opf"])), as: UTF8.self)
+        let opfEntry = try #require(files["OEBPS/content.opf"])
+        let opf = try #require(String(data: try zip.contents(of: opfEntry), encoding: .utf8))
         #expect(opf.contains(#"version="3.0""#))
         #expect(opf.contains("urn:uuid:8F1C2C1A-6D7E-4C55-9B53-5D5B2E1D3A10"))
         #expect(opf.contains("<dc:title>My &lt;Journal&gt; &amp; Co</dc:title>"))
@@ -70,15 +71,18 @@ struct W1IntEPUBTests {
         for name in files.keys where name.hasPrefix("OEBPS/text/") || name.hasPrefix("OEBPS/images/") {
             #expect(opf.contains(#"href="\#(name.dropFirst("OEBPS/".count))""#), "\(name) not in manifest")
         }
-        let container = String(decoding: try zip.contents(of: #require(files["META-INF/container.xml"])), as: UTF8.self)
+        let containerEntry = try #require(files["META-INF/container.xml"])
+        let container = try #require(String(data: try zip.contents(of: containerEntry), encoding: .utf8))
         #expect(container.contains(#"full-path="OEBPS/content.opf""#))
     }
 
     @Test func entriesAreOrderedAndContentIsSafe() throws {
         let data = try EPUBBuilder.build(Self.book(), calendar: Self.utc)
         let (zip, files) = try Self.entries(of: data)
-        let first = String(decoding: try zip.contents(of: #require(files["OEBPS/text/entry-0001.xhtml"])), as: UTF8.self)
-        let second = String(decoding: try zip.contents(of: #require(files["OEBPS/text/entry-0002.xhtml"])), as: UTF8.self)
+        let firstEntry = try #require(files["OEBPS/text/entry-0001.xhtml"])
+        let first = try #require(String(data: try zip.contents(of: firstEntry), encoding: .utf8))
+        let secondEntry = try #require(files["OEBPS/text/entry-0002.xhtml"])
+        let second = try #require(String(data: try zip.contents(of: secondEntry), encoding: .utf8))
         // Oldest first: the untitled entry ("a") is chapter 1.
         #expect(first.contains("<h1>Untitled</h1>"))
         #expect(first.contains("<h2>Heading</h2>"))
@@ -92,7 +96,8 @@ struct W1IntEPUBTests {
         #expect(second.contains("Paris"))          // place shown in the meta line
         #expect(!second.contains("stamp:"))        // the stamp comment itself is dropped
         #expect(second.contains("#walks"))
-        let nav = String(decoding: try zip.contents(of: #require(files["OEBPS/nav.xhtml"])), as: UTF8.self)
+        let navEntry = try #require(files["OEBPS/nav.xhtml"])
+        let nav = try #require(String(data: try zip.contents(of: navEntry), encoding: .utf8))
         #expect(nav.contains(#"epub:type="toc""#))
         #expect(nav.contains("December 2025"))
         #expect(nav.range(of: "Untitled")!.lowerBound < nav.range(of: "Second")!.lowerBound)
@@ -106,7 +111,8 @@ struct W1IntEPUBTests {
                                        EPUBImage(originalName: "c.heic", data: Data([1]), mediaType: "image/heic")])
         let data = try EPUBBuilder.build(EPUBBook(title: "T", entries: [entry]), calendar: Self.utc)
         let (zip, files) = try Self.entries(of: data)
-        let page = String(decoding: try zip.contents(of: #require(files["OEBPS/text/entry-0001.xhtml"])), as: UTF8.self)
+        let pageEntry = try #require(files["OEBPS/text/entry-0001.xhtml"])
+        let page = try #require(String(data: try zip.contents(of: pageEntry), encoding: .utf8))
         #expect(page.contains(#"<figure><img src="../images/img-0001.png" alt="sunset"/></figure>"#))
         #expect(page.contains(#"<img src="../images/img-0002.png" alt="b.png"/>"#))
         #expect(page.range(of: "End.")!.lowerBound < page.range(of: "img-0002")!.lowerBound)
@@ -128,7 +134,7 @@ struct W1IntEPUBTests {
         p.standardError = pipe
         try p.run()
         p.waitUntilExit()
-        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let out = try #require(String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8))
         #expect(p.terminationStatus == 0, "\(out)")
         #expect(out.contains("No errors detected"))
     }
@@ -191,10 +197,11 @@ struct W1IntEPUBScopeTests {
         let kept = ExportManager.epubEntries(Self.all, scope: .all, includeHidden: false).entries
         let data = try ExportManager.epubData(kept, title: "T")
         let zip = try AppleJournalZipReader(data: data)
-        let text = try zip.entries.map { String(decoding: try zip.contents(of: $0), as: UTF8.self) }.joined()
-        #expect(text.contains("body a"))
-        #expect(!text.contains("body h"))
-        #expect(!text.contains("body t"))
+        // Byte search over every member (images are not UTF-8), so nothing can hide in an undecodable file.
+        let bytes = try zip.entries.reduce(into: Data()) { $0.append(try zip.contents(of: $1)) }
+        #expect(bytes.range(of: Data("body a".utf8)) != nil)
+        #expect(bytes.range(of: Data("body h".utf8)) == nil)
+        #expect(bytes.range(of: Data("body t".utf8)) == nil)
     }
 
     @Test func imagesAreConvertedToReaderFormats() throws {

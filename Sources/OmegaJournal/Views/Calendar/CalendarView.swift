@@ -166,10 +166,10 @@ struct CalendarView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Calendar")
                 .font(OmegaTheme.font(.bodyLarge, .bold, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
             Text("Reflect on your writing rhythm without leaving the workspace.")
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
     }
 
@@ -204,7 +204,7 @@ struct CalendarView: View {
 
             Text(anchorMonth.formatted(.dateTime.month(.wide).year()))
                 .font(OmegaTheme.font(.body, .semibold))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .lineLimit(1)
                 .fixedSize()
                 .frame(minWidth: OmegaTheme.scaled(132))
@@ -236,11 +236,11 @@ struct CalendarView: View {
             // One quiet line instead of a grid of zeros and dashes.
             HStack(spacing: 10) {
                 Image(systemName: "calendar")
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .accessibilityHidden(true)
                 Text("No writing in \(monthTitle).")
                     .font(OmegaTheme.font(.caption, .medium))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, OmegaTheme.Spacing.l)
@@ -304,7 +304,7 @@ struct CalendarView: View {
                     ForEach(Self.weekdayHeaders(calendar: calendar)) { header in
                         Text(header.symbol.uppercased())
                             .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                             .frame(maxWidth: .infinity)
                             .accessibilityHidden(true)
                     }

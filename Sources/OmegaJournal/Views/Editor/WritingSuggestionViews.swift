@@ -31,17 +31,17 @@ struct SuggestionPopoverView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: item.icon)
                                     .font(OmegaTheme.font(.caption, .medium))
-                                    .foregroundColor(theme.accentColor)
+                                    .foregroundStyle(theme.accentColor)
                                     .frame(width: 20)
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(item.title)
                                         .font(OmegaTheme.font(.caption, .medium))
-                                        .foregroundColor(theme.titleTextColor)
+                                        .foregroundStyle(theme.titleTextColor)
                                         .lineLimit(1)
                                     if !item.subtitle.isEmpty {
                                         Text(item.subtitle)
                                             .font(OmegaTheme.font(.meta))
-                                            .foregroundColor(theme.secondaryTextColor)
+                                            .foregroundStyle(theme.secondaryTextColor)
                                             .lineLimit(1)
                                     }
                                 }
@@ -96,7 +96,7 @@ struct WritingFocusSettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Focus & typography")
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
 
             Toggle("Typewriter scrolling", isOn: $typewriter)
             Toggle("Dim other paragraphs", isOn: $dimOthers)
@@ -113,7 +113,7 @@ struct WritingFocusSettingsView: View {
                     Text("Line height")
                     Spacer()
                     Text(String(format: "%.2f", WritingFocusLogic.clampedLineHeight(lineHeight)))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 Slider(value: $lineHeight, in: WritingFocusLogic.lineHeightRange, step: 0.05)
                     .accessibilityLabel("Line height")
@@ -124,7 +124,7 @@ struct WritingFocusSettingsView: View {
                     Text("Column width")
                     Spacer()
                     Text(columnWidth <= 0 ? "Full" : "\(Int(WritingFocusLogic.clampedColumnWidth(columnWidth))) pt")
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 HStack(spacing: 8) {
                     Slider(value: Binding(
@@ -139,7 +139,7 @@ struct WritingFocusSettingsView: View {
             }
         }
         .font(OmegaTheme.font(.caption))
-        .foregroundColor(theme.bodyTextColor)
+        .foregroundStyle(theme.bodyTextColor)
         .padding(14)
         .frame(width: 280)
     }
@@ -155,10 +155,10 @@ struct EntryStampEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Place & weather")
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
             Text("Typed by you and stored with this entry only. Nothing is looked up.")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
             // Editing the name drops saved map coordinates (they belonged to the old place).
             TextField("Place (e.g. Lisbon)", text: Binding(get: { stamp.location },
                                                            set: { stamp.editLocation($0) }))
@@ -213,7 +213,7 @@ struct WritingFooterView: View {
             row(showDetails: false, showSession: false, showReason: false)
         }
         .font(OmegaTheme.font(.meta))
-        .foregroundColor(theme.secondaryTextColor)
+        .foregroundStyle(theme.secondaryTextColor)
         .labelStyle(.titleAndIcon)
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
@@ -250,7 +250,7 @@ struct WritingFooterView: View {
                 Button(action: onGoDeeper) {
                     Label("Go deeper", systemImage: "sparkles")
                         .labelStyle(showSession ? AnyLabelStyle(.titleAndIcon) : AnyLabelStyle(.iconOnly))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
@@ -262,7 +262,7 @@ struct WritingFooterView: View {
             sprintMenu
 
             if isZen {
-                Text("⎋ exit zen").foregroundColor(theme.secondaryTextColor.opacity(0.7)).fixedSize()
+                Text("⎋ exit zen").foregroundStyle(theme.secondaryTextColor.opacity(0.7)).fixedSize()
             }
             saveIndicator(showReason: showReason)
         }
@@ -290,7 +290,7 @@ struct WritingFooterView: View {
                 Button(SaveStatusPresentation.retryLabel) { onRetrySave() }
                     .buttonStyle(.plain)
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .padding(.horizontal, 6).padding(.vertical, 1)
                     .background(Capsule().fill(theme.accentColor.opacity(0.14)))
                     .accessibilityLabel(SaveStatusPresentation.retryAccessibilityLabel)
@@ -298,7 +298,7 @@ struct WritingFooterView: View {
                     .fixedSize()
             }
         }
-        .foregroundColor(tint)
+        .foregroundStyle(tint)
         .fixedSize()
         .layoutPriority(3)
         .help(SaveStatusPresentation.help(saveState) ?? "")
@@ -322,7 +322,7 @@ struct WritingFooterView: View {
                     .stroke(theme.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if ring.isComplete {
-                    Image(systemName: "checkmark").font(OmegaTheme.font(.meta, .bold)).foregroundColor(theme.accentColor)
+                    Image(systemName: "checkmark").font(OmegaTheme.font(.meta, .bold)).foregroundStyle(theme.accentColor)
                         .scaleEffect(0.55)
                 }
             }
@@ -361,7 +361,7 @@ struct WritingFooterView: View {
                              : "\(WritingSessionMath.clock(sprint.remaining(at: context.date))) · +\(sprint.wordsWritten(currentWords: wordCount))")
                             .monospacedDigit()
                     }
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(theme.accentColor.opacity(0.14)))
                 }

@@ -33,7 +33,7 @@ struct MarkdownBodyView: View {
                             onResize: onResizeImage.map { cb in { width in cb(line, width) } })
                     } else {
                         Text(ref.alt.isEmpty ? "[image: \(ref.filename)]" : "[image: \(ref.alt)]")
-                            .foregroundColor(style.mutedColor)
+                            .foregroundStyle(style.mutedColor)
                     }
                 }
             }
@@ -54,7 +54,7 @@ struct MarkdownBodyView: View {
             switch segment {
             case .text(_, let attr):
                 Text(attr)
-                    .foregroundColor(textColor)
+                    .foregroundStyle(textColor)
                     .lineSpacing(lineSpacing)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +90,7 @@ struct MarkdownBodyView: View {
 
     private func cell(_ text: AttributedString, _ align: MarkdownBlockItem.Alignment, header: Bool) -> some View {
         Text(text)
-            .foregroundColor(textColor)
+            .foregroundStyle(textColor)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment(align), vertical: .center))
             .background(header ? style.mutedColor.opacity(0.12) : Color.clear)

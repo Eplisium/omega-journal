@@ -243,14 +243,14 @@ struct EntryListView: View {
             HStack(alignment: .center, spacing: 8) {
                 Text(collectionTitle)
                     .font(OmegaTheme.font(.heading, .semibold, design: .serif))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 if let journal = vm.activeJournal { notebookScopePill(journal) }
                 Text("\(count)")
                     .font(OmegaTheme.font(.meta, .semibold, design: .rounded))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .padding(.horizontal, OmegaTheme.Spacing.s)
                     .padding(.vertical, OmegaTheme.Spacing.xs)
                     .background(Capsule().fill(theme.accentColor.opacity(0.12)))
@@ -258,7 +258,7 @@ struct EntryListView: View {
             }
             Text(collectionSubtitle)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
@@ -280,7 +280,7 @@ struct EntryListView: View {
                 Image(systemName: "xmark").font(OmegaTheme.font(.meta, .bold))
             }
             .font(OmegaTheme.font(.meta, .medium))
-            .foregroundColor(theme.bodyTextColor)
+            .foregroundStyle(theme.bodyTextColor)
             .padding(.horizontal, OmegaTheme.Spacing.s)
             .padding(.vertical, OmegaTheme.Spacing.xs)
             .frame(maxWidth: OmegaTheme.scaled(120))
@@ -299,12 +299,12 @@ struct EntryListView: View {
         HStack(spacing: 8) {
             Image(systemName: biometricAuth.isAuthenticated ? "lock.open.fill" : "lock.fill")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
             Text(biometricAuth.isAuthenticated
                  ? "Hidden content is visible — lock if someone walks by."
                  : "Content is hidden — authenticate to reveal.")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
             Spacer()
             if biometricAuth.isAuthenticated {
                 Button {
@@ -316,7 +316,7 @@ struct EntryListView: View {
                         Text("Lock")
                             .font(OmegaTheme.font(.meta, .semibold))
                     }
-                    .foregroundColor(theme.onAccentColor)
+                    .foregroundStyle(theme.onAccentColor)
                     .ojAccentCapsule(theme.accentColor, horizontal: 10, vertical: 4)
                 }
                 .ojGlassButtonStyle(prominent: true, height: 24)
@@ -331,13 +331,13 @@ struct EntryListView: View {
                         Text("Unlock")
                             .font(OmegaTheme.font(.meta, .semibold))
                     }
-                    .foregroundColor(theme.onAccentColor)
+                    .foregroundStyle(theme.onAccentColor)
                     .ojAccentCapsule(theme.accentColor, horizontal: 10, vertical: 4)
                 }
                 .ojGlassButtonStyle(prominent: true, height: 24)
             }
         }
-        .foregroundColor(theme.secondaryTextColor)
+        .foregroundStyle(theme.secondaryTextColor)
         .padding(.horizontal, OmegaTheme.Spacing.m)
         .padding(.vertical, OmegaTheme.Spacing.s)
         .background(theme.accentColor.opacity(0.08))
@@ -406,12 +406,12 @@ struct EntryListView: View {
             if section.isPinned {
                 Image(systemName: "pin.fill")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
             }
             OmegaEyebrow(verbatim: section.title)
             Text("\(section.entries.count)")
                 .font(OmegaTheme.font(.meta, design: .rounded))
-                .foregroundColor(theme.secondaryTextColor.opacity(0.6))
+                .foregroundStyle(theme.secondaryTextColor.opacity(0.6))
             Spacer()
         }
         .padding(.horizontal, OmegaTheme.Spacing.sm)
@@ -424,14 +424,14 @@ struct EntryListView: View {
             Spacer()
             Image(systemName: vm.searchText.isEmpty ? (selection?.icon ?? "book.closed") : "magnifyingglass")
                 .font(OmegaTheme.font(.display, .light))
-                .foregroundColor(theme.secondaryTextColor.opacity(0.4))
+                .foregroundStyle(theme.secondaryTextColor.opacity(0.4))
             VStack(spacing: 4) {
                 Text(emptyTitle)
                     .font(OmegaTheme.font(.body, .medium))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                 Text(emptySubtitle)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .multilineTextAlignment(.center)
             }
             if let recovery = recoveryState {
@@ -447,7 +447,7 @@ struct EntryListView: View {
                 } label: {
                     Text("Write your first entry")
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.onAccentColor)
+                        .foregroundStyle(theme.onAccentColor)
                         .ojAccentCapsule(theme.accentColor, horizontal: 12, vertical: 6)
                 }
                 .ojGlassButtonStyle(prominent: true, height: 30)
@@ -463,7 +463,7 @@ struct EntryListView: View {
         Button { perform(action) } label: {
             Text(action.title)
                 .font(OmegaTheme.font(.meta, .medium))
-                .foregroundColor(primary ? theme.onAccentColor : theme.accentColor)
+                .foregroundStyle(primary ? theme.onAccentColor : theme.accentColor)
                 .padding(.horizontal, OmegaTheme.Spacing.m)
                 .padding(.vertical, primary ? 6 : 2)
                 .background(Capsule().fill(primary ? theme.accentColor : .clear))

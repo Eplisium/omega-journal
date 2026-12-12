@@ -25,25 +25,25 @@ struct TodayCheckinSection: View {
                 HStack(spacing: 12) {
                     Image(systemName: "heart.text.square")
                         .font(OmegaTheme.font(.body, .semibold))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Daily check-in")
                             .font(OmegaTheme.font(.caption, .semibold))
-                            .foregroundColor(theme.titleTextColor)
+                            .foregroundStyle(theme.titleTextColor)
                         Text(summary.text)
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                     }
                     Spacer(minLength: 8)
                     if summary.isComplete {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .accessibilityHidden(true)
                     }
                     Image(systemName: "chevron.right")
                         .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                         .accessibilityHidden(true)
                 }

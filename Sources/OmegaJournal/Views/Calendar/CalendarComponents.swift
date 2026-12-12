@@ -19,7 +19,7 @@ struct MonthChevronButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .frame(width: OmegaTheme.scaled(36), height: OmegaTheme.scaled(W2BrowseCalendarHeader.controlHeight))
                 .background(
                     Circle()
@@ -51,7 +51,7 @@ struct PillActionButton: View {
         Button(action: action) {
             Text(title)
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, OmegaTheme.Spacing.l)
@@ -117,7 +117,7 @@ struct CalendarDayCell: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(calendar.component(.day, from: day))")
                         .font(OmegaTheme.font(.bodyLarge, isToday ? .bold : .semibold, design: .rounded))
-                        .foregroundColor(isFuture ? theme.secondaryTextColor.opacity(0.55) : theme.titleTextColor)
+                        .foregroundStyle(isFuture ? theme.secondaryTextColor.opacity(0.55) : theme.titleTextColor)
                     Spacer(minLength: 0)
                 }
 
@@ -140,7 +140,7 @@ struct CalendarDayCell: View {
                             Text("\(safeEntries.count)")
                         }
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .lineLimit(1)
                     }
                 }
@@ -222,17 +222,17 @@ struct CalendarEntryRow: View {
                     if entry.isHidden {
                         Image(systemName: "lock.open")
                             .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .accessibilityHidden(true)
                     }
                     Text(entry.displayTitle)
                         .font(OmegaTheme.font(.caption, .semibold))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .lineLimit(1)
                 }
                 Text("\(entry.createdAt.formatted(date: .omitted, time: .shortened)) · \(entry.wordCount) words")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .lineLimit(1)
             }
 
@@ -240,7 +240,7 @@ struct CalendarEntryRow: View {
 
             Image(systemName: "chevron.right")
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .accessibilityHidden(true)
         }
     }
@@ -249,20 +249,20 @@ struct CalendarEntryRow: View {
         HStack(spacing: 10) {
             Image(systemName: "lock.fill")
                 .font(OmegaTheme.font(.body, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .frame(width: OmegaTheme.scaled(24))
             VStack(alignment: .leading, spacing: 2) {
                 Text("Private entry")
                     .font(OmegaTheme.font(.caption, .semibold))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                 Text("Unlock to view")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             Spacer()
             Image(systemName: "lock.open")
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .accessibilityHidden(true)
         }
     }

@@ -122,18 +122,18 @@ private struct AssistHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: "sparkles").foregroundColor(theme.accentColor).accessibilityHidden(true)
-            Text(title).font(OmegaTheme.font(.caption, .semibold)).foregroundColor(theme.titleTextColor)
+            Image(systemName: "sparkles").foregroundStyle(theme.accentColor).accessibilityHidden(true)
+            Text(title).font(OmegaTheme.font(.caption, .semibold)).foregroundStyle(theme.titleTextColor)
             Spacer(minLength: 8)
             Label("On this Mac", systemImage: "lock.fill")
                 .labelStyle(.titleAndIcon)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .help("Runs on this Mac with Apple Intelligence. Nothing is sent anywhere.")
             if let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark").font(OmegaTheme.font(.meta, .bold))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .frame(width: 18, height: 18)
                         .contentShape(Rectangle())
                 }
@@ -150,7 +150,7 @@ private struct AssistLoadingRow: View {
     var body: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(text).font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+            Text(text).font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
         }
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -178,7 +178,7 @@ struct WritingHelpPopover: View {
             case .failed(let message):
                 Text(message)
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.dangerColor)
+                    .foregroundStyle(theme.dangerColor)
                     .fixedSize(horizontal: false, vertical: true)
             case .ready(let s):
                 suggestionBody(s)
@@ -219,7 +219,7 @@ struct WritingHelpPopover: View {
                 Toggle(isOn: $model.choice.useTitle) {
                     Text(title)
                         .font(OmegaTheme.font(.body, .semibold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .toggleStyle(.checkbox)
@@ -227,7 +227,7 @@ struct WritingHelpPopover: View {
                 if !currentTitle.trimmingCharacters(in: .whitespaces).isEmpty && model.choice.useTitle {
                     Text("Replaces “\(currentTitle)”")
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
             }
         }
@@ -240,7 +240,7 @@ struct WritingHelpPopover: View {
                 }
                 Text("Click a tag to keep or skip it.")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
         }
 
@@ -249,7 +249,7 @@ struct WritingHelpPopover: View {
                 sectionLabel("Summary")
                 Text(summary)
                     .font(OmegaTheme.font(.caption).italic())
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 Toggle("Add as a quote at the top of the entry", isOn: $model.choice.insertSummary)
@@ -263,7 +263,7 @@ struct WritingHelpPopover: View {
         Text(text.uppercased())
             .font(OmegaTheme.font(.meta, .semibold))
             .tracking(0.6)
-            .foregroundColor(theme.secondaryTextColor)
+            .foregroundStyle(theme.secondaryTextColor)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -277,7 +277,7 @@ struct WritingHelpPopover: View {
                     .accessibilityHidden(true)
                 Text("#\(tag)").font(OmegaTheme.font(.meta, .medium))
             }
-            .foregroundColor(accepted ? theme.onAccentColor : theme.accentColor)
+            .foregroundStyle(accepted ? theme.onAccentColor : theme.accentColor)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(Capsule().fill(accepted ? theme.accentColor : theme.accentColor.opacity(0.08)))
             .overlay(Capsule().strokeBorder(theme.accentColor.opacity(accepted ? 0 : 0.45), lineWidth: 1))
@@ -311,7 +311,7 @@ struct GoDeeperPanel: View {
             case .failed(let message):
                 Text(message)
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.dangerColor)
+                    .foregroundStyle(theme.dangerColor)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
@@ -341,7 +341,7 @@ struct GoDeeperPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(question)
                 .font(OmegaTheme.font(.body, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             HStack(spacing: 6) {
@@ -352,7 +352,7 @@ struct GoDeeperPanel: View {
                         Label(style == .quote ? "Quote" : "Heading",
                               systemImage: style == .quote ? "text.quote" : "number")
                             .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .padding(.horizontal, 7).padding(.vertical, 3)
                             .background(Capsule().fill(theme.accentColor.opacity(0.12)))
                     }

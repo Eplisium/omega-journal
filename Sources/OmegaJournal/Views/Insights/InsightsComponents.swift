@@ -33,16 +33,16 @@ struct PatternRow: View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(tint)
+                .foregroundStyle(tint)
                 .frame(width: OmegaTheme.scaled(27), height: OmegaTheme.scaled(27))
                 .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous).fill(tint.opacity(0.13)))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                 Text(value)
                     .font(OmegaTheme.font(.caption, .semibold))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                     .lineLimit(1)
             }
             Spacer()
@@ -71,17 +71,17 @@ struct InsightsEntryRow: View {
                         if entry.isHidden {
                             Image(systemName: "lock.open")
                                 .font(OmegaTheme.font(.meta, .semibold))
-                                .foregroundColor(theme.accentColor)
+                                .foregroundStyle(theme.accentColor)
                                 .accessibilityHidden(true)
                         }
                         Text(entry.displayTitle)
                             .font(OmegaTheme.font(.caption, .semibold))
-                            .foregroundColor(theme.titleTextColor)
+                            .foregroundStyle(theme.titleTextColor)
                             .lineLimit(1)
                     }
                     Text("\(entry.createdAt.formatted(.dateTime.month(.abbreviated).day())) · \(entry.wordCount) words")
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .lineLimit(1)
                 }
 
@@ -89,7 +89,7 @@ struct InsightsEntryRow: View {
 
                 Image(systemName: "chevron.right")
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.secondaryTextColor.opacity(isHovered ? 0.9 : 0.45))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(isHovered ? 0.9 : 0.45))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, OmegaTheme.Spacing.m)
@@ -132,16 +132,16 @@ struct DayEntriesSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Self.dayFormatter.string(from: day))
                         .font(OmegaTheme.font(.bodyLarge, .semibold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                     Text("\(entries.count) \(entries.count == 1 ? "entry" : "entries") written this day")
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 Spacer()
                 Button(action: { dismiss() }) {
                     Label("Close", systemImage: "xmark")
                         .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .padding(.horizontal, OmegaTheme.Spacing.ms)
                         .padding(.vertical, OmegaTheme.Spacing.sm)
                         .background(Capsule().fill(theme.accentColor.opacity(0.14)))
@@ -174,10 +174,10 @@ func chartEmptyState(_ message: String, icon: String) -> some View {
         VStack(spacing: 8) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.title, .light))
-                .foregroundColor(.secondary.opacity(0.55))
+                .foregroundStyle(Color.secondary.opacity(0.55))
             Text(message)
                 .font(OmegaTheme.font(.caption))
-                .foregroundColor(.secondary)
+                .foregroundStyle(Color.secondary)
         }
         .padding(.vertical, OmegaTheme.Spacing.xxl)
         Spacer()

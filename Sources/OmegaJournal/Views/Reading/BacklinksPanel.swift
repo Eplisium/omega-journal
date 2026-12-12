@@ -63,7 +63,7 @@ struct BacklinksPanel: View {
             if presentation.showsLinkedFrom {
                 Text(presentation.linkedFromHeading)
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(backlinks) { other in linkRow(other, action: nil) }
             }
@@ -71,7 +71,7 @@ struct BacklinksPanel: View {
             if showMentions, let mentions, !mentions.isEmpty {
                 Text("Mentioned without a link")
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, presentation.showsLinkedFrom ? OmegaTheme.Spacing.s : 0)
                 ForEach(mentions) { other in
@@ -118,7 +118,7 @@ struct BacklinksPanel: View {
                             .font(OmegaTheme.font(.meta, .semibold))
                         Text(title).font(OmegaTheme.font(.meta, .medium))
                     }
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title)
@@ -130,7 +130,7 @@ struct BacklinksPanel: View {
                 Button(action: onShowGraph) {
                     Label("Graph", systemImage: "point.3.connected.trianglepath.dotted")
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open link graph")
@@ -144,9 +144,9 @@ struct BacklinksPanel: View {
         HStack(spacing: OmegaTheme.Spacing.s) {
             Button { vm.select(other) } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(other.displayTitle).font(OmegaTheme.font(.caption, .medium)).foregroundColor(theme.titleTextColor).lineLimit(1)
+                    Text(other.displayTitle).font(OmegaTheme.font(.caption, .medium)).foregroundStyle(theme.titleTextColor).lineLimit(1)
                     Text(other.createdAt.formatted(date: .abbreviated, time: .omitted))
-                        .font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                        .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

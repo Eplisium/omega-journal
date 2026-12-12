@@ -261,22 +261,22 @@ struct AppLockOverlay: View {
                 VStack(spacing: OmegaTheme.Spacing.l) {
                     Image(systemName: "lock.fill")
                         .font(OmegaTheme.font(.display, .light))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .accessibilityHidden(true)
                     Text("Omega Journal is locked")
                         .font(OmegaTheme.serifTitleFont)
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                     if lock.failedAttempt {
                         Text("Authentication didn't complete.")
                             .font(OmegaTheme.metaFont)
-                            .foregroundColor(theme.dangerColor)
+                            .foregroundStyle(theme.dangerColor)
                     }
                     Button {
                         Task { await lock.unlock() }
                     } label: {
                         Label("Unlock", systemImage: "touchid")
                             .font(OmegaTheme.font(.body, .semibold))
-                            .foregroundColor(theme.onAccentColor)
+                            .foregroundStyle(theme.onAccentColor)
                             .padding(.horizontal, 18).padding(.vertical, 9)
                             .background(Capsule().fill(theme.accentColor))
                     }

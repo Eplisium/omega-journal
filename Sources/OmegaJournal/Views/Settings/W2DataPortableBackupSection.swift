@@ -145,18 +145,18 @@ private struct PassphraseSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(isCreate ? W2DataBackupCopy.createTitle : W2DataBackupCopy.restoreTitle).font(.headline)
-            if let fileName { Text(fileName).font(.callout).foregroundColor(theme.secondaryTextColor) }
+            if let fileName { Text(fileName).font(.callout).foregroundStyle(theme.secondaryTextColor) }
             Form {
                 SecureField("Passphrase", text: $passphrase)
                 if isCreate { SecureField("Repeat passphrase", text: $confirm) }
             }
             .formStyle(.columns)
             Text(isCreate ? W2DataBackupCopy.createFootnote : W2DataBackupCopy.restoreFootnote)
-                .font(.caption).foregroundColor(theme.secondaryTextColor)
+                .font(.caption).foregroundStyle(theme.secondaryTextColor)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 if let problem, !passphrase.isEmpty {
-                    Text(problem).font(.caption).foregroundColor(theme.warningColor)
+                    Text(problem).font(.caption).foregroundStyle(theme.warningColor)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel).keyboardShortcut(.cancelAction)

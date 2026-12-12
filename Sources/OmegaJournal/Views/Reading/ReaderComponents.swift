@@ -33,7 +33,7 @@ struct ReaderToolbar: View {
                 } label: {
                     Label("Restore", systemImage: "arrow.uturn.backward")
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .ojUnlessGlass(.toolbarControl) { label in
                             label
                                 .padding(.horizontal, 10)
@@ -47,7 +47,7 @@ struct ReaderToolbar: View {
 
                 Text("\(max(0, DatabaseManager.trashRetentionDays - entry.daysInTrash)) days until permanent deletion")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
 
                 ActionButton(icon: "trash.slash", color: .red, active: true, tooltip: "Delete Forever", isDestructive: true) {
                     showPermanentDeleteConfirmation = true
@@ -62,7 +62,7 @@ struct ReaderToolbar: View {
                 } label: {
                     Label("Edit", systemImage: "pencil")
                         .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(theme.onAccentColor)
+                        .foregroundStyle(theme.onAccentColor)
                         .ojUnlessGlass(.primaryAction) { label in
                             label
                                 .padding(.horizontal, 12)
@@ -104,7 +104,7 @@ struct ReaderToolbar: View {
                         Text(entry.mood.face).font(OmegaTheme.font(.body))
                         Text(entry.mood.label).font(OmegaTheme.font(.meta))
                     }
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -189,7 +189,7 @@ struct ReaderToolbar: View {
         } label: {
             Label("More", systemImage: "ellipsis.circle")
                 .font(OmegaTheme.font(.meta, .medium))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .padding(.horizontal, GlassSupport.usesGlass(.toolbarControl) ? 6 : 0)
         }
         .menuStyle(.borderlessButton)
@@ -230,7 +230,7 @@ struct ReaderHeader: View {
         VStack(alignment: .leading, spacing: 9) {
             Text(entry.displayTitle)
                 .font(OmegaTheme.font(.title, .bold, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
 
@@ -247,7 +247,7 @@ struct ReaderHeader: View {
                     ForEach(tags, id: \.self) { tag in
                         Text("#\(tag)")
                             .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2.5)
                             .background(Capsule().fill(theme.accentColor.opacity(0.14)))
@@ -259,7 +259,7 @@ struct ReaderHeader: View {
             if entry.updatedAt.timeIntervalSince(entry.createdAt) > 60 {
                 Text("Edited \(entry.updatedAt.formatted(.relative(presentation: .named)))")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor.opacity(0.8))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.8))
             }
 
             Divider().opacity(0.2).padding(.top, 2)
@@ -271,7 +271,7 @@ struct ReaderHeader: View {
             .font(OmegaTheme.font(.meta))
             .lineLimit(1)
             .fixedSize()
-            .foregroundColor(color ?? theme.secondaryTextColor)
+            .foregroundStyle(color ?? theme.secondaryTextColor)
             .padding(.horizontal, 7)
             .padding(.vertical, 2.5)
             .background(
@@ -307,17 +307,17 @@ struct HiddenContentGate: View {
                     .frame(width: 64, height: 64)
                 Image(systemName: "lock.fill")
                     .font(OmegaTheme.font(.title, .light))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
             }
 
             VStack(spacing: 5) {
                 Text("Content Hidden")
                     .font(OmegaTheme.font(.bodyLarge, .semibold, design: .serif))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
 
                 Text("Authenticate with \(biometricAuth.biometricType) to view this entry.")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
 
             Button {
@@ -329,7 +329,7 @@ struct HiddenContentGate: View {
                     Text("Unlock")
                         .font(OmegaTheme.font(.caption, .semibold))
                 }
-                .foregroundColor(onAccentColor)
+                .foregroundStyle(onAccentColor)
                 .ojAccentCapsule(theme.accentColor, horizontal: 20, vertical: 8)
             }
             .ojGlassButtonStyle(prominent: true, height: 36)
@@ -364,7 +364,7 @@ struct ReaderAttachments: View {
             Text("ATTACHMENTS (\(attachments.count))")
                 .font(OmegaTheme.font(.meta, .semibold))
                 .tracking(0.7)
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
 
             ForEach(attachments) { attachment in
                 if attachment.isAudio {
@@ -387,11 +387,11 @@ struct ReaderAttachments: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(attachment.filename)
                     .font(OmegaTheme.font(.caption, .medium))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .lineLimit(1)
                 Text(attachment.mimeType)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             Spacer()
             Button {
@@ -406,7 +406,7 @@ struct ReaderAttachments: View {
             } label: {
                 Image(systemName: "arrow.up.forward.square")
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
             }
             .buttonStyle(.plain)
             .omegaTooltip("Open")
@@ -435,7 +435,7 @@ struct ReaderAttachments: View {
     private var fileIcon: some View {
         Image(systemName: "doc.fill")
             .font(OmegaTheme.font(.heading))
-            .foregroundColor(theme.accentColor)
+            .foregroundStyle(theme.accentColor)
             .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
             .background(RoundedRectangle(cornerRadius: 6).fill(theme.cardColor.opacity(0.6)))
     }
@@ -447,7 +447,7 @@ struct ReaderAttachments: View {
             Button { onRemove(attachment) } label: {
                 Image(systemName: "xmark.circle")
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             .buttonStyle(.plain)
             .omegaTooltip("Remove…")

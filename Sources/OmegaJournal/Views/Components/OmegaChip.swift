@@ -37,7 +37,7 @@ struct OmegaChip: View {
             if let systemImage { Image(systemName: systemImage).font(OmegaTheme.font(.meta, .semibold)) }
             Text(title).font(OmegaTheme.font(.meta, .medium)).lineLimit(1)
         }
-        .foregroundColor(isSelected ? theme.onAccentColor : color)
+        .foregroundStyle(isSelected ? theme.onAccentColor : color)
         .padding(.horizontal, OmegaTheme.Spacing.s)
         .padding(.vertical, OmegaTheme.Spacing.xs)
         .background(
