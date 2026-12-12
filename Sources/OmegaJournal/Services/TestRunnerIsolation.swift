@@ -18,12 +18,23 @@ import OmegaJournalCore
 /// existing "is this a test run?" check (paths, key, diagnostics, widget
 /// snapshot) agrees without knowing about test runners itself.
 nonisolated enum TestRunnerIsolation {
+    /// True inside `swift test` / XCTest. Not true for QA builds of the app,
+    /// which use the test database but still need the real unlock prompt.
+    static let isTestRunnerProcess: Bool = isTestRunner(processName: ProcessInfo.processInfo.processName,
+                                                         environment: ProcessInfo.processInfo.environment)
+
+    /// Pure form of `isTestRunnerProcess`.
+    static func isTestRunner(processName: String, environment: [String: String]) -> Bool {
+        ["swiftpm-testing-helper", "xctest"].contains(processName)
+            || environment["XCTestConfigurationFilePath"] != nil
+    }
+
     /// The two variables to set, or nil when nothing needs doing: not a test
     /// runner, or the run already chose its own test journal. Pure.
     static func environmentOverride(isTestRunner: Bool, environment: [String: String],
                                     fallbackDirectory: URL) -> [String: String]? {
         guard isTestRunner else { return nil }
-        guard (environment[MASDataJournalLocation.testDatabaseEnvKey] ?? "").isEmpty else { return nil }
+        guard !JournalLocation.isTestOrQAMode(environment: environment) else { return nil }
         return [
             MASDataJournalLocation.testDatabaseEnvKey:
                 fallbackDirectory.appendingPathComponent(MASDataJournalLocation.databaseFileName).path,
@@ -47,7 +58,7 @@ nonisolated enum TestRunnerIsolation {
 
     private static let applied: Void = {
         let fallback = fallbackDirectory()
-        guard let override = environmentOverride(isTestRunner: BiometricAuth.isTestRunnerProcess,
+        guard let override = environmentOverride(isTestRunner: isTestRunnerProcess,
                                                  environment: ProcessInfo.processInfo.environment,
                                                  fallbackDirectory: fallback) else { return }
         removeStaleRuns(in: fallback.deletingLastPathComponent())

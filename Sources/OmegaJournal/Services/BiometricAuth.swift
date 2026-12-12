@@ -65,13 +65,9 @@ final class BiometricAuth {
         }
     }
 
-    /// True inside `swift test` / XCTest. Not true for QA builds of the app,
-    /// which use the test database but still need the real unlock prompt.
-    nonisolated static let isTestRunnerProcess: Bool = {
-        let info = ProcessInfo.processInfo
-        return ["swiftpm-testing-helper", "xctest"].contains(info.processName)
-            || info.environment["XCTestConfigurationFilePath"] != nil
-    }()
+    /// Forwards to `TestRunnerIsolation.isTestRunnerProcess` (the one home of
+    /// the check); kept so existing call sites and tests compile unchanged.
+    nonisolated static var isTestRunnerProcess: Bool { TestRunnerIsolation.isTestRunnerProcess }
 
     /// Test seam: replaces the system prompt.
     @ObservationIgnored var evaluateOverride: (() async -> Bool)?

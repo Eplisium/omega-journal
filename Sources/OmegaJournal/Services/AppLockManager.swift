@@ -57,7 +57,7 @@ final class AppLockManager {
         // Inside the test runner the default does nothing, so lock tests can't race
         // tests that use the shared temp folder (they inject their own sweep).
         self.sweepTemporaryFiles = sweepTemporaryFiles
-            ?? (BiometricAuth.isTestRunnerProcess ? {} : { MemoTempFiles.sweep() })
+            ?? (TestRunnerIsolation.isTestRunnerProcess ? {} : { MemoTempFiles.sweep() })
         self.schedulesIdleTimer = schedulesIdleTimer ?? observeApp
         let enabled = db.getSetting(Self.enabledKey, defaultValue: "false") == "true"
         let raw = Int(db.getSetting(Self.timeoutKey, defaultValue: "0")) ?? 0

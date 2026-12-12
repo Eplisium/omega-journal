@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MetricKit
+import OmegaJournalCore
 import os
 
 // MARK: - Local diagnostics (wave 2, eng)
@@ -40,7 +41,7 @@ nonisolated struct W2EngDiagnosticsStore: Sendable {
     /// they never touch the real folder.
     static func defaultDirectory(environment: [String: String] = ProcessInfo.processInfo.environment,
                                  fileManager: FileManager = .default) -> URL {
-        if let testDB = environment["OMEGA_JOURNAL_TEST_DATABASE_PATH"], !testDB.isEmpty {
+        if let testDB = JournalLocation.testDatabasePath(environment: environment) {
             return URL(fileURLWithPath: testDB).deletingLastPathComponent()
                 .appendingPathComponent(folderName, isDirectory: true)
         }
@@ -97,7 +98,7 @@ nonisolated struct W2EngDiagnosticsStore: Sendable {
 /// file I/O.
 nonisolated final class W2EngDiagnostics: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
     static let shared = W2EngDiagnostics()
-    static let log = Logger(subsystem: "com.eplisium.omega-journal", category: "diagnostics")
+    static let log = Logger(subsystem: OmegaLog.subsystem, category: "diagnostics")
 
     let store: W2EngDiagnosticsStore
     private let lock = NSLock()
@@ -111,7 +112,7 @@ nonisolated final class W2EngDiagnostics: NSObject, MXMetricManagerSubscriber, @
     /// Subscribes to MetricKit (idempotent). Doesn't touch the journal, so it
     /// is safe before the launch gate has the key. Skipped inside the test runner.
     func start() {
-        guard !BiometricAuth.isTestRunnerProcess else { return }
+        guard !TestRunnerIsolation.isTestRunnerProcess else { return }
         lock.lock()
         defer { lock.unlock() }
         guard !started else { return }
@@ -172,7 +173,7 @@ nonisolated final class W2EngDiagnostics: NSObject, MXMetricManagerSubscriber, @
 ///     let entries = OJSignpost.interval("search") { vm.runSearch() }
 ///     let id = OJSignpost.begin("launch") … OJSignpost.end("launch", id)
 nonisolated enum OJSignpost {
-    static let signposter = OSSignposter(subsystem: "com.eplisium.omega-journal", category: .pointsOfInterest)
+    static let signposter = OSSignposter(subsystem: OmegaLog.subsystem, category: .pointsOfInterest)
 
     /// Times `body` as one interval named `name`.
     @discardableResult

@@ -97,8 +97,7 @@ final class W2EngUpdateChecker {
     /// Test and QA runs (temp journal via the test env vars, or the test
     /// runner) never check on their own.
     var isIsolatedRun: Bool {
-        if let path = environment["OMEGA_JOURNAL_TEST_DATABASE_PATH"], !path.isEmpty { return true }
-        return BiometricAuth.isTestRunnerProcess
+        JournalLocation.isTestOrQAMode(environment: environment) || TestRunnerIsolation.isTestRunnerProcess
     }
 
     var lastCheck: Date? { defaults.object(forKey: Self.lastCheckKey) as? Date }

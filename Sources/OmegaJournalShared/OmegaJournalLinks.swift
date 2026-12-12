@@ -1,4 +1,5 @@
 import Foundation
+import OmegaJournalCore
 
 // MARK: - Deep links
 
@@ -67,7 +68,8 @@ public enum OmegaJournalAppGroup {
     /// Set together with `OMEGA_JOURNAL_TEST_DATABASE_PATH` to let a QA/test run
     /// publish to a NON-production group (e.g. the QA bundle's own group).
     public static let testGroupEnvKey = "OMEGA_JOURNAL_TEST_APP_GROUP"
-    public static let testDatabaseEnvKey = "OMEGA_JOURNAL_TEST_DATABASE_PATH"
+    /// Core owns the variable; this alias keeps existing call sites compiling.
+    public static let testDatabaseEnvKey = MASDataJournalLocation.testDatabaseEnvKey
 
     /// Group id from an Info.plist dictionary, if packaging wrote one.
     public static func identifier(infoDictionary: [String: Any]?) -> String? {
@@ -88,7 +90,7 @@ public enum OmegaJournalAppGroup {
     ///   `OMEGA_JOURNAL_TEST_APP_GROUP` names a group that is not production —
     ///   a test journal must never overwrite the real widget's numbers.
     public static func publishDecision(bundleGroup: String?, environment: [String: String]) -> PublishDecision {
-        let testMode = !(environment[testDatabaseEnvKey] ?? "").isEmpty
+        let testMode = JournalLocation.isTestOrQAMode(environment: environment)
         if testMode {
             guard let test = environment[testGroupEnvKey]?.trimmingCharacters(in: .whitespaces), !test.isEmpty else {
                 return .skip(reason: "test database in use and no \(testGroupEnvKey)")
