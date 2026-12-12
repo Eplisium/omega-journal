@@ -23,8 +23,9 @@ macOS 14+ SwiftUI journal app. Swift package, **zero third-party dependencies** 
   properties, use `@Bindable` for `$` bindings, and `@Environment(Type.self)` for injected ones.
 - Views redraw only for properties they read. Mark caches, debounce tasks, snapshots and timers
   `@ObservationIgnored`; a tracked property written during `body` loops (`writingDaysCache`).
-- Observation notifies on every set, even with an equal value: guard assignments that feed the App scene
-  (`QuickCapturePresence`) or expensive views with `if new != old`.
+- Older toolchains notify on every set, even with an equal value: guard assignments that feed the App scene
+  (`QuickCapturePresence`) or expensive views with `if new != old`. Don't rely on an equal-value set to wake
+  observers either (Swift 6.4 skips it for `Equatable` properties).
 - No Combine for state: persistence of `sortOrder`/`filter` is `didSet`; lock-state changes arrive through
   `BiometricAuth.observeSessionChanges(owner:)`.
 
@@ -57,27 +58,36 @@ swift test --filter "TagStorageReconciliationTests" # …or by suite struct name
 bash build_app.sh    # package "Omega Journal.app" (note the space) + regenerate icon
 ```
 
-Suites: "Archive and trash lifecycle", "Autosave flush and export round-trip", "Hidden entry tag participation", "Tag storage reconciliation", "Workspace presentation", plus OmegaCore unit suites. Tests that touch the DB must clean up after themselves ("Keep the shared singleton database empty for the other suites") and DB suites use `.serialized`.
+Two test targets: `Tests/OmegaJournalTests` (`@testable import OmegaJournal`, main-actor default; DB, view-model
+and hosted-view suites such as "Archive and trash lifecycle" or "Tag storage reconciliation") and
+`Tests/OmegaJournalCoreTests` (pure `OmegaJournalCore` suites, no app module, no main-actor default). New pure tests
+go in the Core target. Tests that touch the shared DB clean up after themselves and use `.serialized`. CI runs
+`swift test --skip-build --no-parallel`; the default parallel run must stay green locally too.
 
 - `build_app.sh` resolves the project directory from its own location, so the repo works at any checkout path (fixed in issue #1). It picks the newest binary in `.build/` by mtime and rebuilds the bundle from scratch.
 - Tests use Swift Testing (`@Suite`, `@Test`, `#expect`, `#require`, `arguments:` parameterization) — do not add XCTest.
 
 ## Test isolation (critical)
 
-`DatabaseManager` defaults to the user's **real journal** at `~/Library/Application Support/OmegaJournal/omega_journal.sqlite3` (WAL mode). Any test that constructs `JournalViewModel()` or `DatabaseManager()` must first point env vars at temp dirs (see `Tests/OmegaJournalTests/ArchiveTrashLifecycleTests.swift`):
+`DatabaseManager` defaults to the user's **real journal** at `~/Library/Application Support/OmegaJournal/omega_journal.sqlite3` (WAL mode).
+Test runners can't reach it: `TestRunnerIsolation.ensure()` runs before `DatabaseManager.defaultPaths()`,
+`JournalCrypto.key()` or `fetchExistingAppKey()` resolve anything, and points `OMEGA_JOURNAL_TEST_DATABASE_PATH` /
+`OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH` at one throwaway folder per run
+(`<tmp>/oj-tests-shared-<uid>-<checkout hash>/run-<pid>` = `TestSharedEnvironment.root`; finished runs are swept at
+the next start). `defaultPaths()` traps if a test runner would still resolve the real location. Suites don't set the
+env vars, and `TestSharedEnvironment.pin()` is a no-op kept for source compatibility (don't add calls).
 
-```swift
-setenv("OMEGA_JOURNAL_TEST_DATABASE_PATH", dbPath, 1)
-setenv("OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH", attachmentsPath, 1)
-```
+Helpers (`Tests/OmegaJournalTests/Support/`, `TestSharedEnvironment.swift`):
 
-These env vars are process-global. Don't set them per test: a suite that may reach a `.shared` singleton calls
-`TestSharedEnvironment.pin()` (one folder per run, `<tmp>/oj-tests-shared-<uid>-<checkout>/run-<pid>`, never deleted
-mid-run). A test that asserts on counts, empty lists or settings builds its own
-`DatabaseManager(databasePath:attachmentsPath:)` in a `UUID`-suffixed temp dir, passes it to
-`JournalViewModel(database:)`, and deletes the dir afterwards. Wait for the autosave debounce with
-`TestWait.until { … }` / `TestWait.pendingAutosave(vm)` + `TestWait.settled(_:)`, never a fixed `Task.sleep`; tests
-that read the wall-clock day call `TestClock.awayFromMidnight()` first.
+- `TestJournal("label")` / `withTestJournal { journal in … }`: a private journal (`.db`, `.vm`, `remove()`) under
+  `root/private/`, for tests that assert on counts, empty lists or settings, or keep unsaved entries alive across a
+  debounce. `TestSQL.run(path, sql)` hand-builds or corrupts fixtures; `FailingWriter` injects save failures.
+- Waiting: `TestWait.until { … }`, `TestWait.pendingAutosave(vm)` + `TestWait.settled(_:)`, `TestSleepGate` for code
+  that sleeps, `TestHost.settle`/`drain` for hosted views. Never `Task.sleep(nanoseconds:)` in tests (a SwiftLint
+  rule bans it). Tests that read the wall-clock day call `TestClock.awayFromMidnight()` first.
+- `.lockState` serializes the tests that flip `BiometricAuth.shared` or assert on masking through a VM
+  (`.serialized` only orders tests inside one suite). `RepoFiles` reads source files for the few remaining
+  source checks.
 Schema fixtures for V9–V14 live in `Tests/OmegaJournalTests/Fixtures/migrations/` and are generated by
 `scripts/make_migration_fixtures.py` (CI runs `--check`). A new schema version adds its DDL there and a fixture.
 
@@ -89,18 +99,31 @@ Sources/OmegaJournalCore/   Pure logic only, ~75 files: search grammar and FTS s
                             stats/streaks, layout policies, PassphraseVault,
                             UpdatePolicy. No AppKit, no DB.
 Sources/OmegaJournalShared/ Widget snapshot model, deep links, App Group plumbing.
-Sources/OmegaJournal/       SwiftUI app: App/, Data/ (DatabaseManager = all SQL),
-                            ViewModels/, Views/<Area>/, Services/, Intents/.
+Sources/OmegaJournal/       SwiftUI app: App/, Data/ (DatabaseManager facade = all SQL),
+                            ViewModels/, Views/<Area>/, Theme/, Services/, Intents/.
+Tests/OmegaJournalTests/    App suites + Support/ helpers.
+Tests/OmegaJournalCoreTests/ Pure Core suites.
 ```
 
-- Data flow: `DatabaseManager` → `JournalViewModel` (@MainActor, all published state) → SwiftUI views. No direct SQL from views.
+`docs/architecture.md` is the longer map (data layer, view-model state groups, windows, tests).
+
+- Data flow: `DatabaseManager` → `JournalViewModel` (one per window, `@Observable`, main actor) → SwiftUI views. No direct SQL from views.
+- `DatabaseManager` is a facade: `DatabaseConnection` owns the handle, statement cache, transaction stack, error
+  reporting and read tracking; repositories (`EntryRepository`, `TagRepository`, `SearchIndex`, `RevisionRepository`,
+  `CheckinRepository`, `TemplateRepository`, `SettingsStore`, `BackupService`) share it through `ConnectionBacked`.
+  Keep existing facade signatures source-compatible; close only via `closeConnection()`.
+- `JournalViewModel` keeps library state and forwards the rest under the old names to state groups:
+  `windowUI` (`WindowUIState`), `searchSession` (`SearchSession`), `reflectionScope` (`ReflectionScope`),
+  `editor` (`EditorSession`), `saveQueue` (`SaveQueue`), `windowRequests`. Production models come from
+  `JournalViewModel.forApp()`; views read `vm.db` / `vm.auth` / `vm.goals`, not the singletons.
 - ViewModel mutations must update **every** published collection (`entries`, `archivedEntries`, `trashedEntries`, …), not just the active list — `ArchiveTrashLifecycleTests` guards this.
 - **Autosave race rule (critical):** the 700ms debounced autosave (`JournalViewModel.autoSave`) holds a full pre-mutation entry snapshot. EVERY immediate mutation — pin, favorite, mood, archive, hide, plus the trash/bulk paths — must call `flushBeforeImmediateMutation()` (or cancel the debounce) FIRST, or the stale snapshot lands after the mutation and silently reverts it. `AutosaveFlushAndRoundTripTests.pendingAutosaveCannotRevertImmediateMutations` guards pin/archive/hide.
-- `stopEditing()` persists the pending autosave itself before clearing `editingEntryId` — the `EditorView.onDisappear` flush runs too late (id already nil) and cannot be relied on.
-- Multi-statement mutations (`saveEntry`, `hardDeleteEntry`, `renameTag`, `deleteTag`, `reconcileTagStorage`, `rebuildFTS`) run inside re-entrant `beginTransaction`/`endTransaction` blocks in `DatabaseManager`. Statement failures flag the transaction so the outermost unwind rolls back instead of committing a partial write. New multi-statement mutations must do the same.
+- `stopEditing()` persists the pending autosave itself before closing the editor — the `EditorView.onDisappear` flush runs too late (id already nil) and cannot be relied on. Close the editor only through `editor.close(_:)` (never assign `editingEntryId = nil`); create background entries with `createEntry(opensEditor: false)`.
+- The editor text lives in `EditorTextModel`: `text` is unobserved and `EditorView.body` must not read it or the counts (`EditorTextModelTests` asserts 0 body renders per keystroke). External writes go through `model.replace(_:)`.
+- Multi-statement mutations (`saveEntry`, `hardDeleteEntry`, `renameTag`, `deleteTag`, `reconcileTagStorage`, `rebuildFTS`) run inside re-entrant `beginTransaction`/`endTransaction` blocks on the shared `DatabaseConnection`. Statement failures flag the transaction so the outermost unwind rolls back instead of committing a partial write. New multi-statement mutations must do the same.
 - JSON export format (currently `ExportManager.formatVersion`, 7): v3 added optional `isHidden` (older files still import; hidden state must round-trip — backups never unhide private entries).
 - Schema migrations live as sequential `migrateToVN()` functions in `Data/DatabaseManager+Migrations.swift` (plus the `+RevisionsMigration`, `+OrganizationMigration` and `+CheckinMigration` files), tracked in the `schema_version` table (see `DatabaseManager.currentSchemaVersion`). Migrations run against real user data — they must be idempotent. New schema change = add the next `migrateToVN()` and bump the constant.
-- `runMigrations()` holds an exclusive `flock` on `<database>.migration.lock` for the whole pass; a busy lock opens the journal read-only for that session. V8 and V13 leave old plaintext in free pages, so each commits `DatabaseManager.migrationCleanupKey` = `1` in its own transaction and the VACUUM + truncating checkpoint that clears it is retried on every open until it succeeds (`MigrationPrivacyCleanupSafetyTests`). A new migration that removes plaintext must set the same marker. The marker is listed in `nonPortableSettingKeys` and never exported.
+- `runMigrations()` holds an exclusive `flock` on `<database>.migration.lock` for the whole pass; a busy lock opens the journal read-only for that session. V8 and V13 leave old plaintext in free pages, so each commits `DatabaseManager.migrationCleanupKey` = `1` in its own transaction and the VACUUM + truncating checkpoint that clears it is retried on every open until it succeeds (`MigrationPrivacyCleanupSafetyTests`). A new migration that removes plaintext must set the same marker. The marker is registered as `.local` in `SettingKey.registry` and never exported. Every new settings key goes in that registry with an explicit portable/local choice.
 - Write failures must not look like success: check the `Bool` every `DatabaseManager` write returns before patching published state, registering undo or showing a toast; run multi-row changes through `db.inTransaction { }` so they apply to all rows or none; create/append paths go through `attemptSnapshotWrite` so a failed write stays as a retryable snapshot. Never permanently delete an entry that has an unsaved snapshot. `BackendMutationSafetyTests` guards these.
 - Spotlight (`Services/SpotlightIndexer.swift`, opt-in, titles of non-hidden entries only): operations run one at a time in a chain, the index cache is updated only after CoreSpotlight accepts a change, and a failed or owed domain purge is kept as a token in UserDefaults and retried, also after relaunch and after opting out. After a successful hide, trash or delete call `spotlight.schedulePrivacyReindex(db:)`, not `scheduleReindex`. While the option is off and no purge is owed, nothing calls CoreSpotlight (`SpotlightSafetyTests`).
 - Tests may `@testable import OmegaJournal` (the executable target) because the test target depends on both targets.
@@ -150,6 +173,15 @@ Rules:
   lock mid-prompt). Every window closes its hidden editor in `sessionDidChange()`.
 - App-internal signals use `vm.windowRequests` / the registry, not NotificationCenter
   (see the header of App/WindowRequests.swift for the remaining system-boundary uses).
+  `WindowRegistry` is the one "window in front": errors go to it (only the registry writes
+  `db.onError`, via `installErrorRouter`), app-wide commands, Quick Capture and Siri go to `commandTarget`, Settings edits
+  `frontJournal`.
+- Destinations: one `descriptor` row per `SidebarItem` case (`App/SidebarItem.swift`); list contents live in
+  `JournalViewModel+Destinations.swift`. A new destination adds the case, its row and (if it lists entries) its
+  branch in `entries(for:)`.
+- Use `OmegaSegmentedControl` for workspace headers (display/period pickers); the reflective privacy scope on
+  Calendar and Insights always goes through `ReflectiveScopeControl`, which owns the auth-gated include-private
+  binding.
 - `EntryRow` (EntryListView.swift) reads selection/bulk state directly from its
   `vm` (the `@Observable` JournalViewModel) instead of receiving value copies — passed-in copies go
   stale inside LazyVStack and made bulk-select taps open entries. Keep it that
