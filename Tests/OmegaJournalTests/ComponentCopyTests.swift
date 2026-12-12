@@ -8,24 +8,16 @@ import Testing
 // look identical, and user data must never be parsed as Markdown.
 
 @MainActor
-private enum Pixels {
-    /// Raw RGBA pixels of `view` drawn at a fixed size and scale (PNG bytes
-    /// are not a stable comparison; the decoded pixels are).
-    static func of<V: View>(_ view: V, width: CGFloat = 520) -> [UInt8] {
-        let renderer = ImageRenderer(content: view.frame(width: width, alignment: .leading)
-            .padding(4).background(Color.white).environment(\.locale, Locale(identifier: "en_US")))
-        renderer.scale = 2
-        guard let cg = renderer.cgImage else { return [] }
-        var buffer = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        guard let context = CGContext(data: &buffer, width: cg.width, height: cg.height, bitsPerComponent: 8,
-                                      bytesPerRow: cg.width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
-        context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        return [UInt8(truncatingIfNeeded: cg.width), UInt8(truncatingIfNeeded: cg.width >> 8),
-                UInt8(truncatingIfNeeded: cg.height)] + buffer
+private enum Layout {
+    /// Ideal laid-out size of `view`. Text layout is deterministic; rendered
+    /// pixels are not (antialiasing drifted between identical views in the
+    /// serial full suite), so copy is compared by the size it lays out to:
+    /// Markdown parsing or "1,500" vs "1500" both change it.
+    static func size<V: View>(_ view: V) -> CGSize {
+        NSHostingView(rootView: view.fixedSize().environment(\.locale, Locale(identifier: "en_US"))).fittingSize
     }
 
-    static func text(_ text: Text) -> [UInt8] { of(text.font(.system(size: 14))) }
+    static func text(_ text: Text) -> CGSize { size(text.font(.system(size: 14))) }
 }
 
 @Suite("Component copy: literal keys, verbatim user data")
@@ -115,33 +107,31 @@ struct ComponentCopyTests {
     @Test("verbatim user data is drawn as typed, never as Markdown")
     func verbatimIsNotMarkdown() {
         let user = Self.markdownish
-        let asTyped = Pixels.text(Text(verbatim: user))
-        let parsed = Pixels.text(Text(LocalizedStringKey(user)))
+        let asTyped = Layout.text(Text(verbatim: user))
+        let parsed = Layout.text(Text(LocalizedStringKey(user)))
         #expect(asTyped != parsed, "the sample must look different when parsed, or this test proves nothing")
-        #expect(Pixels.text(CopyText.verbatim(user).text) == asTyped)
+        #expect(Layout.text(CopyText.verbatim(user).text) == asTyped)
 
         // Component level: the String overload renders like an explicit .verbatim, not like a key.
-        let viaString = Pixels.of(OmegaChip(title: user))
-        #expect(viaString == Pixels.of(OmegaChip(title: .verbatim(user))))
-        #expect(viaString != Pixels.of(OmegaChip(title: CopyText(LocalizedStringKey(user)))))
-        let header = Pixels.of(OmegaSectionHeader(title: user, subtitle: user))
-        #expect(header == Pixels.of(OmegaSectionHeader(title: .verbatim(user), subtitle: .verbatim(user))))
-        #expect(header != Pixels.of(OmegaSectionHeader(title: CopyText(LocalizedStringKey(user)),
+        let viaString = Layout.size(OmegaChip(title: user))
+        #expect(viaString == Layout.size(OmegaChip(title: .verbatim(user))))
+        #expect(viaString != Layout.size(OmegaChip(title: CopyText(LocalizedStringKey(user)))))
+        let header = Layout.size(OmegaSectionHeader(title: user, subtitle: user))
+        #expect(header == Layout.size(OmegaSectionHeader(title: .verbatim(user), subtitle: .verbatim(user))))
+        #expect(header != Layout.size(OmegaSectionHeader(title: CopyText(LocalizedStringKey(user)),
                                                        subtitle: CopyText(LocalizedStringKey(user)))))
-        // Warm the SF Symbol first: its first draw can land after the snapshot under load.
-        _ = Pixels.of(chartEmptyState(.verbatim(user), icon: "calendar"))
-        let empty = Pixels.of(chartEmptyState(user, icon: "calendar"))
-        #expect(empty == Pixels.of(chartEmptyState(.verbatim(user), icon: "calendar")))
+        let empty = Layout.size(chartEmptyState(user, icon: "calendar"))
+        #expect(empty == Layout.size(chartEmptyState(.verbatim(user), icon: "calendar")))
     }
 
     @Test("user data interpolated into a literal key is still drawn as typed")
     func interpolatedUserDataIsNotMarkdown() {
         let tag = Self.markdownish
         let delta = "+1.5"
-        #expect(Pixels.text(CopyText("#\(tag)").text) == Pixels.text(Text(verbatim: "#" + tag)))
-        #expect(Pixels.text(CopyText("#\(tag)  \(delta)").text) == Pixels.text(Text(verbatim: "#\(tag)  \(delta)")))
-        #expect(Pixels.text(CopyText("Using \(tag)'s default accent").text)
-                == Pixels.text(Text(verbatim: "Using \(tag)'s default accent")))
+        #expect(Layout.text(CopyText("#\(tag)").text) == Layout.text(Text(verbatim: "#" + tag)))
+        #expect(Layout.text(CopyText("#\(tag)  \(delta)").text) == Layout.text(Text(verbatim: "#\(tag)  \(delta)")))
+        #expect(Layout.text(CopyText("Using \(tag)'s default accent").text)
+                == Layout.text(Text(verbatim: "Using \(tag)'s default accent")))
     }
 
     @Test("English copy passed as keys looks exactly as before (no catalog, no Markdown in the literals)",
@@ -166,14 +156,14 @@ struct ComponentCopyTests {
             ("\(String(count)) at 100%", "3 at 100%"),
         ]
         for (copy, english) in literals {
-            #expect(Pixels.text(copy.text) == Pixels.text(Text(verbatim: english)), "\(english)")
+            #expect(Layout.text(copy.text) == Layout.text(Text(verbatim: english)), "\(english)")
         }
     }
 
     @Test("why call sites interpolate String(n): a key groups an Int, a String does not")
     func intInterpolationTrap() {
         let width = 1_500
-        #expect(Pixels.text(CopyText("\(width) pt").text) != Pixels.text(Text(verbatim: "1500 pt")))
-        #expect(Pixels.text(CopyText("\(String(width)) pt").text) == Pixels.text(Text(verbatim: "1500 pt")))
+        #expect(Layout.text(CopyText("\(width) pt").text) != Layout.text(Text(verbatim: "1500 pt")))
+        #expect(Layout.text(CopyText("\(String(width)) pt").text) == Layout.text(Text(verbatim: "1500 pt")))
     }
 }
