@@ -5,12 +5,6 @@ import OmegaJournalCore
 extension JournalViewModel {
     // MARK: - Stats
 
-    var moodThisWeek: [Mood: Int] {
-        let w = Date().addingTimeInterval(-7 * 24 * 3600)
-        var c: [Mood: Int] = [:]
-        for e in entries where e.createdAt >= w { c[e.mood, default: 0] += 1 }
-        return c
-    }
     /// Entries whose body-derived stats (words, reading time) may be shown:
     /// while hidden entries are locked they contribute title/mood/date only.
     var bodyStatsEntries: [JournalEntry] {
@@ -18,17 +12,30 @@ extension JournalViewModel {
     }
     var totalWordCount: Int { bodyStatsEntries.reduce(0) { $0 + $1.wordCount } }
     var averageMood: Double { entries.isEmpty ? 0 : Double(entries.reduce(0) { $0 + $1.mood.rawValue }) / Double(entries.count) }
-    var entriesThisWeek: Int { entries.filter { Self.isInThisWeekWindow($0.createdAt) }.count }
+    var entriesThisWeek: Int { libraryCounts.thisWeek }
 
     /// "This Week" = the last 7 days up to the end of today. Future-dated
     /// entries are excluded so they never count as recent writing; the list
     /// (`EntryListView.displayed`) and the sidebar badge share this predicate.
     nonisolated static func isInThisWeekWindow(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        thisWeekWindow(now: now, calendar: calendar).contains(date)
+    }
+
+    nonisolated static func thisWeekWindow(now: Date = Date(), calendar: Calendar = .current) -> Range<Date> {
         let startOfToday = calendar.startOfDay(for: now)
         let endOfToday = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday.addingTimeInterval(24 * 3600)
-        return date >= now.addingTimeInterval(-7 * 24 * 3600) && date < endOfToday
+        return now.addingTimeInterval(-7 * 24 * 3600)..<endOfToday
     }
-    var favoriteCount: Int { entries.filter(\.isFavorite).count }
+    var favoriteCount: Int { libraryCounts.favorites }
+    /// Per-mood counts of active entries (sidebar badges).
+    var moodCounts: [Mood: Int] { libraryCounts.moods }
+
+    /// Recomputes the sidebar badge counts; assigns only when one changed.
+    /// Runs on every change of `entries` and at midnight ("This Week").
+    func refreshLibraryCounts(now: Date = Date()) {
+        let counts = LibraryCounts(entries, now: now)
+        if counts != libraryCounts { libraryCounts = counts }
+    }
     var hiddenCount: Int { hiddenEntries.count }
 
     /// Distinct calendar days with an active entry (cache: `writingDaysCache`).
@@ -65,8 +72,6 @@ extension JournalViewModel {
     var writingStreak: Int { streakSummary.current }
     var longestStreak: Int { streakSummary.longest }
     var streakUnit: String { streakSummary.unit }
-    /// Gentle "welcome back" copy, owned by Core so all views share one voice.
-    var welcomeBackMessage: String { StreakCopy.welcomeBack(daysAway: streakSummary.daysSinceLastEntry) }
 
     var entriesThisMonth: Int {
         let cal = Calendar.current
@@ -108,11 +113,22 @@ extension JournalViewModel {
     func wordsPerDay(days: Int = 30) -> [WordPoint] {
         ActivityStats.wordsPerDay(activitySamples, days: days).map { WordPoint(date: $0.date, words: $0.words) }
     }
+}
 
-    /// Entry counts per weekday (Sun…Sat) for the weekday-rhythm chart.
-    var entriesByWeekday: [WeekdayCount] {
-        let cal = Calendar.current
-        let counts = ActivityStats.countsByWeekday(activitySamples, calendar: cal)
-        return (1...7).map { WeekdayCount(weekday: $0, symbol: cal.shortWeekdaySymbols[$0 - 1], count: counts[$0] ?? 0) }
+/// Sidebar badge counts of the active entries (`JournalViewModel.libraryCounts`).
+struct LibraryCounts: Equatable {
+    var moods: [Mood: Int] = [:]
+    var favorites = 0
+    var thisWeek = 0
+
+    init() {}
+
+    init(_ entries: [JournalEntry], now: Date = Date()) {
+        let week = JournalViewModel.thisWeekWindow(now: now)
+        for e in entries {
+            moods[e.mood, default: 0] += 1
+            if e.isFavorite { favorites += 1 }
+            if week.contains(e.createdAt) { thisWeek += 1 }
+        }
     }
 }

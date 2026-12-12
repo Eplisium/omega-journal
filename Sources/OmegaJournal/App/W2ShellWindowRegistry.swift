@@ -40,6 +40,8 @@ final class W2ShellWindowRegistry {
     /// Test seams: which window AppKit considers key / main.
     var keyWindow: () -> NSWindow? = { NSApp?.keyWindow }
     var mainWindow: () -> NSWindow? = { NSApp?.mainWindow }
+    /// Test seam: how a window is brought forward (`bringForward`).
+    var orderFront: (NSWindow) -> Void = { $0.makeKeyAndOrderFront(nil) }
 
     init(observeKeyWindows: Bool = true) {
         guard observeKeyWindows else { return }
@@ -62,6 +64,7 @@ final class W2ShellWindowRegistry {
         } else {
             slots.append(Slot(vm: vm, kind: kind, commands: commands, stamp: clock))
         }
+        vm.windowRegistry = self
         if let pending = pendingWindows.removeValue(forKey: ObjectIdentifier(vm)), let window = pending.window {
             attach(window: window, to: vm)
         }
@@ -72,6 +75,7 @@ final class W2ShellWindowRegistry {
         let db = vm.db
         slots.removeAll { $0.vm == nil || $0.vm === vm }
         pendingWindows[ObjectIdentifier(vm)] = nil
+        if vm.windowRegistry === self { vm.windowRegistry = nil }
         // Nobody left to show this database's errors: let it buffer them for
         // the next window (`DatabaseManager.onError` buffers while nil).
         if !slots.contains(where: { $0.vm?.db === db }) { db.onError = nil }
@@ -141,6 +145,21 @@ final class W2ShellWindowRegistry {
     }
 
     func window(for vm: JournalViewModel) -> NSWindow? { slots.first { $0.vm === vm }?.window }
+
+    /// The other live windows' models on `vm`'s database (journal and entry
+    /// windows alike). They are told about `vm`'s writes (`JournalViewModel+Peers`).
+    func peers(of vm: JournalViewModel) -> [JournalViewModel] {
+        liveModels().filter { $0 !== vm && $0.db === vm.db }
+    }
+
+    /// Brings `vm`'s window to the front. False when it has no window yet.
+    @discardableResult
+    func bringForward(_ vm: JournalViewModel) -> Bool {
+        guard let slot = slots.first(where: { $0.vm === vm }), let window = slot.window else { return false }
+        orderFront(window)
+        markActive(slot)
+        return true
+    }
 
     // MARK: Quit and errors
 

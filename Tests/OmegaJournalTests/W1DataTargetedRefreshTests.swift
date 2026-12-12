@@ -36,13 +36,32 @@ struct W1DataTargetedRefreshTests {
     }
 
     /// Asserts the in-memory state equals what `reload()` produces.
-    static func expectMatchesReload(_ vm: JournalViewModel, _ label: String,
+    static func expectMatchesReload(_ vm: JournalViewModel, _ label: String, storagePrecision: Bool = false,
                                     sourceLocation: SourceLocation = #_sourceLocation) {
-        let patched = snapshot(vm)
+        var patched = snapshot(vm)
+        if storagePrecision { patched = roundTripped(patched) }
         vm.reload()
         let reloaded = snapshot(vm)
         #expect(patched.active.map(\.id) == reloaded.active.map(\.id), "\(label): active order", sourceLocation: sourceLocation)
         #expect(patched == reloaded, "\(label)", sourceLocation: sourceLocation)
+    }
+
+    /// A row written from memory (`createEntry`, `updateBody`) carries a
+    /// `Date()` with more precision than a stored Unix-seconds double gives
+    /// back on reload: compare at storage precision.
+    static func roundTripped(_ s: Snapshot) -> Snapshot {
+        func trip(_ list: [JournalEntry]) -> [JournalEntry] {
+            list.map { e in
+                var e = e
+                e.createdAt = Date(timeIntervalSince1970: e.createdAt.timeIntervalSince1970)
+                e.updatedAt = Date(timeIntervalSince1970: e.updatedAt.timeIntervalSince1970)
+                return e
+            }
+        }
+        var s = s
+        s.active = trip(s.active); s.archived = trip(s.archived)
+        s.trashed = trip(s.trashed); s.hidden = trip(s.hidden)
+        return s
     }
 
     static func makeVM(sort: OmegaJournal.SortOrder = .dateDesc) -> (URL, DatabaseManager, JournalViewModel) {
@@ -212,6 +231,47 @@ struct W1DataTargetedRefreshTests {
         vm.reload()
         vm.renameTagTree("family", to: "kin")
         Self.expectMatchesReload(vm, "rename in notebook")
+    }
+
+    @Test("every sort order, blank titles and ties: re-sort, create and edits match a reload",
+          arguments: OmegaJournal.SortOrder.allCases)
+    func everySortOrder(sort: OmegaJournal.SortOrder) throws {
+        let (root, db, vm) = Self.makeVM()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // Ties on every sort key: same created/updated time, title (incl.
+        // case-only and blank), word count and mood as existing rows.
+        let twin = try #require(vm.entries.first { !$0.isPinned && !$0.title.isEmpty })
+        _ = db.inTransaction {
+            for (i, title) in [twin.title, twin.title.uppercased(), "", "", "untitled", "Untitled"].enumerated() {
+                var e = JournalEntry.new()
+                e.title = title
+                e.body = twin.body
+                e.mood = twin.mood
+                e.createdAt = twin.createdAt
+                e.updatedAt = twin.updatedAt
+                e.isPinned = i == 5
+                db.performSave(e)
+            }
+        }
+        vm.reload()
+        vm.setSortOrder(sort)
+        Self.expectMatchesReload(vm, "\(sort): re-sort")
+
+        let created = vm.createEntry(title: twin.title.lowercased(), body: twin.body)
+        Self.expectMatchesReload(vm, "\(sort): create with a tied title", storagePrecision: true)
+        vm.createEntry(on: twin.createdAt)
+        vm.stopEditing()   // the untouched dated draft is discarded
+        Self.expectMatchesReload(vm, "\(sort): dated draft discarded", storagePrecision: true)
+        let blank = vm.createEntry(body: "a body under no title", isHidden: true)
+        Self.expectMatchesReload(vm, "\(sort): create blank-titled hidden", storagePrecision: true)
+
+        vm.updateBody(String(repeating: "word ", count: 9), for: try #require(vm.entry(id: created.id)))
+        Self.expectMatchesReload(vm, "\(sort): body edit", storagePrecision: true)
+        vm.togglePin(try #require(vm.entry(id: blank.id)))
+        Self.expectMatchesReload(vm, "\(sort): pin", storagePrecision: true)
+        #expect(vm.setMood(.awful, for: try #require(vm.entry(id: created.id))))
+        Self.expectMatchesReload(vm, "\(sort): mood", storagePrecision: true)
+        vm.stopEditing()
     }
 
     @Test("a large relocation re-sorts once and still matches a reload")

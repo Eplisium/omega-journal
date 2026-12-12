@@ -23,18 +23,12 @@ extension JournalViewModel {
     /// The Journal workspace's transient query result. Never use this for
     /// global counts, Calendar, goals, or reflective analytics.
     var libraryEntries: [JournalEntry] { searchResults ?? entries }
-    var isSearchingLibrary: Bool { searchResults != nil }
 
     /// Entries after the advanced filter is applied — what the list actually shows.
     var filteredEntries: [JournalEntry] {
         guard filter.isActive else { return libraryEntries }
         let locked = hiddenLocked
         return libraryEntries.filter { filter.matches($0, hiddenLocked: locked) }
-    }
-
-    /// Filtered entries bucketed into date sections for the grouped list UI.
-    var groupedEntries: [EntrySection] {
-        sections(for: filteredEntries, fallbackTitle: "Entries")
     }
 
     /// Whether the current sort is chronological, so date sections make sense.
@@ -68,8 +62,6 @@ extension JournalViewModel {
             ? .includePrivate
             : .visibleOnly
     }
-
-    var analyticsVisibilityLabel: String { effectiveAnalyticsVisibility.label }
 
     /// Calendar scope: the full active journal on EVERY date — past, today and
     /// future — subject only to the clearly communicated privacy choice. It is

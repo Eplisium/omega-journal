@@ -107,12 +107,9 @@ struct AppCommandHandling: ViewModifier {
         switch command {
         case .newEntry(let title, let body, let mood):
             selection = .all
-            var entry = vm.createEntry(title: AppIntentText.clean(title) ?? "", body: AppIntentText.clean(body) ?? "")
-            if let mood, mood != entry.mood {
-                entry.mood = mood
-                vm.db.saveEntry(entry)
-                vm.updateEntry(entry)
-            }
+            // One checked write, mood included.
+            vm.createEntry(title: AppIntentText.clean(title) ?? "", body: AppIntentText.clean(body) ?? "",
+                           mood: mood ?? .neutral)
         case .showToday:
             selection = .today
         case .showOnThisDay:
@@ -186,12 +183,8 @@ struct AppCommandHandling: ViewModifier {
             vm.showToast("Mood logged: \(mood.label)")
             return
         }
-        var entry = vm.createEntry(title: "Mood check-in")
-        entry.mood = mood
-        let saved = vm.attemptSnapshotWrite(entry)
-        vm.updateSaveStateAfterWrite()
-        vm.updateEntry(entry)
-        if saved { vm.showToast("Mood logged: \(mood.label)") }
+        let entry = vm.createEntry(title: "Mood check-in", mood: mood)
+        if !vm.hasUnsavedChanges(entryId: entry.id) { vm.showToast("Mood logged: \(mood.label)") }
     }
 }
 

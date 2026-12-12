@@ -423,11 +423,11 @@ struct EditorLifecycleTests {
         let selected = try #require(vm.entry(id: e.id))
         #expect(selected.daysInTrash >= 19)
         vm.selectedEntryId = selected.id
-        let depth = vm.undoDepth
+        vm.libraryUndoManager.removeAllActions()
         vm.toast = nil
         vm.deleteEntry(try #require(vm.selectedEntry))   // palette "Move to Trash"
         #expect(try #require(vm.db.fetchEntry(id: e.id)).daysInTrash >= 19)
-        #expect(vm.undoDepth == depth)
+        #expect(!vm.libraryUndoManager.canUndo)
         #expect(vm.toast == nil)
         #expect(vm.selectedEntryId == e.id)
     }

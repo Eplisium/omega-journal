@@ -92,7 +92,6 @@ extension JournalViewModel {
             showToast("Couldn't archive the entries — nothing was changed", isError: true)
             return
         }
-        pushUndo(.unarchive(ids: valid))
         registerLibraryUndo("Archive") { $0.undoSetArchived(ids: valid, archived: false) }
         relocateEntries(valid)
         showToast("Archived \(valid.count) \(valid.count == 1 ? "entry" : "entries")", actionLabel: "Undo")

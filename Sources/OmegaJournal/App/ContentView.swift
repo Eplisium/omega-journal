@@ -43,6 +43,8 @@ struct ContentView: View {
         // One toast surface for the whole window — every workspace, zen mode
         // and above the palette (the detail pane used to be the only host).
         .modifier(WindowToastHost(vm: vm))
+        // "This Week" is a day window: its sidebar badge moves at midnight.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in vm.refreshLibraryCounts() }
         .onAppear { vm.attachUndoManager(undoManager) }
         .onChange(of: undoManager) { _, manager in vm.attachUndoManager(manager) }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: vm.isZenMode)
@@ -112,7 +114,7 @@ struct ContentView: View {
         .modifier(ShellReviewRequests(vm: vm, selection: $sidebarSelection))
         // Shortcuts / widget commands and the widget's privacy-safe snapshot (Intents/).
         .modifier(AppCommandHandling(vm: vm, selection: $sidebarSelection))
-        .modifier(WidgetSnapshotPublishing(vm: vm, fingerprint: WidgetSnapshotPublisher.fingerprint(of: vm, goals: GoalManager.shared)))
+        .modifier(WidgetSnapshotPublishing(vm: vm))
     }
 
     /// Zen-mode editor. Keyed by entry id (as DetailView does) so switching or

@@ -12,7 +12,7 @@ final class JournalViewModel {
     var entries: [JournalEntry] = [] {
         didSet {
             entriesRevision &+= 1
-            recomputeMoodCounts()
+            refreshLibraryCounts()
         }
     }
     /// Bumped on every change to `entries`; a background search compares it
@@ -20,9 +20,11 @@ final class JournalViewModel {
     @ObservationIgnored var entriesRevision = 0
     /// Bumped by every search run; only the newest may publish.
     @ObservationIgnored var searchGeneration = 0
-    /// Precomputed per-mood counts of active entries (sidebar badges) so views
-    /// don't re-filter the whole library for every mood on every render.
-    var moodCounts: [Mood: Int] = [:]
+    /// Sidebar badge counts of active entries, computed once per change of
+    /// `entries` (and at midnight) instead of filtering the whole library on
+    /// every sidebar render; assigned only when a count changed, so an edit
+    /// that moves no badge doesn't wake the sidebar.
+    var libraryCounts = LibraryCounts()
     var trashedEntries: [JournalEntry] = []
     var archivedEntries: [JournalEntry] = []
     var hiddenEntries: [JournalEntry] = []
@@ -60,6 +62,19 @@ final class JournalViewModel {
             db.setSetting(Self.sortOrderSettingKey, value: sortOrder.rawValue)
         }
     }
+    /// Editor and reader font size in points, stored as an Int under
+    /// `SettingKey.editorFontSize`. A stored, observed property (it used to
+    /// read SQLite on every access and never notify), so a change re-renders
+    /// every reader and editor showing it, in every window.
+    var editorFontSize: Double = 15 {
+        didSet {
+            guard editorFontSize != oldValue, !adoptingSharedPreference else { return }
+            db.setInt(SettingKey.editorFontSize, Int(editorFontSize))
+            for peer in peerModels { peer.adoptEditorFontSize(editorFontSize) }
+        }
+    }
+    /// Set while a loaded or peer value is applied: it is already stored.
+    @ObservationIgnored var adoptingSharedPreference = false
     var filter: EntryFilter = .empty {
         didSet {
             guard persistsViewState, filter != oldValue else { return }
@@ -162,14 +177,22 @@ final class JournalViewModel {
     /// Test seam: replaces the database write used for autosave snapshots and
     /// retries. Throwing simulates a failed write without corrupting a DB.
     @ObservationIgnored var saveWriterOverride: ((JournalEntry) throws -> Void)?
+    /// How long `autoSave` waits for typing to pause before writing. Test
+    /// seam: suites that wait for the write can shorten it; the app always
+    /// uses the default.
+    @ObservationIgnored var autosaveDelay: Duration = .milliseconds(700)
     /// Spotlight title index this model feeds (test seam; the app's one indexer).
     @ObservationIgnored var spotlight: SpotlightIndexer = .shared
-    @ObservationIgnored var undoStack: [UndoAction] = []
     /// Edit ▸ Undo for library actions (`W2EditLibraryUndo`): the window's
     /// manager once the shell attaches it, otherwise this one.
     @ObservationIgnored let ownUndoManager: UndoManager = JournalViewModel.makeOwnUndoManager()
     @ObservationIgnored weak var attachedUndoManager: UndoManager?
-    /// Undo history is bounded: an unbounded stack of id arrays only grows.
+    /// The registry this model's window registered with (peers: other
+    /// windows on the same database, see `JournalViewModel+Peers`).
+    @ObservationIgnored weak var windowRegistry: W2ShellWindowRegistry?
+    /// A peer reload is queued (`scheduleReloadOfPeers`).
+    @ObservationIgnored var peerReloadScheduled = false
+    /// Library undo levels (`levelsOfUndo` of the model's own undo manager).
     static let maxUndoDepth = 50
     /// False until `init` finishes, so loading saved view state never
     /// re-persists it (the Combine sinks this replaces used `dropFirst`).
@@ -210,12 +233,6 @@ final class JournalViewModel {
         var isError = false
 
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
-    }
-
-    /// Something the user can undo via the toast's action button.
-    enum UndoAction {
-        case restoreTrashed(ids: [String])
-        case unarchive(ids: [String])
     }
 
     /// `database` is a test seam: suites that must not share rows with the
@@ -271,6 +288,7 @@ final class JournalViewModel {
             filter = saved
         }
         savedSearches = SavedSearchStore.decode(db.getSetting(SavedSearchStore.settingKey))
+        adoptEditorFontSize(Double(db.getSetting(SettingKey.editorFontSize, defaultValue: "15")) ?? 15)
     }
 
     // MARK: - Loading
@@ -514,7 +532,7 @@ final class JournalViewModel {
         switch sortOrder {
         case .dateDesc, .dateAsc: return old.createdAt != new.createdAt
         case .updatedDesc: return old.updatedAt != new.updatedAt
-        case .titleAsc, .titleDesc: return old.displayTitle != new.displayTitle
+        case .titleAsc, .titleDesc: return old.title != new.title
         case .wordsDesc: return old.wordCount != new.wordCount
         case .moodDesc: return old.mood != new.mood || old.createdAt != new.createdAt
         }
@@ -587,28 +605,13 @@ final class JournalViewModel {
         return hidden
     }
 
-    /// Sorts with an explicit order (Trash and Hidden always use `.dateDesc`).
+    /// Sorts with an explicit order (Trash and Hidden always use `.dateDesc`),
+    /// exactly as a fresh fetch orders the rows (`storagePrecedes`).
     static func sort(_ collection: inout [JournalEntry], by order: SortOrder) {
-        collection.sort { precedes($0, $1, by: order) }
+        collection.sort { storagePrecedes($0, $1, by: order) }
     }
 
-    /// The list order: pinned first, then `order`.
-    static func precedes(_ a: JournalEntry, _ b: JournalEntry, by order: SortOrder) -> Bool {
-        if a.isPinned != b.isPinned { return a.isPinned }
-        switch order {
-        case .dateDesc: return a.createdAt > b.createdAt
-        case .dateAsc: return a.createdAt < b.createdAt
-        case .updatedDesc: return a.updatedAt > b.updatedAt
-        case .titleAsc: return a.displayTitle.localizedCaseInsensitiveCompare(b.displayTitle) == .orderedAscending
-        case .titleDesc: return a.displayTitle.localizedCaseInsensitiveCompare(b.displayTitle) == .orderedDescending
-        case .wordsDesc: return a.wordCount > b.wordCount
-        case .moodDesc:
-            if a.mood != b.mood { return a.mood.rawValue > b.mood.rawValue }
-            return a.createdAt > b.createdAt
-        }
-    }
-
-    /// The database's list order (`DatabaseManager.orderClause`), re-created
+    /// The list order everywhere: the database's list order (`DatabaseManager.orderClause`), re-created
     /// in memory: pinned first, then `order` with SQLite's NOCASE title
     /// collation, then id. A row inserted with this lands exactly where a
     /// fresh fetch would put it.
@@ -655,6 +658,14 @@ final class JournalViewModel {
         collection.insert(entry, at: index)
     }
 
+    /// Puts a just-created entry where a reload would show it, without
+    /// re-sorting the lists (peers were told by the write itself).
+    private func insertCreated(_ entry: JournalEntry) {
+        Self.insert(entry, into: &entries, by: sortOrder)
+        if entry.isHidden { Self.insert(entry, into: &hiddenEntries, by: .dateDesc) }
+        if searchResults != nil { refreshQuery() }
+    }
+
     func setSortOrder(_ order: SortOrder) {
         sortOrder = order
         sortInPlace()
@@ -663,7 +674,7 @@ final class JournalViewModel {
     // MARK: - Creating entries
 
     @discardableResult
-    func createEntry(title: String = "", body: String = "", tags: [String] = [],
+    func createEntry(title: String = "", body: String = "", tags: [String] = [], mood: Mood = .neutral,
                      journalId: String? = nil, isHidden: Bool = false) -> JournalEntry {
         flushPendingSave()
         // A new editor opening over an untouched blank draft discards it.
@@ -673,13 +684,11 @@ final class JournalViewModel {
         entry.title = title
         entry.body = body
         entry.tags = OmegaCore.normalizeTags(tags)
+        entry.mood = mood
         entry.isHidden = isHidden
         _ = attemptSnapshotWrite(entry)
         updateSaveStateAfterWrite()
-        entries.insert(entry, at: 0)
-        if isHidden { hiddenEntries.insert(entry, at: 0) }
-        sortInPlace()
-        if searchResults != nil { refreshQuery() }
+        insertCreated(entry)
         selectedEntryId = entry.id
         editingEntryId = entry.id
         if Self.isBlank(entry) { newDraftId = entry.id }
@@ -714,9 +723,7 @@ final class JournalViewModel {
         entry.updatedAt = entry.createdAt
         _ = attemptSnapshotWrite(entry)
         updateSaveStateAfterWrite()
-        entries.append(entry)
-        sortInPlace()
-        if searchResults != nil { refreshQuery() }
+        insertCreated(entry)
         selectedEntryId = entry.id
         editingEntryId = entry.id
         newDraftId = entry.id
@@ -774,15 +781,18 @@ final class JournalViewModel {
 
     // MARK: - Selection & editing
 
-    func toggleSelection(_ entry: JournalEntry) {
-        selectedEntryId = (selectedEntryId == entry.id) ? nil : entry.id
-    }
-
     func select(_ entry: JournalEntry) { selectedEntryId = entry.id }
 
     func startEditing(_ entry: JournalEntry) {
         flushPendingSave()
         selectedEntryId = entry.id
+        // Another window already edits this entry: bring that editor forward
+        // instead of opening a second one (two editors on one entry would be
+        // last-writer-wins).
+        if editingEntryId != entry.id, let peer = peerEditing(entry.id),
+           windowRegistry?.bringForward(peer) == true {
+            return
+        }
         if entry.isHidden && !isSessionUnlocked {
             Task {
                 guard await BiometricAuth.shared.authenticate() else { return }
@@ -885,6 +895,7 @@ final class JournalViewModel {
         hiddenEntries.removeAll { $0.id == draft.id }
         if selectedEntryId == draft.id { selectedEntryId = nil }
         newDraftId = nil
+        notifyPeers(changed: [draft.id])
         return true
     }
 
@@ -909,8 +920,9 @@ final class JournalViewModel {
         if !saveState.isFailed, saveState != .pending { saveState = .pending }
         saveDebounce?.cancel()
         pendingSave = updated
+        let delay = autosaveDelay
         saveDebounce = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: delay)
             // Already on the main actor (the task inherits it).
             guard !Task.isCancelled, let self, self.pendingSave != nil else { return }
             self.landDebouncedSave()
@@ -997,6 +1009,14 @@ final class JournalViewModel {
     /// (queued or failed). Retries write the snapshot's tags, so without this
     /// a pending retry would bring the old tag back.
     func applyTagRewriteToUnsavedSnapshots(_ rewrite: SaveTagRewrite) {
+        applyTagRewriteLocally(rewrite)
+        // Other windows hold their own snapshots (and open editors) with the
+        // old tag: rewrite them now, and reload them after the rename lands.
+        for peer in peerModels { peer.applyTagRewriteLocally(rewrite) }
+        scheduleReloadOfPeers()
+    }
+
+    private func applyTagRewriteLocally(_ rewrite: SaveTagRewrite) {
         if var queued = pendingSave {
             queued.tags = rewrite.apply(to: queued.tags)
             pendingSave = queued
@@ -1039,6 +1059,7 @@ final class JournalViewModel {
         do {
             try writeEntrySnapshot(snapshot)
             unsavedSnapshots[snapshot.id] = nil
+            notifyPeers(changed: [snapshot.id])
             return true
         } catch {
             let reason = Self.saveFailureReason(for: error, db: db)
@@ -1133,12 +1154,9 @@ final class JournalViewModel {
         var created: [JournalEntry] = []
         for item in items {
             guard let body = QuickCapture.normalized(item.body) else { continue }
-            var entry = createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags)
-            if item.mood != entry.mood {
-                entry.mood = item.mood
-                db.saveEntry(entry)
-                updateEntry(entry)
-            }
+            // One write, mood included (it used to be a second, unchecked save).
+            let entry = createEntry(body: body, tags: item.tags.isEmpty ? [QuickCapture.tag] : item.tags,
+                                    mood: item.mood)
             // createEntry opened an editor on the capture; close it without
             // touching the resumed entry's state.
             editingEntryId = nil

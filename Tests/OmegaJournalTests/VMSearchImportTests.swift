@@ -90,16 +90,20 @@ struct VMSearchImportTests {
     @Test("sort order and filter persist across view models")
     func persistedViewState() throws {
         try Self.isolate()
-        let vm = JournalViewModel()
+        // A private journal shared by both models: the shared test database
+        // never keeps a title sort or a favorites-only filter for later suites.
+        let (root, db) = DataSafetyTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let vm = JournalViewModel(database: db)
         vm.setSortOrder(.titleAsc)
         vm.filter.favoritesOnly = true
-        let vm2 = JournalViewModel()
+        let vm2 = JournalViewModel(database: db)
         #expect(vm2.sortOrder == .titleAsc)
         #expect(vm2.filter.favoritesOnly)
     }
 
     @MainActor
-    @Test("undo stack is bounded and undo message is honest")
+    @Test("undo history is bounded and undo message is honest")
     func undoBounded() throws {
         try Self.isolate()
         let vm = JournalViewModel()
@@ -108,7 +112,8 @@ struct VMSearchImportTests {
             vm.stopEditing()
             vm.deleteEntry(e)
         }
-        #expect(vm.undoDepth == JournalViewModel.maxUndoDepth)
+        #expect(vm.libraryUndoManager.canUndo)
+        #expect(vm.libraryUndoManager.levelsOfUndo == JournalViewModel.maxUndoDepth)
         #expect(JournalViewModel.undoMessage(verb: "Restored", count: 1, requested: 3) == "Restored 1 of 3 entries")
         #expect(JournalViewModel.undoMessage(verb: "Restored", count: 0, requested: 1).hasPrefix("Nothing"))
         cleanup(vm)
