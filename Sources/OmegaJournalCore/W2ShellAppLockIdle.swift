@@ -56,17 +56,43 @@ public enum W2ShellAppLockSystemEvent: String, CaseIterable, Sendable {
     }
 }
 
+/// The idle engine shared by App Lock and the hidden-entry relock: both ask
+/// these pure rules when a lock is due, each with its own limit and setting.
 public enum W2ShellAppLockIdlePolicy {
     /// True once `idle` has passed since the last interaction.
     public static func isIdleExpired(lastInteraction: Date, now: Date, idle: W2ShellAppLockIdle) -> Bool {
-        guard let limit = idle.seconds else { return false }
-        return now.timeIntervalSince(lastInteraction) >= limit
+        isIdleExpired(lastInteraction: lastInteraction, now: now, limit: idle.seconds)
     }
 
     /// Seconds until the idle lock is due (0 when overdue), nil when never.
     public static func secondsUntilDue(lastInteraction: Date, now: Date, idle: W2ShellAppLockIdle) -> TimeInterval? {
-        guard let limit = idle.seconds else { return nil }
+        secondsUntilDue(lastInteraction: lastInteraction, now: now, limit: idle.seconds)
+    }
+
+    /// True once `limit` seconds have passed since the last interaction; a nil
+    /// (or non-positive) limit never expires.
+    public static func isIdleExpired(lastInteraction: Date, now: Date, limit: TimeInterval?) -> Bool {
+        guard let limit, limit > 0 else { return false }
+        return now.timeIntervalSince(lastInteraction) >= limit
+    }
+
+    /// Seconds until a `limit`-second idle lock is due (0 when overdue), nil when never.
+    public static func secondsUntilDue(lastInteraction: Date, now: Date, limit: TimeInterval?) -> TimeInterval? {
+        guard let limit, limit > 0 else { return nil }
         return max(0, limit - now.timeIntervalSince(lastInteraction))
+    }
+
+    /// Whether an activity signal at `now` should re-arm an idle timer last
+    /// armed at `lastArm`: signals closer together than `throttle` are one
+    /// interaction, so per-keystroke input stays cheap.
+    public static func shouldRearm(lastArm: Date, now: Date, throttle: TimeInterval) -> Bool {
+        now.timeIntervalSince(lastArm) >= throttle
+    }
+
+    /// The hidden-entry relock limit for the stored minutes setting
+    /// (`autoRelockIdleMinutes`, default 5); zero or less disables it.
+    public static func hiddenRelockLimit(minutes: Int) -> TimeInterval? {
+        minutes > 0 ? TimeInterval(minutes * 60) : nil
     }
 
     /// Screen lock, screensaver, sleep and user switching lock the app

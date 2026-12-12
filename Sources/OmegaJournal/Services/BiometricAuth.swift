@@ -41,13 +41,14 @@ final class BiometricAuth {
         }
     }
 
-    /// Where the idle-relock setting lives; `nil` means `DatabaseManager.shared` (resolved lazily).
-    private let settingsDB: DatabaseManager?
+    /// The hidden-entry idle relock (its setting lives in `db`, or
+    /// `DatabaseManager.shared` resolved lazily).
+    @ObservationIgnored let idleRelock: HiddenEntryRelock
 
-    private init() { settingsDB = nil }
+    private init() { idleRelock = HiddenEntryRelock() }
 
     /// Independent instance for tests (the shared one is touched by other suites).
-    init(forTesting: Void, db: DatabaseManager? = nil) { settingsDB = db }
+    init(forTesting: Void, db: DatabaseManager? = nil) { idleRelock = HiddenEntryRelock(settingsDB: db) }
 
     /// Returns a user-facing description of the available biometric type.
     var biometricType: String {
@@ -114,60 +115,47 @@ final class BiometricAuth {
     /// Locks hidden entries (e.g. when navigating away or after timeout).
     func lock() {
         isAuthenticated = false
-        idleTimer?.cancel()
-    }
-
-    // MARK: - Idle auto-relock
-
-    /// Re-locks hidden entries after this much idle time once unlocked.
-    /// Zero disables the timer (lock still happens on app resign or manually).
-    static let autoRelockIdleMinutesKey = "autoRelockIdleMinutes"
-    @ObservationIgnored private var idleTimer: Task<Void, Never>?
-    private var idleMinutes: Int {
-        (settingsDB ?? .shared).int(Self.autoRelockIdleMinutesKey, default: 5)
-    }
-
-    /// Test seam: overrides the idle interval (seconds) instead of the setting.
-    @ObservationIgnored var idleSecondsOverride: TimeInterval?
-    /// Minimum spacing between re-arms from `noteActivity()` so per-keystroke
-    /// signals don't churn tasks and settings reads.
-    @ObservationIgnored var activityThrottle: TimeInterval = 1.0
-    @ObservationIgnored private var lastArm = Date.distantPast
-
-    private var idleInterval: TimeInterval {
-        idleSecondsOverride ?? TimeInterval(idleMinutes * 60)
-    }
-
-    /// Arms (or re-arms) the idle relock timer. Called on unlock and on any
-    /// documented user activity signal; a no-op while locked or disabled.
-    func scheduleIdleRelock() {
-        idleTimer?.cancel()
-        guard isAuthenticated, idleInterval > 0 else { return }
-        lastArm = Date()
-        let interval = idleInterval
-        idleTimer = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
-            guard !Task.isCancelled, self?.isAuthenticated == true else { return }
-            NotificationCenter.default.post(name: .lockHiddenEntries, object: nil)
-        }
-    }
-
-    /// Call on user activity (typing, clicking, scrolling) while hidden
-    /// entries are unlocked: pushes the idle relock deadline out. Cheap and
-    /// throttled; a no-op while locked.
-    func noteActivity() {
-        guard isAuthenticated else { return }
-        guard Date().timeIntervalSince(lastArm) >= activityThrottle else { return }
-        scheduleIdleRelock()
+        idleRelock.cancel()
     }
 
     #if DEBUG
     func setAuthenticatedForTesting(_ value: Bool) { isAuthenticated = value }
     #endif
 
+    // MARK: - Idle auto-relock (forwarded to `HiddenEntryRelock`)
+
+    /// Settings key of the idle relock (minutes; 0 disables the timer, the
+    /// lock still happens on app resign or manually).
+    static var autoRelockIdleMinutesKey: String { HiddenEntryRelock.idleMinutesKey }
+
+    /// Test seam: overrides the idle interval (seconds) instead of the setting.
+    var idleSecondsOverride: TimeInterval? {
+        get { idleRelock.idleSecondsOverride }
+        set { idleRelock.idleSecondsOverride = newValue }
+    }
+
+    /// Minimum spacing between re-arms from `noteActivity()`.
+    var activityThrottle: TimeInterval {
+        get { idleRelock.activityThrottle }
+        set { idleRelock.activityThrottle = newValue }
+    }
+
+    /// Arms (or re-arms) the idle relock timer. Called on unlock and on any
+    /// documented user activity signal; a no-op while locked or disabled.
+    func scheduleIdleRelock() {
+        idleRelock.schedule(unlocked: isAuthenticated, stillUnlocked: { [weak self] in self?.isAuthenticated == true })
+    }
+
+    /// Call on user activity (typing, clicking, scrolling) while hidden
+    /// entries are unlocked: pushes the idle relock deadline out. Cheap and
+    /// throttled; a no-op while locked.
+    func noteActivity() {
+        idleRelock.noteActivity(unlocked: isAuthenticated, stillUnlocked: { [weak self] in self?.isAuthenticated == true })
+    }
+
     /// Cancels the pending idle relock without changing auth state (activity
     /// happened; the caller re-arms via `scheduleIdleRelock`).
     func cancelIdleRelock() {
-        idleTimer?.cancel()
+        idleRelock.cancel()
     }
 }
