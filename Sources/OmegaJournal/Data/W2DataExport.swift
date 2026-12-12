@@ -52,11 +52,13 @@ nonisolated struct W2DataExportReport: Equatable {
 extension DatabaseManager {
     /// `exportRevisions`, also counting stored versions whose text couldn't be opened.
     func exportRevisionsCounted(for entry: JournalEntry) -> (revisions: [ExportManager.JSONRevision], failed: Int) {
-        let stored = revisions(entryId: entry.id)
-        let opened = stored.compactMap { r in
-            revisionBody(id: r.id).map { ExportManager.JSONRevision(createdAt: r.createdAt, title: r.title, body: $0, isAuto: r.isAuto) }
+        // One query, key loaded once. A failed read exports no history and
+        // counts nothing as unopenable — what the old empty read did.
+        guard let stored = revisionsWithBodies(entryId: entry.id) else { return ([], 0) }
+        let opened = stored.revisions.map { r in
+            ExportManager.JSONRevision(createdAt: r.revision.createdAt, title: r.revision.title, body: r.body, isAuto: r.revision.isAuto)
         }
-        return (opened, stored.count - opened.count)
+        return (opened, stored.failed)
     }
 }
 
