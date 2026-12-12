@@ -26,6 +26,12 @@ extension MarkdownLogic {
     private static let wikiRegex = try! NSRegularExpression(pattern: #"\[\[([^\[\]\n]+?)\]\]"#)
     private static let inlineCodeRegex = try! NSRegularExpression(pattern: #"`[^`\n]+`"#)
 
+    /// Inline code spans (single-backtick, one line) in `range` — the one
+    /// definition shared by wiki-link parsing and mention masking.
+    static func inlineCodeSpans(in text: String, range: NSRange) -> [NSRange] {
+        inlineCodeRegex.matches(in: text, range: range).map(\.range)
+    }
+
     /// Sorted, non-overlapping ranges: is `range` touching any of them? O(log n).
     public static func intersectsAny(_ range: NSRange, sortedRanges: [NSRange]) -> Bool {
         guard !sortedRanges.isEmpty else { return false }
@@ -57,9 +63,7 @@ extension MarkdownLogic {
         let fences = codeRanges ?? codeBlockRanges(in: text)
         var spans: [NSRange] = []
         if skipInlineCode {
-            inlineCodeRegex.enumerateMatches(in: text, range: scan) { m, _, _ in
-                if let m { spans.append(m.range) }
-            }
+            spans = inlineCodeSpans(in: text, range: scan)
         }
         var out: [MarkdownWikiLink] = []
         wikiRegex.enumerateMatches(in: text, range: scan) { m, _, _ in

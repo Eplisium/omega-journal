@@ -190,7 +190,7 @@ public enum MarkdownPlainPreview {
         var r = s
         // [text](url) -> text ; ![alt](url) -> alt ; [[Wiki]] -> Wiki
         r = r.replacingOccurrences(of: #"!?\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
-        r = r.replacingOccurrences(of: #"\[\[([^\]]+)\]\]"#, with: "$1", options: .regularExpression)
+        r = r.replacingOccurrences(of: #"\[\[([^\]\n]+)\]\]"#, with: "$1", options: .regularExpression)
         for marker in ["**", "__", "~~", "`"] {
             r = r.replacingOccurrences(of: marker, with: "")
         }

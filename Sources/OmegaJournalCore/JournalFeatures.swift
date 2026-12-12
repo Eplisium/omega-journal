@@ -68,39 +68,11 @@ public struct ResolvedWikiLink: Equatable, Sendable {
 }
 
 public enum WikiLinks {
-    /// Text with fenced code blocks and inline code spans blanked out.
-    static func stripCode(_ text: String) -> String {
-        var out: [String] = []
-        var inFence = false
-        var fenceMarker = ""
-        // NSString split on U+000A: a Character-based split never breaks "\r\n" (one grapheme).
-        for line in text.components(separatedBy: "\n") {
-            let trimmed = line.drop(while: { $0 == " " || $0 == "\t" })
-            let marker = trimmed.hasPrefix("```") ? "```" : (trimmed.hasPrefix("~~~") ? "~~~" : "")
-            if inFence {
-                if !marker.isEmpty && marker == fenceMarker { inFence = false }
-                continue
-            }
-            if !marker.isEmpty { inFence = true; fenceMarker = marker; continue }
-            out.append(line)
-        }
-        var joined = out.joined(separator: "\n")
-        joined = joined.replacingOccurrences(of: "`[^`\\n]*`", with: "", options: .regularExpression)
-        return joined
-    }
-
     /// Titles referenced as `[[Title]]` (or `[[Title|alias]]`), in order, code excluded.
+    /// The renderer's own definition (`MarkdownLogic.wikiLinks`), so backlinks,
+    /// the graph and resolution agree with what the reader shows as a link.
     public static func linkTitles(in text: String) -> [String] {
-        let stripped = stripCode(text)
-        guard stripped.contains("[["),
-              let regex = try? NSRegularExpression(pattern: "\\[\\[([^\\[\\]\\n]+?)\\]\\]") else { return [] }
-        let ns = stripped as NSString
-        return regex.matches(in: stripped, range: NSRange(location: 0, length: ns.length)).compactMap { m in
-            var inner = ns.substring(with: m.range(at: 1))
-            if let bar = inner.firstIndex(of: "|") { inner = String(inner[..<bar]) }
-            let t = inner.trimmingCharacters(in: .whitespacesAndNewlines)
-            return t.isEmpty ? nil : t
-        }
+        MarkdownLogic.wikiLinks(in: text).map(\.title)
     }
 
     private static func key(_ s: String) -> String {
