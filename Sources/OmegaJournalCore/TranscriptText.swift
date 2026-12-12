@@ -52,9 +52,6 @@ public enum TranscriptText {
     public static func appending(_ transcript: String, to body: String) -> String {
         let block = block(transcript, atLineStart: true)
         guard !block.isEmpty else { return body }
-        let parts = EntryStampCodec.split(body)
-        let trimmed = parts.rest.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
-        let rest = trimmed.isEmpty ? block : trimmed + "\n\n" + block
-        return EntryStampCodec.join(stamp: parts.stamp, rest: rest)
+        return StampTail.appendingParagraph(block, to: body, codec: EntryStampCodec.self)
     }
 }

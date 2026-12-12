@@ -182,11 +182,6 @@ final class MarkdownEditorController {
         tv.performTextFinderAction(item)
     }
 
-    var selectedText: String {
-        guard let tv = textView else { return "" }
-        return (tv.string as NSString).substring(with: tv.selectedRange())
-    }
-
     /// Applies a pure completion edit (slash command / wiki link) through the undo-aware path.
     func apply(_ edit: CompletionEdit) {
         guard let tv = textView else { return }
@@ -239,6 +234,102 @@ struct MarkdownEditorPalette: Hashable {
     static let system = MarkdownEditorPalette(
         text: .labelColor, muted: .secondaryLabelColor, accent: .controlAccentColor,
         code: .systemOrange, link: .controlAccentColor, tag: .controlAccentColor)
+}
+
+extension MarkdownEditorPalette {
+    /// The editor palette for a theme's colours (EditorView caches one per theme).
+    init(bodyText: Color, secondaryText: Color, accent: Color) {
+        let accentNS = NSColor(accent)
+        self.init(text: NSColor(bodyText), muted: NSColor(secondaryText), accent: accentNS,
+                  code: accentNS.blended(withFraction: 0.35, of: .systemOrange) ?? .systemOrange,
+                  link: accentNS, tag: accentNS.withAlphaComponent(0.85))
+    }
+
+    private struct ThemeKey: Hashable { let body: Color, secondary: Color, accent: Color, scheme: ColorScheme }
+    @MainActor private static var cache: [ThemeKey: MarkdownEditorPalette] = [:]
+    /// Palettes built (tests).
+    @MainActor private(set) static var builds = 0
+
+    /// `init(bodyText:secondaryText:accent:)`, built once per set of theme colours and
+    /// appearance (a dynamic `Color` may convert differently in light and dark).
+    @MainActor static func cached(bodyText: Color, secondaryText: Color, accent: Color,
+                                  colorScheme: ColorScheme) -> MarkdownEditorPalette {
+        let key = ThemeKey(body: bodyText, secondary: secondaryText, accent: accent, scheme: colorScheme)
+        if let hit = cache[key] { return hit }
+        if cache.count > 16 { cache.removeAll() }   // themes are few; never grows unbounded
+        let made = MarkdownEditorPalette(bodyText: bodyText, secondaryText: secondaryText, accent: accent)
+        cache[key] = made
+        builds += 1
+        return made
+    }
+}
+
+/// What the highlighter's attributes depend on. A change means a full restyle;
+/// equal signatures across SwiftUI updates keep typing incremental. Colours
+/// compare by identity first, then by resolved sRGB components (an `NSColor`
+/// rebuilt from a SwiftUI `Color` on every render need not be `isEqual`).
+struct EditorStyleSignature: Equatable {
+    let fontName: String
+    let pointSize: CGFloat
+    let lineSpacing: CGFloat
+    let palette: MarkdownEditorPalette
+
+    init(font: NSFont, lineSpacing: CGFloat, palette: MarkdownEditorPalette) {
+        fontName = font.fontName
+        pointSize = font.pointSize
+        self.lineSpacing = lineSpacing
+        self.palette = palette
+    }
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.fontName == b.fontName && a.pointSize == b.pointSize && a.lineSpacing == b.lineSpacing
+            && sameColor(a.palette.text, b.palette.text) && sameColor(a.palette.muted, b.palette.muted)
+            && sameColor(a.palette.accent, b.palette.accent) && sameColor(a.palette.code, b.palette.code)
+            && sameColor(a.palette.link, b.palette.link) && sameColor(a.palette.tag, b.palette.tag)
+    }
+
+    static func sameColor(_ a: NSColor, _ b: NSColor) -> Bool {
+        if a === b || a == b { return true }
+        guard let x = a.usingColorSpace(.sRGB), let y = b.usingColorSpace(.sRGB) else { return false }
+        return x.redComponent == y.redComponent && x.greenComponent == y.greenComponent
+            && x.blueComponent == y.blueComponent && x.alphaComponent == y.alphaComponent
+    }
+}
+
+/// Fonts the highlighter applies, built once per style signature
+/// (`NSFontManager.convert` is not free and used to run on every pass).
+struct EditorFonts {
+    let base: NSFont
+    let mono: NSFont
+    let bold: NSFont
+    let italic: NSFont
+    let h1: NSFont
+    let h2: NSFont
+    let h3: NSFont
+    /// `####`–`######` (the reader sizes these too; they used to get only the marker colour).
+    let h4to6: NSFont
+
+    func heading(_ level: Int) -> NSFont {
+        switch level { case 1: h1; case 2: h2; case 3: h3; default: h4to6 }
+    }
+
+    init(base: NSFont) {
+        self.base = base
+        mono = NSFont.monospacedSystemFont(ofSize: base.pointSize - 1, weight: .regular)
+        bold = NSFontManager.shared.convert(base, toHaveTrait: .boldFontMask)
+        italic = NSFontManager.shared.convert(base, toHaveTrait: .italicFontMask)
+        h1 = NSFont.systemFont(ofSize: base.pointSize + 10, weight: .bold)
+        h2 = NSFont.systemFont(ofSize: base.pointSize + 6, weight: .bold)
+        h3 = NSFont.systemFont(ofSize: base.pointSize + 3, weight: .semibold)
+        h4to6 = NSFont.systemFont(ofSize: base.pointSize, weight: .semibold)
+    }
+}
+
+extension NSTextView {
+    /// The live text, without copying it (`string` bridges the storage's mutable
+    /// string to a Swift String: a whole-document copy). Read it inside one
+    /// synchronous callback; never keep it across an edit.
+    var nsText: NSString { textStorage?.mutableString ?? "" }
 }
 
 struct MarkdownTextEditor: NSViewRepresentable {
@@ -369,9 +460,9 @@ struct MarkdownTextEditor: NSViewRepresentable {
         // Only touch the text storage when the model genuinely diverged (equal text
         // must never be reassigned: it resets the caret and wipes the undo stack).
         var needsFull = false
-        if textView.string != text {
+        if !textView.nsText.isEqual(to: text) {
             let selected = textView.selectedRange()
-            let whole = NSRange(location: 0, length: (textView.string as NSString).length)
+            let whole = NSRange(location: 0, length: textView.nsText.length)
             // Replace through the undo-aware path so external edits stay undoable.
             if textView.shouldChangeText(in: whole, replacementString: text) {
                 context.coordinator.suppressChangeCallback = true
@@ -431,7 +522,11 @@ struct MarkdownTextEditor: NSViewRepresentable {
         /// Union of ranges touched since the last highlight pass (post-edit coordinates).
         private var dirtyRange: NSRange?
         private var lastCodeRanges: [NSRange] = []
-        var styleSignature = ""
+        var styleSignature: EditorStyleSignature?
+        /// Fonts for `styleSignature` (rebuilt only when it changes).
+        private var fonts: EditorFonts?
+        /// Last selection word count sent to `onSelectionWords` (only changes are sent).
+        private var lastSelectionWords: Int?
         /// The (window) undo manager this text view registered its edits with,
         /// remembered while attached so `dismantleNSView` can clear them even
         /// once the view has left the window.
@@ -439,24 +534,25 @@ struct MarkdownTextEditor: NSViewRepresentable {
 
         init(_ parent: MarkdownTextEditor) { self.parent = parent }
 
-        func signature(for editor: MarkdownTextEditor) -> String {
-            "\(editor.font.fontName)|\(editor.font.pointSize)|\(editor.lineSpacing)|\(editor.palette.hashValue)"
+        func signature(for editor: MarkdownTextEditor) -> EditorStyleSignature {
+            EditorStyleSignature(font: editor.font, lineSpacing: editor.lineSpacing, palette: editor.palette)
         }
 
         // MARK: Delegate
 
         func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange, replacementString: String?) -> Bool {
             // Smart paste / auto-pairing. Skipped while an IME composition is in progress.
+            let ns = textView.nsText
             if !textView.hasMarkedText(), let typed = replacementString {
                 let sel = textView.selectedRange()
                 if typed.count > 1, affectedCharRange == sel, sel.length > 0,
                    NSPasteboard.general.string(forType: .string) == typed,
-                   let link = MarkdownLogic.pasteLink(selected: (textView.string as NSString).substring(with: sel), pasted: typed) {
+                   let link = MarkdownLogic.pasteLink(selected: ns.substring(with: sel), pasted: typed) {
                     textView.insertText(link, replacementRange: sel)
                     return false
                 }
                 if typed.count == 1, let ch = typed.first, affectedCharRange == sel,
-                   let edit = MarkdownLogic.autoPairEdit(typed: ch, in: textView.string, selection: sel) {
+                   let edit = MarkdownLogic.autoPairEdit(typed: ch, in: ns, selection: sel) {
                     if edit.replacement.isEmpty {
                         textView.setSelectedRange(edit.selection)
                     } else {
@@ -466,8 +562,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
                     return false
                 }
             }
-            let removed = affectedCharRange.length > 0 && NSMaxRange(affectedCharRange) <= (textView.string as NSString).length
-                ? (textView.string as NSString).substring(with: affectedCharRange) : ""
+            let removed = affectedCharRange.length > 0 && NSMaxRange(affectedCharRange) <= ns.length
+                ? ns.substring(with: affectedCharRange) : ""
             noteEdit(range: affectedCharRange, replacementLength: (replacementString as NSString?)?.length ?? 0,
                      fenceSensitive: W2EditFenceScan.hasFenceCharacter(removed)
                         || W2EditFenceScan.hasFenceCharacter(replacementString ?? ""))
@@ -562,7 +658,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let tv = notification.object as? NSTextView else { return }
             if let undo = tv.undoManager { lastUndoManager = undo }
-            if !suppressChangeCallback, parent.text != tv.string { parent.text = tv.string }
+            if !suppressChangeCallback, !tv.nsText.isEqual(to: parent.text) { parent.text = tv.string }
             applyHighlighting(to: tv)
             applyFocusDimming(to: tv)
             updateSuggestion(in: tv, fromTyping: true)
@@ -576,11 +672,17 @@ struct MarkdownTextEditor: NSViewRepresentable {
             if parent.isTypewriterMode, let sv = tv.enclosingScrollView { centerCaret(in: tv, scrollView: sv) }
             guard let cb = parent.onSelectionWords else { return }
             let r = tv.selectedRange()
-            let words = r.length == 0 ? 0 : MarkdownLogic.wordCount((tv.string as NSString).substring(with: r))
+            let words = r.length == 0 ? 0 : MarkdownLogic.wordCount(tv.nsText.substring(with: r))
+            guard words != lastSelectionWords else { return }
+            lastSelectionWords = words
+            selectionWordsSent += 1
             DispatchQueue.main.async { cb(words) }
         }
 
         // MARK: Suggestions (slash commands, [[ wiki links)
+
+        /// `onSelectionWords` deliveries (tests).
+        private(set) var selectionWordsSent = 0
 
         private var suggestionActive = false
         private var lastSuggestion: EditorSuggestion?
@@ -601,14 +703,14 @@ struct MarkdownTextEditor: NSViewRepresentable {
             let sel = tv.selectedRange()
             guard !tv.hasMarkedText(), sel.length == 0 else { publish(nil); return }
             if !fromTyping && !suggestionActive { return }
-            let text = tv.string
+            let ns = tv.nsText
             let caret = sel.location
             let ctxStart: Int
             var found: EditorSuggestion?
-            if let wiki = MarkdownLogic.wikiCompletionContext(in: text, caret: caret) {
+            if let wiki = MarkdownLogic.wikiCompletionContext(in: ns, caret: caret) {
                 ctxStart = wiki.range.location
                 found = .wiki(wiki, caretRect(in: tv, at: caret))
-            } else if let slash = SlashCommands.context(in: text, caret: caret) {
+            } else if let slash = SlashCommands.context(in: ns, caret: caret, codeRanges: currentCodeRanges(ns)) {
                 ctxStart = slash.range.location
                 found = .slash(slash, caretRect(in: tv, at: caret))
             } else { dismissedStart = nil; publish(nil); return }
@@ -617,10 +719,19 @@ struct MarkdownTextEditor: NSViewRepresentable {
             publish(found)
         }
 
+        /// Fence ranges for `ns` without a rescan when the last highlight pass
+        /// already knows them (that pass, or the edits since, predict them);
+        /// otherwise a fresh scan.
+        private func currentCodeRanges(_ ns: NSString) -> [NSRange] {
+            if !needsFullPass, pendingEdits.isEmpty, lastTextLength == ns.length { return lastCodeRanges }
+            if !needsFullPass, let fast = fastCodeRanges(in: ns) { return fast }
+            return MarkdownLogic.codeBlockRanges(in: ns as String)
+        }
+
         /// Caret rectangle in the scroll view's top-left-origin space.
         private func caretRect(in tv: NSTextView, at caret: Int) -> CGRect {
             guard let sv = tv.enclosingScrollView else { return .zero }
-            let length = (tv.string as NSString).length
+            let length = tv.nsText.length
             let ch = min(max(caret - 1, 0), max(length - 1, 0))
             var rect = CGRect.zero
             if length > 0, let r = W2EditTextKit.boundingRect(in: tv, characterRange: NSRange(location: ch, length: 1)) {
@@ -651,7 +762,8 @@ struct MarkdownTextEditor: NSViewRepresentable {
         private(set) var focusSweepCount = 0
 
         func applyFocusDimming(to tv: NSTextView) {
-            let ns = tv.string as NSString
+            if !parent.isFocusMode && dimmed == nil { return }   // off and nothing dimmed: no text read
+            let ns = tv.nsText
             guard parent.isFocusMode, ns.length > 0 else {
                 if dimmed != nil {
                     W2EditTextKit.clearDimming(in: tv)
@@ -660,7 +772,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
                 }
                 return
             }
-            let active = WritingFocusLogic.paragraphRange(in: tv.string, caret: tv.selectedRange().location)
+            let active = WritingFocusLogic.paragraphRange(in: ns, caret: tv.selectedRange().location)
             if let dimmed, dimmed.active == active, dimmed.length == ns.length { return }
             focusSweepCount += 1
             W2EditTextKit.clearDimming(in: tv)
@@ -687,10 +799,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
             }
             switch selector {
             case #selector(NSResponder.insertNewline(_:)):
-                if NSEvent.modifierFlags.contains(.command) {
-                    parent.onCommandReturn?()
-                    return true
-                }
+                // ⌘↩ never gets here: `OmegaTextView.performKeyEquivalent` takes it first.
                 return continueList(in: textView)
             case #selector(NSResponder.insertTab(_:)):
                 return shiftLines(in: textView, outdenting: false)
@@ -708,7 +817,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         /// Tab indents list items (or any multi-line selection); Shift-Tab outdents.
         /// Returns false to let a plain Tab insert a tab character in ordinary prose.
         private func shiftLines(in textView: NSTextView, outdenting: Bool) -> Bool {
-            let ns = textView.string as NSString
+            let ns = textView.nsText
             let sel = textView.selectedRange()
             let lineRange = ns.lineRange(for: sel)
             let block = ns.substring(with: lineRange)
@@ -737,7 +846,7 @@ struct MarkdownTextEditor: NSViewRepresentable {
         /// Pressing Return inside a list item continues the list; on an empty item it ends
         /// (or outdents) it. All offsets are UTF-16.
         private func continueList(in textView: NSTextView) -> Bool {
-            let ns = textView.string as NSString
+            let ns = textView.nsText
             let sel = textView.selectedRange()
             let caret = min(sel.location, ns.length)
             let lineRange = ns.lineRange(for: NSRange(location: caret, length: 0))
@@ -842,14 +951,15 @@ struct MarkdownTextEditor: NSViewRepresentable {
         }
 
         private func highlight(_ storage: NSTextStorage, in range: NSRange, codeRanges: [NSRange]) {
-            let baseFont = parent.font
+            let f = fontsForCurrentStyle()
+            let baseFont = f.base
             let pal = parent.palette
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = parent.lineSpacing
 
             let text = storage.string
             let ns = text as NSString
-            let mono = NSFont.monospacedSystemFont(ofSize: baseFont.pointSize - 1, weight: .regular)
+            let mono = f.mono
 
             storage.beginEditing()
             storage.setAttributes([
@@ -866,67 +976,45 @@ struct MarkdownTextEditor: NSViewRepresentable {
                 }
             }
 
-            func inCode(_ r: NSRange) -> Bool {
-                codeRanges.contains { NSIntersectionRange($0, r).length > 0 }
+            // The grammar is Core's (`MarkdownHighlight`, shared with parseBlocks);
+            // this only maps kinds to attributes, in span order (later wins).
+            for span in MarkdownHighlight.spans(in: ns, range: range, codeRanges: codeRanges) {
+                storage.addAttributes(Self.attributes(for: span.kind, fonts: f, palette: pal), range: span.range)
             }
-
-            func style(_ pattern: String, _ attrs: [NSAttributedString.Key: Any], group: Int = 0) {
-                guard let regex = Self.regex(pattern) else { return }
-                regex.enumerateMatches(in: text, range: range) { match, _, _ in
-                    guard let match, group < match.numberOfRanges else { return }
-                    let r = match.range(at: group)
-                    if r.location != NSNotFound && NSMaxRange(r) <= ns.length && !inCode(r) {
-                        storage.addAttributes(attrs, range: r)
-                    }
-                }
-            }
-
-            // Headings — scale the font by level (most specific last so it wins).
-            // `[ \t]` not `\s`: with anchorsMatchLines `\s` crosses the newline after a lone `#`.
-            style(#"^#[ \t].*$"#, [.font: NSFont.systemFont(ofSize: baseFont.pointSize + 10, weight: .bold)])
-            style(#"^##[ \t].*$"#, [.font: NSFont.systemFont(ofSize: baseFont.pointSize + 6, weight: .bold)])
-            style(#"^###[ \t].*$"#, [.font: NSFont.systemFont(ofSize: baseFont.pointSize + 3, weight: .semibold)])
-            style(#"^#{1,6}[ \t]"#, [.foregroundColor: pal.accent.withAlphaComponent(0.6)])
-
-            // Emphasis
-            style(#"\*\*[^*\n]+\*\*"#, [.font: boldVariant(of: baseFont)])
-            style(#"(?<!\*)\*[^*\n]+\*(?!\*)"#, [.font: italicVariant(of: baseFont)])
-            style(#"(?<![\w_])_[^_\n]+_(?![\w_])"#, [.font: italicVariant(of: baseFont)])
-            style(#"~~[^~\n]+~~"#, [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: pal.muted])
-
-            // Inline code
-            style(#"`[^`\n]+`"#, [.font: mono, .foregroundColor: pal.code])
-
-            // Structure
-            style(#"^[ \t]*[-*+]\s"#, [.foregroundColor: pal.accent])
-            style(#"^[ \t]*\d+[.)]\s"#, [.foregroundColor: pal.accent])
-            style(#"^[ \t]*[-*+] \[[xX]\].*$"#, [.foregroundColor: pal.muted])
-            style(#"^[ \t]*[-*+] \[[ xX]\]"#, [.foregroundColor: pal.accent, .font: boldVariant(of: baseFont)])
-            style(#"^(?:[ \t]*>)+.*$"#, [.foregroundColor: pal.muted, .font: italicVariant(of: baseFont)])
-            style(#"^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$"#, [.foregroundColor: pal.muted.withAlphaComponent(0.6)])
-
-            // Links & tags
-            // URL may contain one level of balanced parens, e.g. wiki/Foo_(bar).
-            style(#"\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)"#, [.foregroundColor: pal.link])
-            style(#"(?<![\w/])#[A-Za-z0-9_-]+"#, [.foregroundColor: pal.tag])
 
             storage.endEditing()
         }
 
-        private static var regexCache: [String: NSRegularExpression] = [:]
-        private static func regex(_ pattern: String) -> NSRegularExpression? {
-            if let r = regexCache[pattern] { return r }
-            guard let r = try? NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines]) else { return nil }
-            regexCache[pattern] = r
-            return r
+        static func attributes(for kind: MarkdownHighlightKind, fonts f: EditorFonts,
+                               palette pal: MarkdownEditorPalette) -> [NSAttributedString.Key: Any] {
+            switch kind {
+            case .heading(let level): [.font: f.heading(level)]
+            case .headingMarker: [.foregroundColor: pal.accent.withAlphaComponent(0.6)]
+            case .bold: [.font: f.bold]
+            case .italic: [.font: f.italic]
+            case .strikethrough: [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: pal.muted]
+            case .inlineCode: [.font: f.mono, .foregroundColor: pal.code]
+            case .listMarker: [.foregroundColor: pal.accent]
+            case .completedTask: [.foregroundColor: pal.muted]
+            case .taskMarker: [.foregroundColor: pal.accent, .font: f.bold]
+            case .quote: [.foregroundColor: pal.muted, .font: f.italic]
+            case .rule: [.foregroundColor: pal.muted.withAlphaComponent(0.6)]
+            case .link, .wikiLink: [.foregroundColor: pal.link]
+            case .tag: [.foregroundColor: pal.tag]
+            }
         }
 
-        private func boldVariant(of font: NSFont) -> NSFont {
-            NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
-        }
-
-        private func italicVariant(of font: NSFont) -> NSFont {
-            NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+        /// Fonts for the current style; rebuilt only when the signature moved.
+        private var fontsSignature: EditorStyleSignature?
+        private(set) var fontBuildCount = 0
+        private func fontsForCurrentStyle() -> EditorFonts {
+            let sig = styleSignature ?? signature(for: parent)
+            if let fonts, fontsSignature == sig { return fonts }
+            let built = EditorFonts(base: parent.font)
+            fonts = built
+            fontsSignature = sig
+            fontBuildCount += 1
+            return built
         }
     }
 }

@@ -13,28 +13,32 @@ struct AttachmentPreviewTests {
         return rep.representation(using: .png, properties: [:])!
     }
 
+    // Thumbnails moved to W2BrowseThumbnailCache (off-main, purged on lock);
+    // these pin the same capping rules on its decoder.
     @Test("thumbnails are capped to the max pixel size, keeping aspect")
     func thumbnailCap() throws {
-        let t = try #require(AttachmentPreview.thumbnail(from: pngData(width: 2000, height: 1000), maxPixel: 300))
-        let rep = try #require(t.representations.first)
-        #expect(max(rep.pixelsWide, rep.pixelsHigh) <= 300)
-        #expect(rep.pixelsWide == 300 && rep.pixelsHigh == 150)
+        let t = try #require(W2BrowseDecodedThumbnail.make(from: pngData(width: 2000, height: 1000), maxPixel: 300))
+        #expect(max(t.pixelWidth, t.pixelHeight) <= 300)
+        #expect(t.pixelWidth == 300 && t.pixelHeight == 150)
     }
 
     @Test("small images are not upscaled; garbage yields nil")
     func smallAndGarbage() throws {
-        let t = try #require(AttachmentPreview.thumbnail(from: pngData(width: 40, height: 20), maxPixel: 300))
-        #expect(t.representations.first?.pixelsWide == 40)
-        #expect(AttachmentPreview.thumbnail(from: Data([1, 2, 3]), maxPixel: 300) == nil)
+        let t = try #require(W2BrowseDecodedThumbnail.make(from: pngData(width: 40, height: 20), maxPixel: 300))
+        #expect(t.pixelWidth == 40)
+        #expect(W2BrowseDecodedThumbnail.make(from: Data([1, 2, 3]), maxPixel: 300) == nil)
     }
 
-    @Test("cache returns the same image for the same key")
-    func cache() throws {
-        let key = "test-\(UUID().uuidString)"
-        #expect(AttachmentPreview.cached(key) == nil)
-        let img = try #require(AttachmentPreview.thumbnail(from: pngData(width: 10, height: 10), maxPixel: 50))
-        AttachmentPreview.store(img, for: key)
-        #expect(AttachmentPreview.cached(key) === img)
+    @Test("inline images use the shared cache, which a lock purge empties")
+    func inlineImagesPurgedOnLock() async throws {
+        let cache = W2BrowseThumbnailCache.shared
+        let id = "inline-test-\(UUID().uuidString)"
+        let png = pngData(width: 2400, height: 1200)
+        let image = try #require(await cache.thumbnail(key: id, maxPixel: InlineAttachmentImage.maxPixel) { png })
+        #expect(image.representations.first?.pixelsWide == InlineAttachmentImage.maxPixel)
+        #expect(cache.cached(id: id, maxPixel: InlineAttachmentImage.maxPixel) === image)
+        cache.purge()
+        #expect(cache.cached(id: id, maxPixel: InlineAttachmentImage.maxPixel) == nil)
     }
 
     @Test("temp file and its private folder are removed after the delay")

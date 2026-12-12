@@ -263,6 +263,25 @@ struct W1EditorAssistTests {
         #expect(!OmegaTextView.isCommandReturn(try key(1, .command)))
     }
 
+    @Test("⌘↩ is consumed by performKeyEquivalent before it can become insertNewline")
+    func commandReturnConsumedFirst() throws {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                                  windowNumber: 0, context: nil, characters: "\r",
+                                                  charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled],
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let tv = OmegaTextView(frame: window.contentLayoutRect)
+        window.contentView = tv
+        #expect(window.makeFirstResponder(tv))
+        var fired = 0
+        tv.onCommandReturn = { fired += 1; return true }
+        #expect(tv.performKeyEquivalent(with: event))
+        #expect(fired == 1)
+        #expect(tv.string.isEmpty)   // no newline, no list continuation
+    }
+
     @Test("editor chrome is one row when it fits, icon modes next, two rows otherwise or before measuring")
     func chromeLayoutChoice() {
         typealias L = EditorChromeLayout

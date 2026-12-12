@@ -50,6 +50,9 @@ public struct MarkdownListContext: Equatable, Sendable {
 public enum MarkdownLogic {
 
     // MARK: Regex helpers
+    //
+    // The line classifiers are internal: `MarkdownHighlight` (the editor's
+    // source colouring) uses the same ones as `parseBlocks`.
 
     private static let quotePrefixRegex = try! NSRegularExpression(pattern: #"^(?:[ \t]*>[ \t]?)+"#)
     private static let taskRegex = try! NSRegularExpression(pattern: #"^([ \t]*)([-*+]) \[([ xX])\](?: (.*))?$"#)
@@ -59,6 +62,15 @@ public enum MarkdownLogic {
     private static let headingRegex = try! NSRegularExpression(pattern: #"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$"#)
     private static let tableSeparatorRegex = try! NSRegularExpression(
         pattern: #"^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$"#)
+
+    /// The line classifiers, for `MarkdownHighlight`.
+    enum LineClassifier {
+        static var quotePrefix: NSRegularExpression { MarkdownLogic.quotePrefixRegex }
+        static var task: NSRegularExpression { MarkdownLogic.taskRegex }
+        static var bullet: NSRegularExpression { MarkdownLogic.bulletRegex }
+        static var ordered: NSRegularExpression { MarkdownLogic.orderedRegex }
+        static var heading: NSRegularExpression { MarkdownLogic.headingRegex }
+    }
 
     private static func groups(_ regex: NSRegularExpression, _ s: String) -> [String?]? {
         let ns = s as NSString
@@ -417,8 +429,7 @@ public enum MarkdownLogic {
             }
 
             // Horizontal rule (checked before lists so `* * *` / `- - -` are rules).
-            let compact = trimmed.filter { $0 != " " }
-            if compact.count >= 3, let c = compact.first, "-*_".contains(c), compact.allSatisfy({ $0 == c }) {
+            if isRuleLine(line) {
                 out.append(.init(line: i, block: .rule)); i += 1; continue
             }
 
@@ -448,6 +459,13 @@ public enum MarkdownLogic {
             out.append(.init(line: i, block: .paragraph(text: line))); i += 1
         }
         return out
+    }
+
+    /// `---`, `* * *`, `___`: three or more of one of `-*_`, spaces allowed between.
+    static func isRuleLine(_ line: String) -> Bool {
+        let compact = line.trimmingCharacters(in: .whitespaces).filter { $0 != " " }
+        guard compact.count >= 3, let c = compact.first, "-*_".contains(c) else { return false }
+        return compact.allSatisfy { $0 == c }
     }
 
     public static func splitTableRow(_ row: String) -> [String] {
@@ -485,24 +503,6 @@ public enum MarkdownLogic {
         default:
             return nil
         }
-    }
-
-    // MARK: Tag suggestions
-
-    public static func tagSuggestions(prefix: String, from tags: [String], excluding: [String], limit: Int = 5) -> [String] {
-        let p = prefix.trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "#", with: "").lowercased()
-        guard !p.isEmpty else { return [] }
-        let taken = Set(excluding.map { $0.lowercased() })
-        var seen = Set<String>()
-        var result: [String] = []
-        for t in tags {
-            let l = t.lowercased()
-            guard l.hasPrefix(p), !taken.contains(l), seen.insert(l).inserted else { continue }
-            result.append(t)
-            if result.count == limit { break }
-        }
-        return result
     }
 
     // MARK: Contrast
@@ -543,7 +543,11 @@ extension MarkdownLogic {
     /// - Empty selection: `` ` ``, `(`, `[` insert a pair when the next character is blank/closer
     ///   (never after a backtick, so ``` fences still work); typing a closer skips over it.
     public static func autoPairEdit(typed: Character, in text: String, selection: NSRange) -> MarkdownTypingEdit? {
-        let ns = text as NSString
+        autoPairEdit(typed: typed, in: text as NSString, selection: selection)
+    }
+
+    /// `autoPairEdit(typed:in:selection:)` over the text view's live string (no copy).
+    public static func autoPairEdit(typed: Character, in ns: NSString, selection: NSRange) -> MarkdownTypingEdit? {
         guard selection.location != NSNotFound, NSMaxRange(selection) <= ns.length else { return nil }
 
         if selection.length > 0 {

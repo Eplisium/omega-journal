@@ -18,6 +18,32 @@ struct BacklinksPanel: View {
     @State private var showMentions = false
     /// Unlinked mentions, computed off the first frame (scans every body).
     @State private var mentions: [JournalEntry]?
+    /// Entries linking here, recomputed only when `BacklinkKey` moves (the
+    /// scan parses every body; it used to run on every render).
+    @State private var scanned: (entryId: String, links: [JournalEntry])?
+    /// Never another entry's list for the frame before the task reruns.
+    private var backlinks: [JournalEntry] { scanned?.entryId == entry.id ? scanned?.links ?? [] : [] }
+    /// Backlink scans run per entry id (tests; per entry so other suites
+    /// rendering a reader meanwhile don't disturb the count). Capped.
+    static var backlinkScans: [String: Int] = [:]
+
+    /// Changes whenever a backlink could: this entry's id/title, the lock,
+    /// or any candidate's id, edit time or hidden flag. O(entries), no bodies.
+    private struct BacklinkKey: Equatable {
+        let id: String
+        let title: String
+        let unlocked: Bool
+        let pool: Int
+    }
+
+    private var backlinkKey: BacklinkKey {
+        var hasher = Hasher()
+        for list in [vm.entries, vm.archivedEntries] {
+            hasher.combine(list.count)
+            for e in list { hasher.combine(e.id); hasher.combine(e.updatedAt); hasher.combine(e.isHidden) }
+        }
+        return BacklinkKey(id: entry.id, title: entry.title, unlocked: vm.isSessionUnlocked, pool: hasher.finalize())
+    }
 
     /// Recompute mentions when the entry, its title or the hidden lock changes.
     private struct MentionKey: Equatable {
@@ -29,7 +55,6 @@ struct BacklinksPanel: View {
     private var hasTitle: Bool { !entry.title.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        let backlinks = vm.backlinks(for: entry)
         let presentation = UIBacklinksPresentation(backlinkCount: backlinks.count,
                                                    mentionCount: mentions?.count, hasTitle: hasTitle)
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.s) {
@@ -55,6 +80,11 @@ struct BacklinksPanel: View {
             }
 
             footer(presentation)
+        }
+        .task(id: backlinkKey) {
+            if Self.backlinkScans.count > 256 { Self.backlinkScans.removeAll() }
+            Self.backlinkScans[entry.id, default: 0] += 1
+            scanned = (entry.id, vm.backlinks(for: entry))
         }
         .task(id: MentionKey(id: entry.id, title: entry.title, hiddenLocked: vm.hiddenLocked)) {
             mentions = nil

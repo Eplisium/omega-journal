@@ -142,14 +142,6 @@ struct MarkdownIndentTaskTests {
         #expect(MarkdownLogic.prefersDarkText(onRed: 1, green: 1, blue: 0) == true)
         #expect(MarkdownLogic.prefersDarkText(onRed: 0.3, green: 0.2, blue: 0.7) == false)
     }
-
-    @Test("tag suggestions are prefix matched, exclude existing, capped")
-    func tags() {
-        let all = ["work", "Workout", "life", "wonder", "war", "web", "wax", "wow"]
-        #expect(MarkdownLogic.tagSuggestions(prefix: "#wo", from: all, excluding: ["work"]) == ["Workout", "wonder", "wow"])
-        #expect(MarkdownLogic.tagSuggestions(prefix: "", from: all, excluding: []).isEmpty)
-        #expect(MarkdownLogic.tagSuggestions(prefix: "w", from: all, excluding: [], limit: 2).count == 2)
-    }
 }
 
 @Suite("Markdown logic: block parsing")

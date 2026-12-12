@@ -103,11 +103,8 @@ public enum ContextFormatting {
     /// Adds the events block to `body` (before a trailing place stamp). A body
     /// that already has the exact block is returned unchanged.
     public static func insertingEvents(_ block: String, into body: String) -> String {
-        let (stamp, rest) = PlaceStampCodec.split(body)
-        guard !rest.contains(block) else { return body }
-        let trimmed = rest.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
-        let joined = trimmed.isEmpty ? block : trimmed + "\n\n" + block
-        return PlaceStampCodec.join(stamp: stamp, rest: joined)
+        guard !PlaceStampCodec.split(body).rest.contains(block) else { return body }
+        return StampTail.appendingParagraph(block, to: body, codec: PlaceStampCodec.self)
     }
 
     /// Start (inclusive) and end (exclusive) of `day` in `calendar`.

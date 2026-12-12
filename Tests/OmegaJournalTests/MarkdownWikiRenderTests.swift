@@ -10,7 +10,7 @@ struct MarkdownWikiRenderTests {
 
     @Test("wiki links render as omega-entry links, brackets removed, alias shown")
     func links() {
-        let out = MarkdownRenderer.render("Go to [[Trip to Rome]] or [[Rome|the city]].")
+        let out = RenderedMarkdown.attributed("Go to [[Trip to Rome]] or [[Rome|the city]].")
         #expect(plain(out) == "Go to Trip to Rome or the city.")
         let urls = out.runs.compactMap(\.link)
         #expect(urls.compactMap { MarkdownLogic.wikiLinkTitle(from: $0) } == ["Trip to Rome", "Rome"])
@@ -20,7 +20,7 @@ struct MarkdownWikiRenderTests {
     func unresolved() {
         var style = MarkdownRenderStyle(linkColor: .red, mutedColor: .gray)
         style.resolvedLinkTitles = ["known"]
-        let out = MarkdownRenderer.render("[[Known]] [[Missing]]", style: style)
+        let out = RenderedMarkdown.attributed("[[Known]] [[Missing]]", style: style)
         let colors = out.runs.filter { $0.link != nil }.map { $0.foregroundColor }
         #expect(colors.count == 2)
         #expect(colors[0] == .red)
@@ -29,7 +29,7 @@ struct MarkdownWikiRenderTests {
 
     @Test("code spans and fences keep literal [[ ]]")
     func code() {
-        let out = MarkdownRenderer.render("`[[x]]` and\n```\n[[y]]\n```")
+        let out = RenderedMarkdown.attributed("`[[x]]` and\n```\n[[y]]\n```")
         #expect(plain(out).contains("[[x]]") && plain(out).contains("[[y]]"))
         #expect(out.runs.compactMap(\.link).isEmpty)
     }
@@ -44,7 +44,7 @@ struct MarkdownWikiRenderTests {
 
     @Test("images show a muted placeholder and never a remote link")
     func images() {
-        let out = MarkdownRenderer.render("![a cat](https://evil.example/cat.png) text ![](x.png)")
+        let out = RenderedMarkdown.attributed("![a cat](https://evil.example/cat.png) text ![](x.png)")
         #expect(plain(out) == "[image: a cat] text [image]")
         #expect(out.runs.allSatisfy { $0.link == nil && $0.imageURL == nil })
     }
@@ -58,7 +58,7 @@ struct MarkdownWikiRenderTests {
         var style = MarkdownRenderStyle.default
         #expect(style.fontDesign == .serif)
         style.fontDesign = .monospaced
-        let out = MarkdownRenderer.render("hello", style: style)
+        let out = RenderedMarkdown.attributed("hello", style: style)
         #expect(out.runs.first?.font == Font.system(size: 16, weight: .regular, design: .monospaced))
     }
 }

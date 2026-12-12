@@ -81,7 +81,6 @@ public enum UnlinkedMentions {
         }
     }
 
-    private static let inlineCodeRegex = try! NSRegularExpression(pattern: #"`[^`\n]*`"#)
     private static let wikiTokenRegex = try! NSRegularExpression(pattern: #"\[\[[^\]\n]*\]\]"#)
 
     /// UTF-16 range of the first plain-text mention of `title` in `body`: whole words only,
@@ -97,7 +96,7 @@ public enum UnlinkedMentions {
             masked.replaceCharacters(in: r, with: String(repeating: " ", count: r.length))
         }
         MarkdownLogic.codeBlockRanges(in: body).forEach(blank)
-        inlineCodeRegex.matches(in: masked as String, range: full).forEach { blank($0.range) }
+        MarkdownLogic.inlineCodeSpans(in: masked as String, range: full).forEach(blank)
         wikiTokenRegex.matches(in: masked as String, range: full).forEach { blank($0.range) }
 
         func isWordChar(at i: Int) -> Bool {
@@ -130,11 +129,6 @@ public enum UnlinkedMentions {
         let link = matched == target ? "[[\(target)]]" : "[[\(target)|\(matched)]]"
         return ns.replacingCharacters(in: r, with: link)
     }
-}
-
-extension WikiLinks {
-    /// Test/consumer-visible wrapper around the internal code stripper.
-    public static func stripCodePublic(_ text: String) -> String { stripCode(text) }
 }
 
 // MARK: - Force-directed layout (deterministic)

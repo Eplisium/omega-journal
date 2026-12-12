@@ -95,44 +95,30 @@ public struct EntryStamp: Equatable, Sendable {
     }
 }
 
+/// Typed view over `StampComment` that keeps `geo=` verbatim (see `EntryStamp.geo`).
 public enum EntryStampCodec {
-    private static let tailRegex = try! NSRegularExpression(pattern: #"(?:\r?\n\r?\n)?<!--\s*stamp:\s*([^>]*?)\s*-->\s*$"#)
-    private static var allowed: CharacterSet {
-        var c = CharacterSet.alphanumerics
-        c.insert(charactersIn: " ,.°+_()'/")
-        return c
-    }
-
-    private static func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
-
     /// Splits a trailing stamp comment off `body`. No stamp → (nil, body).
     public static func split(_ body: String) -> (stamp: EntryStamp?, rest: String) {
-        guard body.contains("<!--") else { return (nil, body) }
-        let ns = body as NSString
-        guard let m = tailRegex.firstMatch(in: body, range: NSRange(location: 0, length: ns.length)) else { return (nil, body) }
+        guard let (fields, rest) = StampComment.split(body) else { return (nil, body) }
         var stamp = EntryStamp()
-        for part in ns.substring(with: m.range(at: 1)).components(separatedBy: ";") {
-            let kv = part.trimmingCharacters(in: .whitespaces)
-            if kv.hasPrefix("loc=") { stamp.location = String(kv.dropFirst(4)).removingPercentEncoding ?? "" }
-            else if kv.hasPrefix("wx=") { stamp.weather = String(kv.dropFirst(3)).removingPercentEncoding ?? "" }
-            else if kv.hasPrefix("geo=") { stamp.geo = String(kv.dropFirst(4)) }
+        for field in fields {
+            switch field.key {
+            case "loc": stamp.location = StampComment.decode(field.value)
+            case "wx": stamp.weather = StampComment.decode(field.value)
+            case "geo": stamp.geo = field.value
+            default: break
+            }
         }
-        return (stamp, ns.substring(to: m.range.location))
+        return (stamp, rest)
     }
 
     /// `rest` with the stamp appended (an empty/nil stamp returns `rest` unchanged).
     public static func join(stamp: EntryStamp?, rest: String) -> String {
         guard let stamp, !stamp.isEmpty else { return rest }
-        var parts: [String] = []
-        let loc = stamp.location.trimmingCharacters(in: .whitespacesAndNewlines)
-        let wx = stamp.weather.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !loc.isEmpty { parts.append("loc=" + enc(loc)) }
-        if !wx.isEmpty { parts.append("wx=" + enc(wx)) }
+        var fields = StampComment.textFields(location: stamp.location, weather: stamp.weather)
         let geo = stamp.geo.filter { "0123456789.,-+".contains($0) }
-        if !geo.isEmpty { parts.append("geo=" + geo) }
-        guard !parts.isEmpty else { return rest }
-        let comment = "<!-- stamp: " + parts.joined(separator: "; ") + " -->"
-        return rest.isEmpty ? comment : rest + "\n\n" + comment
+        if !geo.isEmpty { fields.append(StampField(key: "geo", value: geo)) }
+        return StampComment.join(fields: fields, rest: rest)
     }
 }
 

@@ -68,8 +68,26 @@ enum W2EditReaderCache {
         return value
     }
 
+    // MARK: Stamp split
+
+    private static var lastParts: (body: String, stamp: EntryStamp?, rest: String)?
+    /// Stamp splits computed, per body hash (tests; capped).
+    private(set) static var bodyPartsSplits: [Int: Int] = [:]
+
+    /// `EntryStampCodec.split`, remembered for the last body.
+    static func bodyParts(of body: String) -> (stamp: EntryStamp?, rest: String) {
+        if let hit = lastParts, hit.body == body { return (hit.stamp, hit.rest) }
+        if bodyPartsSplits.count > 256 { bodyPartsSplits.removeAll() }
+        bodyPartsSplits[body.hashValue, default: 0] += 1
+        let parts = EntryStampCodec.split(body)
+        lastParts = (body, parts.stamp, parts.rest)
+        return parts
+    }
+
     static func reset() {
         segments = [:]; segmentOrder = []; outline = nil; titleSets = [:]
+        MarkdownBodyPieces.reset()
+        lastParts = nil
     }
 
     // MARK: Linkable titles

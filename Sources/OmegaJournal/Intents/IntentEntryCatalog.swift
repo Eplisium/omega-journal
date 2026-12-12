@@ -159,9 +159,6 @@ nonisolated enum IntentEntryCatalog {
     static func appending(_ text: String, to body: String) -> String {
         let addition = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !addition.isEmpty else { return body }
-        let (stamp, rest) = PlaceStampCodec.split(body)
-        let trimmed = rest.trimmingCharacters(in: .whitespacesAndNewlines)
-        let joined = trimmed.isEmpty ? addition : rest.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression) + "\n\n" + addition
-        return PlaceStampCodec.join(stamp: stamp, rest: joined)
+        return StampTail.appendingParagraph(addition, to: body, codec: PlaceStampCodec.self)
     }
 }

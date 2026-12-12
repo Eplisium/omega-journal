@@ -41,15 +41,16 @@ nonisolated struct MarkdownRenderStyle {
 }
 
 nonisolated enum MarkdownRenderer {
+    /// Text segments of `renderSegments` joined by "\n" (tables dropped). Kept only so the
+    /// data-owned `JournalEntry.bodyAsAttributed` (no callers) still compiles; the R1 report
+    /// carries the patch that deletes both.
     static func render(_ markdown: String, style: MarkdownRenderStyle = .default) -> AttributedString {
-        var result = AttributedString()
-        var first = true
-        for item in MarkdownLogic.parseBlocks(markdown) {
-            if !first { result.append(AttributedString("\n")) }
-            first = false
-            result.append(renderBlock(item, style: style))
+        var out = AttributedString()
+        for case .text(_, let attr) in renderSegments(markdown, style: style) {
+            if !out.characters.isEmpty { out.append(AttributedString("\n")) }
+            out.append(attr)
         }
-        return result
+        return out
     }
 
     // MARK: Segments (text runs + real tables)
@@ -70,10 +71,12 @@ nonisolated enum MarkdownRenderer {
         var run = AttributedString()
         var runHasContent = false
         var runStart = 0
+        /// Kind of the last block appended to the run (nil at a run start).
+        var lastKind: BlockKind?
 
         func flush() {
             if runHasContent { segments.append(.text(id: runStart, run)) }
-            run = AttributedString(); runHasContent = false
+            run = AttributedString(); runHasContent = false; lastKind = nil
         }
 
         for parsed in MarkdownLogic.parseBlocks(markdown) {
@@ -89,13 +92,56 @@ nonisolated enum MarkdownRenderer {
                                        alignments: alignments,
                                        rows: rows.map { $0.map { cell($0, bold: false) } }))
             } else {
-                if runHasContent { run.append(AttributedString("\n")) } else { runStart = item.line }
+                let kind = BlockKind(item.block)
+                if runHasContent {
+                    run.append(AttributedString("\n"))
+                    // Differing adjacent blocks (heading → paragraph, paragraph → list, code
+                    // edges…) get a short spacer line, unless the author typed a blank.
+                    if let lastKind, lastKind != .blank, kind != .blank, lastKind != kind {
+                        run.append(blockSpacer(style: style))
+                    }
+                } else {
+                    runStart = item.line
+                }
                 run.append(renderBlock(item, style: style))
                 runHasContent = true
+                lastKind = kind
             }
         }
         flush()
         return segments
+    }
+
+    // MARK: Block spacing
+
+    /// What counts as "the same kind" for spacing: list items of any flavour
+    /// stay tight together, as do consecutive lines of one paragraph or quote.
+    enum BlockKind: Equatable {
+        case blank, heading, paragraph, quote, list, code, rule, table
+
+        init(_ block: MarkdownBlockItem.Block) {
+            switch block {
+            case .blank: self = .blank
+            case .heading: self = .heading
+            case .paragraph: self = .paragraph
+            case .quote: self = .quote
+            case .bullet, .ordered, .task: self = .list
+            case .codeFence: self = .code
+            case .rule: self = .rule
+            case .table: self = .table
+            }
+        }
+    }
+
+    /// Height of the spacer line, as a fraction of the 16 pt body size.
+    static let blockSpacerScale: CGFloat = 0.4
+
+    /// An empty line in a small font: extra space between blocks while the run
+    /// stays one selectable Text.
+    static func blockSpacer(style: MarkdownRenderStyle) -> AttributedString {
+        var spacer = AttributedString("\n")
+        spacer.font = .system(size: 16 * blockSpacerScale * style.textScale)
+        return spacer
     }
 
     // MARK: Blocks
@@ -162,50 +208,14 @@ nonisolated enum MarkdownRenderer {
             attr.foregroundColor = style.mutedColor.opacity(0.4)
             return attr
 
-        case let .table(header, alignments, rows):
-            return renderTable(header: header, alignments: alignments, rows: rows, style: style)
+        case .table:
+            // `renderSegments` splits tables out into grid segments before blocks render.
+            return AttributedString("")
         }
     }
 
     private static func indent(_ level: Int) -> String {
         String(repeating: "    ", count: max(0, level)) + "  "
-    }
-
-    // MARK: Tables
-
-    private static func plainText(_ s: String) -> String {
-        // Strip inline markers so column widths reflect what is displayed.
-        String(inline(s, size: 14, weight: .regular, style: .default).characters)
-    }
-
-    private static func renderTable(header: [String], alignments: [MarkdownBlockItem.Alignment],
-                                    rows: [[String]], style: MarkdownRenderStyle) -> AttributedString {
-        let headerText = header.map(plainText)
-        let rowText = rows.map { $0.map(plainText) }
-        var widths = headerText.map { $0.count }
-        for r in rowText { for (i, c) in r.enumerated() where i < widths.count { widths[i] = max(widths[i], c.count) } }
-
-        func pad(_ s: String, _ i: Int) -> String {
-            let gap = max(0, widths[i] - s.count)
-            switch alignments[i] {
-            case .leading: return s + String(repeating: " ", count: gap)
-            case .trailing: return String(repeating: " ", count: gap) + s
-            case .center:
-                let l = gap / 2
-                return String(repeating: " ", count: l) + s + String(repeating: " ", count: gap - l)
-            }
-        }
-        func line(_ cells: [String]) -> String {
-            "\u{2502} " + cells.enumerated().map { pad($0.element, $0.offset) }.joined(separator: " \u{2502} ") + " \u{2502}"
-        }
-        let rule = "\u{251C}" + widths.map { String(repeating: "\u{2500}", count: $0 + 2) }.joined(separator: "\u{253C}") + "\u{2524}"
-
-        var out = AttributedString(line(headerText) + "\n" + rule)
-        out.font = .system(size: 13, weight: .semibold, design: .monospaced)
-        var body = AttributedString(rowText.map { "\n" + line($0) }.joined())
-        body.font = .system(size: 13, design: .monospaced)
-        out.append(body)
-        return out
     }
 
     // MARK: Inline
