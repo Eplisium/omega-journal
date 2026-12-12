@@ -22,7 +22,6 @@ extension DatabaseManager {
 
     /// `.success([])` only when the entry provably has no junction tags.
     func fetchTagsForEntryChecked(_ entryId: String) -> Result<[String], ReadFailure> {
-        let read = trackingReads { fetchTagsForEntry(entryId) }
-        return read.failed ? .failure(ReadFailure(context: "fetchTagsForEntry")) : .success(read.value ?? [])
+        tagRepository.fetchTagsForEntryChecked(entryId)
     }
 }

@@ -51,27 +51,6 @@ extension DatabaseManager {
     /// Named parameter carrying the notebook id of a journal-scoped query.
     static let journalParameter = ":journal_id"
 
-    /// `AND e.journal_id = :journal_id` for a journal-scoped fetch. The id is
-    /// BOUND (`bindJournalFilter`), never spliced into the SQL: imported
-    /// notebooks keep their exported ids verbatim (`travel.2025`, `o'brien`),
-    /// and a bound value matches them exactly whatever they contain.
-    /// Shared with `tagsWithCounts`, so every journal-scoped query agrees.
-    func journalClause(_ journalId: String?) -> String {
-        guard let journalId, !journalId.isEmpty else { return "" }
-        // A NUL would cut the bound C string short; such an id can't match any row.
-        guard !journalId.unicodeScalars.contains("\0") else { return " AND 0" }
-        return " AND e.journal_id = \(Self.journalParameter)"
-    }
-
-    /// Binds the notebook id for a statement built with `journalClause`/
-    /// `scopeClause` (a no-op when the statement has no journal filter).
-    func bindJournalFilter(_ stmt: OpaquePointer?, _ journalId: String?) {
-        guard let journalId, !journalId.isEmpty else { return }
-        let index = sqlite3_bind_parameter_index(stmt, Self.journalParameter)
-        guard index > 0 else { return }
-        bindText(stmt, index: index, value: journalId)
-    }
-
     func orderClause(_ sort: SortOrder) -> String {
         // `e.id` breaks ties so the order is fully determined: the view model
         // re-creates it in memory when it moves single rows between lists

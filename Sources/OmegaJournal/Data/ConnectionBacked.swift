@@ -91,4 +91,27 @@ extension ConnectionBacked {
     func inTransaction(_ body: () -> Void) -> Bool { connection.inTransaction(body) }
     /// Defers deleting `path` until the outermost transaction commits.
     func removeFileAfterCommit(_ path: String) { connection.pendingFileRemovals.append(path) }
+
+    // MARK: Notebook filter
+
+    /// `AND e.journal_id = :journal_id` for a journal-scoped fetch. The id is
+    /// BOUND (`bindJournalFilter`), never spliced into the SQL: imported
+    /// notebooks keep their exported ids verbatim (`travel.2025`, `o'brien`),
+    /// and a bound value matches them exactly whatever they contain.
+    /// Shared with `tagsWithCounts`, so every journal-scoped query agrees.
+    func journalClause(_ journalId: String?) -> String {
+        guard let journalId, !journalId.isEmpty else { return "" }
+        // A NUL would cut the bound C string short; such an id can't match any row.
+        guard !journalId.unicodeScalars.contains("\0") else { return " AND 0" }
+        return " AND e.journal_id = \(DatabaseManager.journalParameter)"
+    }
+
+    /// Binds the notebook id for a statement built with `journalClause`/
+    /// `scopeClause` (a no-op when the statement has no journal filter).
+    func bindJournalFilter(_ stmt: OpaquePointer?, _ journalId: String?) {
+        guard let journalId, !journalId.isEmpty else { return }
+        let index = sqlite3_bind_parameter_index(stmt, DatabaseManager.journalParameter)
+        guard index > 0 else { return }
+        bindText(stmt, index: index, value: journalId)
+    }
 }
