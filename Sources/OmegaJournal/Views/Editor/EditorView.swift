@@ -1200,7 +1200,7 @@ struct EditorView: View {
     }
 
     private func refreshAssistOffer() {
-        let offered = SmartAssist.isOffered(for: liveEntry, db: vm.db)
+        let offered = SmartAssist.isOffered(for: liveEntry, db: vm.db, unlocked: BiometricAuth.shared.isAuthenticated)
         if offered != assistOffered { assistOffered = offered }
         if !offered {
             showWritingHelp = false
@@ -1217,7 +1217,7 @@ struct EditorView: View {
 
     private func startWritingHelp() {
         writingHelp.start(body: body_, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
-                          currentTitle: title, currentTags: tags, hiddenAllowed: SmartAssist.hiddenAllowed(vm.db))
+                          currentTitle: title, currentTags: tags, hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: BiometricAuth.shared.isAuthenticated))
     }
 
     /// Applies the kept parts through the editor's own fields: title and tags
@@ -1249,7 +1249,7 @@ struct EditorView: View {
 
     private func startGoDeeper() {
         goDeeper.start(body: body_, isHidden: liveEntry.isHidden, enabled: SmartAssist.isEnabled(vm.db),
-                       hiddenAllowed: SmartAssist.hiddenAllowed(vm.db))
+                       hiddenAllowed: SmartAssist.hiddenAllowed(vm.db, unlocked: BiometricAuth.shared.isAuthenticated))
     }
 
     private func closeGoDeeper() {

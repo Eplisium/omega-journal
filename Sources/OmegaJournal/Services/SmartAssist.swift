@@ -110,16 +110,17 @@ enum SmartAssist {
         NotificationCenter.default.post(name: .smartAssistSettingChanged, object: nil)
     }
 
-    /// The one hidden-entry rule of every assist surface, right now.
-    static func hiddenAllowed(_ db: DatabaseManager = .shared, unlocked: Bool? = nil) -> Bool {
-        W2EditAssistPrivacy.allowsHidden(unlocked: unlocked ?? BiometricAuth.shared.isAuthenticated,
-                                         optedIn: includesHidden(db))
+    /// The one hidden-entry rule of every assist surface, right now. The
+    /// caller passes the lock state it already knows (no hidden read of the
+    /// auth singleton), so the privacy input is visible at every call site.
+    static func hiddenAllowed(_ db: DatabaseManager = .shared, unlocked: Bool) -> Bool {
+        W2EditAssistPrivacy.allowsHidden(unlocked: unlocked, optedIn: includesHidden(db))
     }
 
     /// Whether the editor should show writing help for this entry at all.
-    static func isOffered(for entry: JournalEntry, db: DatabaseManager = .shared) -> Bool {
+    static func isOffered(for entry: JournalEntry, db: DatabaseManager = .shared, unlocked: Bool) -> Bool {
         AssistEntryPoint.isOffered(enabled: isEnabled(db), available: availability.isAvailable,
-                                   isHidden: entry.isHidden && !hiddenAllowed(db))
+                                   isHidden: entry.isHidden && !hiddenAllowed(db, unlocked: unlocked))
     }
 
     /// Pure gate used before any text reaches the model — tested directly.
@@ -190,12 +191,6 @@ enum SmartAssist {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { throw SmartAssistError.failed("No answer came back. Try asking another way.") }
         return text
-    }
-
-    /// Legacy entry point: suggestion for a stored entry.
-    static func suggest(for entry: JournalEntry, db: DatabaseManager = .shared) async throws -> SmartSuggestion {
-        try await suggestTitleTags(body: EntryStampCodec.split(entry.body).rest, isHidden: entry.isHidden,
-                                   enabled: isEnabled(db), hiddenAllowed: hiddenAllowed(db))
     }
 
     // MARK: Plumbing

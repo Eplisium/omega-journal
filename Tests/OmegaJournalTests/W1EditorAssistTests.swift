@@ -66,7 +66,9 @@ struct W1EditorAssistTests {
         #expect(SmartAssist.isEnabled(db) && notified >= 1)
         var hidden = JournalEntry.new(); hidden.isHidden = true
         // Even when on, a hidden entry is never offered.
-        #expect(!SmartAssist.isOffered(for: hidden, db: db))
+        #expect(!SmartAssist.isOffered(for: hidden, db: db, unlocked: false))
+        // Unlocked but not opted in: still never offered.
+        #expect(!SmartAssist.isOffered(for: hidden, db: db, unlocked: true))
     }
 
     // MARK: Parsing
