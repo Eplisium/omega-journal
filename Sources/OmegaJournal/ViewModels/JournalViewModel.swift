@@ -518,7 +518,7 @@ final class JournalViewModel {
     /// not be re-assigned.
     func updateEntry(_ entry: JournalEntry, refreshSearch: Bool = true) {
         // A draft that has had content at any point is no longer discardable.
-        if entry.id == newDraftId, !isDiscardableDraftContent(entry) { newDraftId = nil }
+        editor.noteContent(of: entry)
         if let idx = entries.firstIndex(where: { $0.id == entry.id }), entries[idx] != entry {
             let old = entries[idx]
             entries[idx] = entry
@@ -661,7 +661,7 @@ final class JournalViewModel {
         updateSaveStateAfterWrite()
         insertCreated(entry)
         selectedEntryId = entry.id
-        editor.open(entry.id, asNewDraft: Self.isBlank(entry))
+        editor.open(entry.id, asNewDraft: EditorSession.isBlank(entry))
         refreshTagCounts()
         return entry
     }
@@ -805,15 +805,10 @@ final class JournalViewModel {
         GoalManager.shared.loadGoals()
     }
 
-    // MARK: Blank drafts
+    // MARK: Blank drafts (rules: `EditorSession`)
 
-    /// No text, tags, mood or attachment on the in-memory copy. Cheap enough
-    /// for every keystroke (no storage access).
-    static func isBlank(_ entry: JournalEntry) -> Bool {
-        entry.title.isEmpty && entry.body.isEmpty && entry.tags.isEmpty
-            && entry.mood == .neutral   // JournalEntry.new()'s mood
-            && entry.attachments.isEmpty
-    }
+    /// No text, tags, mood or attachment on the in-memory copy (`EditorSession.isBlank`).
+    static func isBlank(_ entry: JournalEntry) -> Bool { EditorSession.isBlank(entry) }
 
     /// `isBlank`, plus no attachment in storage: not every collection copy is
     /// refreshed when a voice memo or file is attached (archived entries).
@@ -821,50 +816,30 @@ final class JournalViewModel {
         Self.isBlank(entry) && db.fetchAttachments(entryId: entry.id).isEmpty
     }
 
-    /// Blank, or holding nothing but the automatic context (place / weather
-    /// / events) the editor added to this new draft by itself: the user
-    /// typed, tagged and attached nothing.
-    func isDiscardableDraftContent(_ entry: JournalEntry) -> Bool {
-        if Self.isBlank(entry) { return true }
-        guard let auto = autoContextDraft, auto.id == entry.id else { return false }
-        return W2EditDraftRules.isAutoContextOnly(
-            title: entry.title, body: entry.body, tags: entry.tags,
-            moodIsDefault: entry.mood == .neutral, hasAttachments: !entry.attachments.isEmpty,
-            autoContextBody: auto.body)
-    }
-
     /// The editor added automatic context to the new draft `id`; its body is
     /// now exactly `body`. Until the user changes something else, Done still
     /// discards the draft like an untouched blank one.
     func noteAutomaticContext(onDraft id: String, body: String) {
-        guard id == newDraftId else { return }
-        autoContextDraft = (id, body)
-    }
-
-    /// The single discard rule: only a draft this editor session created
-    /// blank, that never had user content and has nothing unsaved.
-    func isUntouchedNewDraft(_ entry: JournalEntry) -> Bool {
-        guard entry.id == newDraftId, unsavedSnapshots[entry.id] == nil,
-              isDiscardableDraftContent(entry) else { return false }
-        return db.fetchAttachments(entryId: entry.id).isEmpty
+        editor.noteAutomaticContext(onDraft: id, body: body)
     }
 
     /// Permanently discards the open editor's draft if it is still untouched
-    /// (Done, or another editor opening over it). Callers flush first.
-    /// Returns whether it was discarded.
+    /// (Done, or another editor opening over it; rule:
+    /// `EditorSession.isUntouchedNewDraft`). The delete itself and the list
+    /// clean-up stay here. Callers flush first. Returns whether it was discarded.
     @discardableResult
     func discardUntouchedDraft() -> Bool {
-        guard let draft = editingEntry, isUntouchedNewDraft(draft) else { return false }
-        guard db.hardDeleteEntry(id: draft.id) else { return false }
-        entries.removeAll { $0.id == draft.id }
-        searchResults?.removeAll { $0.id == draft.id }
-        archivedEntries.removeAll { $0.id == draft.id }
-        trashedEntries.removeAll { $0.id == draft.id }
-        hiddenEntries.removeAll { $0.id == draft.id }
-        if selectedEntryId == draft.id { selectedEntryId = nil }
-        newDraftId = nil
-        notifyPeers(changed: [draft.id])
-        return true
+        editor.discardUntouchedDraft(editingEntry) { draft in
+            guard db.hardDeleteEntry(id: draft.id) else { return false }
+            entries.removeAll { $0.id == draft.id }
+            searchResults?.removeAll { $0.id == draft.id }
+            archivedEntries.removeAll { $0.id == draft.id }
+            trashedEntries.removeAll { $0.id == draft.id }
+            hiddenEntries.removeAll { $0.id == draft.id }
+            if selectedEntryId == draft.id { selectedEntryId = nil }
+            notifyPeers(changed: [draft.id])
+            return true
+        }
     }
 
     /// Publishes a tag rewrite to an open editor (`tagRewriteGeneration`).

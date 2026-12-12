@@ -92,6 +92,61 @@ final class EditorSession {
         if saveState != settled { saveState = settled }
     }
 
+    // MARK: Blank drafts
+
+    /// No text, tags, mood or attachment on the in-memory copy. Cheap enough
+    /// for every keystroke (no storage access).
+    nonisolated static func isBlank(_ entry: JournalEntry) -> Bool {
+        entry.title.isEmpty && entry.body.isEmpty && entry.tags.isEmpty
+            && entry.mood == .neutral   // JournalEntry.new()'s mood
+            && entry.attachments.isEmpty
+    }
+
+    /// Blank, or holding nothing but the automatic context (place / weather
+    /// / events) the editor added to this new draft by itself: the user
+    /// typed, tagged and attached nothing.
+    func isDiscardableDraftContent(_ entry: JournalEntry) -> Bool {
+        if Self.isBlank(entry) { return true }
+        guard let auto = autoContextDraft, auto.id == entry.id else { return false }
+        return W2EditDraftRules.isAutoContextOnly(
+            title: entry.title, body: entry.body, tags: entry.tags,
+            moodIsDefault: entry.mood == .neutral, hasAttachments: !entry.attachments.isEmpty,
+            autoContextBody: auto.body)
+    }
+
+    /// A draft that has had content at any point is no longer discardable:
+    /// called with every edited or patched copy of an entry.
+    func noteContent(of entry: JournalEntry) {
+        if entry.id == newDraftId, !isDiscardableDraftContent(entry) { newDraftId = nil }
+    }
+
+    /// The editor added automatic context to the new draft `id`; its body is
+    /// now exactly `body`. Until the user changes something else, Done still
+    /// discards the draft like an untouched blank one.
+    func noteAutomaticContext(onDraft id: String, body: String) {
+        guard id == newDraftId else { return }
+        autoContextDraft = (id, body)
+    }
+
+    /// The single discard rule: only a draft this editor session created
+    /// blank, that never had user content and has nothing unsaved.
+    func isUntouchedNewDraft(_ entry: JournalEntry) -> Bool {
+        guard entry.id == newDraftId, saveQueue.unsavedSnapshots[entry.id] == nil,
+              isDiscardableDraftContent(entry) else { return false }
+        return db.fetchAttachments(entryId: entry.id).isEmpty
+    }
+
+    /// Discards `current` (the open editor's entry) if it is this session's
+    /// untouched draft. `hardDelete` performs the permanent delete and the
+    /// list clean-up (the view model's job) and returns whether it worked.
+    /// Returns whether the draft was discarded.
+    @discardableResult
+    func discardUntouchedDraft(_ current: JournalEntry?, hardDelete: (JournalEntry) -> Bool) -> Bool {
+        guard let draft = current, isUntouchedNewDraft(draft), hardDelete(draft) else { return false }
+        newDraftId = nil
+        return true
+    }
+
     /// The blank-draft marker belongs to one editor session only.
     private func dropStaleDraftMarkers() {
         if newDraftId != nil, newDraftId != editingEntryId { newDraftId = nil }

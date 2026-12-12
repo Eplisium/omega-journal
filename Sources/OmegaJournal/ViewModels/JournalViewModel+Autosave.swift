@@ -67,7 +67,7 @@ extension JournalViewModel {
         // silently replaced.
         if let queued = pendingSave, queued.id != updated.id { persistPendingSnapshot() }
         // A draft that has had content at any point is no longer discardable.
-        if updated.id == newDraftId, !isDiscardableDraftContent(updated) { newDraftId = nil }
+        editor.noteContent(of: updated)
         // Keep a failure on screen while typing; the debounced write retries
         // and only a successful write turns it into "Saved". Guarded: older
         // toolchains notify on an equal-value set.

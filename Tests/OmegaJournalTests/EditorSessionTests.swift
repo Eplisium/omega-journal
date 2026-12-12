@@ -127,6 +127,72 @@ struct EditorSessionTests {
         #expect(vm.db.fetchEntry(id: e.id)?.body == "one two")
         #expect(vm.saveState == .idle)
     }
+
+    // MARK: Step 3 — draft rules
+
+    @Test("draft rules: blank or auto-context-only drafts are discardable; content, unsaved text or a failed delete keep them")
+    func draftRules() throws {
+        let (db, root) = try SaveQueueTests.makeDB()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let queue = SaveQueue(db: db)
+        let session = EditorSession(db: db, saveQueue: queue)
+        var draft = JournalEntry.new()
+        #expect(db.saveEntry(draft))
+        session.open(draft.id, asNewDraft: EditorSession.isBlank(draft))
+        #expect(session.isUntouchedNewDraft(draft))
+
+        // Automatic context only: still untouched.
+        draft.body = "<!-- omega: place=Home -->"
+        session.noteAutomaticContext(onDraft: draft.id, body: draft.body)
+        session.noteContent(of: draft)
+        #expect(session.newDraftId == draft.id && session.isUntouchedNewDraft(draft))
+        session.noteAutomaticContext(onDraft: "other", body: "x")
+        #expect(session.autoContextDraft?.id == draft.id, "context on another entry is ignored")
+
+        // A failed delete discards nothing and keeps the marker.
+        #expect(!session.discardUntouchedDraft(draft) { _ in false })
+        #expect(session.newDraftId == draft.id)
+
+        // An unsaved snapshot blocks the discard.
+        queue.writerOverride = { _ in throw InjectedFailure() }
+        queue.attempt(draft)
+        #expect(!session.isUntouchedNewDraft(draft))
+        queue.writerOverride = nil
+        queue.attempt(draft)
+        #expect(session.isUntouchedNewDraft(draft))
+
+        // The hard delete runs through the closure, then the marker goes.
+        var deleted: [String] = []
+        #expect(session.discardUntouchedDraft(draft) { deleted.append($0.id); return true })
+        #expect(deleted == [draft.id] && session.newDraftId == nil && session.autoContextDraft == nil)
+
+        // Typed content makes a draft permanent for the rest of the session.
+        var typed = JournalEntry.new()
+        session.open(typed.id, asNewDraft: true)
+        typed.body = "real words"
+        session.noteContent(of: typed)
+        typed.body = ""
+        #expect(session.newDraftId == nil && !session.isUntouchedNewDraft(typed))
+    }
+
+    @Test("Done on an untouched draft deletes it for good; an emptied existing entry goes to Trash")
+    func doneDiscardsOnlyTheDraft() throws {
+        let (vm, root) = try Self.makeVM()
+        defer { Self.tearDown(vm, root) }
+        let draft = vm.createEntry()
+        #expect(vm.newDraftId == draft.id)
+        vm.stopEditing()
+        #expect(vm.db.fetchEntry(id: draft.id) == nil && vm.entry(id: draft.id) == nil)
+
+        let kept = vm.createEntry(title: "Kept", body: "x")
+        #expect(vm.newDraftId == nil)
+        var emptied = try #require(vm.editingEntry)
+        emptied.title = ""
+        emptied.body = ""
+        vm.autoSave(emptied)
+        vm.stopEditing()
+        #expect(vm.db.fetchEntry(id: kept.id)?.isTrashed == true)
+    }
 }
 
 extension SaveStatus {
