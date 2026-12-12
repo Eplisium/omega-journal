@@ -338,13 +338,6 @@ enum ExportManager {
         return entries.count
     }
 
-    /// Menu/Settings entry point kept for existing callers; the flow (unlock
-    /// prompt, save panel, toast) lives in `JournalViewModel.exportBook(scope:)`.
-    @MainActor
-    static func exportEPUB(vm: JournalViewModel, scope: EPUBScope) {
-        vm.exportBook(scope: scope)
-    }
-
     // MARK: PDF Export
 
     @MainActor

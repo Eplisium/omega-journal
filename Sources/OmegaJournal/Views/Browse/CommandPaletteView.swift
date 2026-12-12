@@ -240,7 +240,7 @@ struct CommandPaletteView: View {
                 ImportExportPanels.exportPDF(vm: vm)
             },
             Command(title: "Export as Book (EPUB)", subtitle: "Read in Books or any e-reader", icon: "book", group: "Data") {
-                ExportManager.exportEPUB(vm: vm, scope: .all)
+                vm.exportBook(scope: .all)
             },
             Command(title: "Import Entries", subtitle: "JSON backup or markdown files", icon: "square.and.arrow.down", group: "Data") {
                 ImportExportPanels.showImportPanel(vm: vm)

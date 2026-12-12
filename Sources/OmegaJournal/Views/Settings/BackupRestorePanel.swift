@@ -239,7 +239,7 @@ struct MoreExportsPanel: View {
         Button { ImportExportPanels.exportMarkdownFolder(vm: vm) } label: { Label("Markdown folder", systemImage: "folder") }
         Button { ImportExportPanels.exportHTMLSite(vm: vm) } label: { Label("Static website", systemImage: "globe") }
         Button { ImportExportPanels.exportEntryPDF(vm: vm) } label: { Label("Selected entry as PDF", systemImage: "doc.richtext") }
-        Button { ExportManager.exportEPUB(vm: vm, scope: .all) } label: { Label("Book (EPUB)", systemImage: "book") }
+        Button { vm.exportBook(scope: .all) } label: { Label("Book (EPUB)", systemImage: "book") }
     }
 }
 
