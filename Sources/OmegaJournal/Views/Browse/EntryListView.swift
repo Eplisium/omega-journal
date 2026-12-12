@@ -208,7 +208,7 @@ struct EntryListView: View {
             vm.retainBulkSelection(in: ids)
         }
         .confirmationDialog(
-            "Delete \(vm.bulkSelection.count) \(vm.bulkSelection.count == 1 ? "entry" : "entries") forever?",
+            "Delete \(vm.bulkSelection.count) \(Plural.word(vm.bulkSelection.count, "entry", "entries")) forever?",
             isPresented: $showBulkPermanentDeleteConfirmation,
             titleVisibility: .visible
         ) {
@@ -224,7 +224,7 @@ struct EntryListView: View {
             isPresented: $showEmptyTrashConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete \(vm.trashedEntries.count) \(vm.trashedEntries.count == 1 ? "entry" : "entries") Forever", role: .destructive) {
+            Button("Delete \(vm.trashedEntries.count) \(Plural.word(vm.trashedEntries.count, "entry", "entries")) Forever", role: .destructive) {
                 vm.emptyTrash()
             }
             Button("Cancel", role: .cancel) {}
@@ -254,7 +254,7 @@ struct EntryListView: View {
                     .padding(.horizontal, OmegaTheme.Spacing.s)
                     .padding(.vertical, OmegaTheme.Spacing.xs)
                     .background(Capsule().fill(theme.accentColor.opacity(0.12)))
-                    .accessibilityLabel("\(count) \(count == 1 ? "entry" : "entries")")
+                    .accessibilityLabel("\(count) \(Plural.word(count, "entry", "entries"))")
             }
             Text(collectionSubtitle)
                 .font(OmegaTheme.font(.meta))

@@ -16,7 +16,7 @@ public enum InsightsCopy {
 
     /// "1 entry" / "9 entries".
     public static func entries(_ n: Int, locale: Locale = .current) -> String {
-        "\(n.formatted(.number.locale(locale))) \(n == 1 ? "entry" : "entries")"
+        "\(n.formatted(.number.locale(locale))) \(Plural.word(n, "entry", "entries"))"
     }
 
     /// Detail under "Words written": "9 entries · ~16 each".

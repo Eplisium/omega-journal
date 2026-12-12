@@ -38,18 +38,18 @@ nonisolated struct JournalImportReport: Equatable {
         if added == 0 && otherItemsAdded == 0 {
             head = "Nothing new to import (\(alreadyPresent) already in your journal)"
         } else {
-            head = "Imported \(added) \(added == 1 ? "entry" : "entries")"
+            head = "Imported \(added) \(Plural.word(added, "entry", "entries"))"
             if otherItemsAdded > 0 {
-                head += " and \(otherItemsAdded) other \(otherItemsAdded == 1 ? "item" : "items") (notebooks, templates, check-ins, settings)"
+                head += " and \(otherItemsAdded) other \(Plural.word(otherItemsAdded, "item")) (notebooks, templates, check-ins, settings)"
             }
             if alreadyPresent > 0 { head += ", skipped \(alreadyPresent) already present" }
         }
         var problems: [String] = []
         if attachmentsFailed > 0 {
-            problems.append("\(attachmentsFailed) \(attachmentsFailed == 1 ? "attachment" : "attachments") couldn't be saved")
+            problems.append("\(attachmentsFailed) \(Plural.word(attachmentsFailed, "attachment")) couldn't be saved")
         }
         if archive.failed > 0 {
-            problems.append("\(archive.failed) other \(archive.failed == 1 ? "item" : "items") couldn't be restored")
+            problems.append("\(archive.failed) other \(Plural.word(archive.failed, "item")) couldn't be restored")
         }
         if !problems.isEmpty { head += " — " + problems.joined(separator: ", ") }
         return head

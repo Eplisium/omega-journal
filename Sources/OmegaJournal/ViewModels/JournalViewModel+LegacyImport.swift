@@ -27,7 +27,7 @@ extension JournalViewModel {
             if db === DatabaseManager.shared { CheckinStore.shared.reload() }
             selectedEntryId = nil
             Self.markLegacyImportOfferHandled(defaults: defaults)
-            let noun = summary.entries == 1 ? "entry" : "entries"
+            let noun = Plural.word(summary.entries, "entry", "entries")
             let kept = summary.preImportSnapshot == nil ? ""
                 : " This journal's previous notebooks, templates and settings are saved as a \"Before import\" backup."
             showToast("Imported your earlier journal — \(summary.entries) \(noun).\(kept)")

@@ -176,7 +176,7 @@ public enum ReviewGenerator {
             lines.append("No entries this \(period == .week ? "week" : "month") yet. That's fine. Write whatever feels right today.")
             return ReviewDraft(title: title, body: lines.joined(separator: "\n"), entryCount: 0)
         }
-        lines.append("**\(inRange.count) \(inRange.count == 1 ? "entry" : "entries")** across \(activeDays) \(activeDays == 1 ? "day" : "days") · \(words) words")
+        lines.append("**\(inRange.count) \(Plural.word(inRange.count, "entry", "entries"))** across \(activeDays) \(Plural.word(activeDays, "day")) · \(words) words")
         lines.append("")
 
         // Mood arc: one line per day with average mood.

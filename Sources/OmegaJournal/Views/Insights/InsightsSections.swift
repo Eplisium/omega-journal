@@ -94,8 +94,8 @@ struct InsightsSummarySection: View, Equatable {
     }
 
     var summaryBody: String {
-        let entryWord = entryCount == 1 ? "entry" : "entries"
-        let dayWord = writingDays == 1 ? "day" : "days"
+        let entryWord = Plural.word(entryCount, "entry", "entries")
+        let dayWord = Plural.word(writingDays, "day")
         var sentence = "You wrote \(entryCount) \(entryWord) on \(writingDays) \(dayWord), adding \(wordCount.formatted()) words."
         if let mood = averageMood {
             sentence += " Your recorded check-ins centered around \(mood.face) \(mood.label.lowercased())."
@@ -163,7 +163,7 @@ struct InsightsHeroSection: View, Equatable {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
             OmegaMetricTile(
                 value: "\(writingDays)",
-                label: writingDays == 1 ? "Writing day" : "Writing days",
+                label: Plural.word(writingDays, "Writing day"),
                 detail: InsightsCopy.writingDaysDetail(writingDays: writingDays, periodDays: periodDayCount),
                 icon: "calendar.badge.checkmark",
                 tint: theme.accentColor

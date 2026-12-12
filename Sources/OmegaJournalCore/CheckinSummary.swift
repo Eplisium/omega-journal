@@ -14,7 +14,7 @@ public enum CheckinSummary {
             parts.append(metricsLogged == 0 ? "Nothing logged yet" : "\(min(metricsLogged, metricCount)) of \(metricCount) logged")
         }
         if habitCount > 0 {
-            parts.append("\(min(habitsDone, habitCount)) of \(habitCount) \(habitCount == 1 ? "habit" : "habits") done")
+            parts.append("\(min(habitsDone, habitCount)) of \(habitCount) \(Plural.word(habitCount, "habit")) done")
         }
         return parts.joined(separator: " · ")
     }

@@ -255,7 +255,7 @@ enum ExportManager {
 
         var bookTitle: String {
             switch self {
-            case .selection(let ids): ids.count == 1 ? "Omega Journal — 1 entry" : "Omega Journal — \(ids.count) entries"
+            case .selection(let ids): "Omega Journal — \(Plural.count(ids.count, "entry", "entries"))"
             case .notebook(_, let name): name.isEmpty ? "Omega Journal" : name
             case .year(let y): "Omega Journal \(y)"
             case .all: "Omega Journal"
@@ -330,7 +330,7 @@ enum ExportManager {
         let subtitle: String
         if let first = entries.first?.createdAt, let last = entries.last?.createdAt {
             let a = first.formatted(date: .abbreviated, time: .omitted), b = last.formatted(date: .abbreviated, time: .omitted)
-            subtitle = (a == b ? a : "\(a) – \(b)") + " · \(entries.count) \(entries.count == 1 ? "entry" : "entries")"
+            subtitle = (a == b ? a : "\(a) – \(b)") + " · \(entries.count) \(Plural.word(entries.count, "entry", "entries"))"
         } else {
             subtitle = ""
         }

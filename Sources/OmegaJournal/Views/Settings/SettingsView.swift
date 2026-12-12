@@ -109,7 +109,7 @@ struct SettingsView: View {
             isPresented: $showEmptyTrashConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete \(vm.trashedEntries.count) \(vm.trashedEntries.count == 1 ? "entry" : "entries") Forever", role: .destructive) {
+            Button("Delete \(vm.trashedEntries.count) \(Plural.word(vm.trashedEntries.count, "entry", "entries")) Forever", role: .destructive) {
                 vm.emptyTrash()
             }
             Button("Cancel", role: .cancel) {}
@@ -183,8 +183,8 @@ struct SettingsView: View {
 /// which, so the count shown is the count deleted.
 enum EmptyTrashCopy {
     nonisolated static func cardSubtitle(count: Int, notebookName: String?) -> String {
-        let entries = "\(count) \(count == 1 ? "entry" : "entries")"
-        let attachments = count == 1 ? "its attachments" : "their attachments"
+        let entries = "\(count) \(Plural.word(count, "entry", "entries"))"
+        let attachments = Plural.word(count, "its attachments", "their attachments")
         guard let notebookName else { return "Permanently delete \(entries) and \(attachments)." }
         return "Permanently delete \(entries) in “\(notebookName)” and \(attachments). Other notebooks' Trash is kept."
     }

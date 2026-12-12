@@ -18,10 +18,10 @@ enum ImportSources {
 
         /// "12 entries (3 already in your journal) with 20 photos and videos."
         var summary: String {
-            var s = "\(total) \(total == 1 ? "entry" : "entries")"
+            var s = "\(total) \(Plural.word(total, "entry", "entries"))"
             if duplicates > 0 { s += " (\(duplicates) already in your journal)" }
-            if attachments > 0 { s += " with \(attachments) \(attachments == 1 ? "photo or recording" : "photos and recordings")" }
-            if unreadable > 0 { s += "; \(unreadable) page\(unreadable == 1 ? "" : "s") couldn't be read" }
+            if attachments > 0 { s += " with \(attachments) \(Plural.word(attachments, "photo or recording", "photos and recordings"))" }
+            if unreadable > 0 { s += "; \(unreadable) \(Plural.word(unreadable, "page")) couldn't be read" }
             return s + "."
         }
     }

@@ -84,7 +84,7 @@ public enum RowsMetaLayout {
     /// chip is never drawn for it, and its tags must not leak).
     public static func overflowAccessibilityLabel(hiddenTags: [String], canShowContent: Bool) -> String? {
         guard canShowContent, !hiddenTags.isEmpty else { return nil }
-        let noun = hiddenTags.count == 1 ? "more tag" : "more tags"
+        let noun = Plural.word(hiddenTags.count, "more tag")
         return "\(hiddenTags.count) \(noun): \(hiddenTags.joined(separator: ", "))"
     }
 }

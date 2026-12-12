@@ -170,7 +170,7 @@ struct SidebarTagsSection: View {
             return true
         }, isTargeted: { dropTarget = $0 ? "tag:\(node.path)" : (dropTarget == "tag:\(node.path)" ? nil : dropTarget) })
         .accessibilityLabel("Tag \(node.path)")
-        .accessibilityValue("\(node.totalCount) \(node.totalCount == 1 ? "entry" : "entries")")
+        .accessibilityValue("\(node.totalCount) \(Plural.word(node.totalCount, "entry", "entries"))")
     }
 
     private func toggleTagFold(_ path: String) {

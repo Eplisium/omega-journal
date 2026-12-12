@@ -67,7 +67,7 @@ nonisolated struct JournalEntry: Identifiable, Hashable {
     var readingTime: String {
         let minutes = readingMinutes
         guard minutes > 0 else { return "No words yet" }
-        return minutes == 1 ? "1 min read" : "\(minutes) min read"
+        return "\(minutes) min read"
     }
 
     var displayTitle: String { EntryTitle.display(title) }

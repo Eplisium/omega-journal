@@ -10,7 +10,7 @@ public enum MapCopy {
         guard namedOnly > 0 else {
             return "Use Add context in the editor to save where you are, or import from Apple Journal."
         }
-        let lead = namedOnly == 1 ? "1 entry names a place" : "\(namedOnly) entries name a place"
+        let lead = Plural.count(namedOnly, "entry names a place", "entries name a place")
         return "\(lead) without a map location. Use Add context in the editor to pin where you are."
     }
 }

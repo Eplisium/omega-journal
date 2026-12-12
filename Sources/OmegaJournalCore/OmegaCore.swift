@@ -484,7 +484,7 @@ public enum StreakCopy {
 
     public static func streakLine(_ s: StreakSummary) -> String {
         if s.current == 0 { return "A fresh start is always available." }
-        let noun = s.current == 1 ? s.unit : s.unit + "s"
+        let noun = Plural.word(s.current, s.unit)
         return "\(s.current) \(noun) of showing up"
     }
 }

@@ -35,7 +35,7 @@ public enum MoodSeries {
         guard let first = weeks.first, let last = weeks.last else { return "No mood check-ins in this period." }
         let from = label(Int(first.average.rounded()))
         let to = label(Int(last.average.rounded()))
-        let span = weeks.count == 1 ? "1 week" : "\(weeks.count) weeks"
+        let span = Plural.count(weeks.count, "week")
         if weeks.count == 1 { return "Mood over time: weekly average \(to) across \(span)." }
         return "Mood over time: weekly average from \(from) to \(to) across \(span)."
     }

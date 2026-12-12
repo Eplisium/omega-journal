@@ -487,7 +487,7 @@ struct SidebarRowButton: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .accessibilityValue(badge.map { $0 > 0 ? "\($0) \($0 == 1 ? "entry" : "entries")" : "" } ?? "")
+        .accessibilityValue(badge.map { $0 > 0 ? "\($0) \(Plural.word($0, "entry", "entries"))" : "" } ?? "")
         .onHover { hover = $0 }
         .animation(OmegaTheme.Motion.quick.animation(reduceMotion: reduceMotion), value: hover)
         .animation(OmegaTheme.Motion.quick.animation(reduceMotion: reduceMotion), value: isDropTarget)

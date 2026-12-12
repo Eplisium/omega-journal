@@ -105,7 +105,7 @@ struct CalendarDayCell: View {
     }
 
     private var entryLabel: String {
-        safeEntries.count == 1 ? "1 entry" : "\(safeEntries.count) entries"
+        Plural.count(safeEntries.count, "entry", "entries")
     }
 
     /// Compact enough that a six-week month fits a normal window without scrolling.

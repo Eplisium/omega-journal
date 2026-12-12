@@ -268,7 +268,7 @@ struct SmartStreakHistoryCard: View, Equatable {
                     ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
                         HStack {
                             Image(systemName: "flame.fill").foregroundStyle(theme.warningColor).accessibilityHidden(true)
-                            Text("\(run.length) \(run.length == 1 ? "day" : "days")")
+                            Text("\(run.length) \(Plural.word(run.length, "day"))")
                                 .font(OmegaTheme.font(.body, .semibold)).foregroundStyle(theme.titleTextColor)
                             Text("\(run.start.formatted(.dateTime.month(.abbreviated).day().year())) – \(run.end.formatted(.dateTime.month(.abbreviated).day().year()))")
                                 .font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)

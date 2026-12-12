@@ -332,7 +332,7 @@ struct HeatmapView: View {
                         .foregroundStyle(Color.white.opacity(0.55))
                 } else {
                     HStack(spacing: 6) {
-                        Text("\(count) \(count == 1 ? "entry" : "entries")")
+                        Text("\(count) \(Plural.word(count, "entry", "entries"))")
                             .font(OmegaTheme.font(.caption, .semibold, design: .rounded))
                             .foregroundStyle(detailAccent)
                         if let moods = info?.moods, !moods.isEmpty {
@@ -532,7 +532,7 @@ struct HeatmapView: View {
         let d = Self.fullDateFormatter.string(from: date)
         let habit = (habitCompletion[date] ?? 0) > 0 ? ", \(Int(((habitCompletion[date] ?? 0) * 100).rounded())) percent of habits done" : ""
         if count == 0 { return "\(d), no entries\(habit)" }
-        return "\(d), \(count) \(count == 1 ? "entry" : "entries")\(habit)"
+        return "\(d), \(count) \(Plural.word(count, "entry", "entries"))\(habit)"
     }
 
     // MARK: Legend

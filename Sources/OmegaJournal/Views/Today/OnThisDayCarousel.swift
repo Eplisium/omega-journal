@@ -30,7 +30,7 @@ struct OnThisDayCarousel: View {
             let thisYear = Calendar.current.component(.year, from: Date())
             OmegaCard {
                 VStack(alignment: .leading, spacing: OmegaTheme.Spacing.m) {
-                    OmegaSectionHeader(title: "On this day", subtitle: "\(String(groups.reduce(0) { $0 + $1.items.count })) memories across \(String(groups.count)) \(groups.count == 1 ? "year" : "years")",
+                    OmegaSectionHeader(title: "On this day", subtitle: "\(String(groups.reduce(0) { $0 + $1.items.count })) memories across \(String(groups.count)) \(Plural.word(groups.count, "year"))",
                                        systemImage: "clock.arrow.circlepath")
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: OmegaTheme.Spacing.m) {

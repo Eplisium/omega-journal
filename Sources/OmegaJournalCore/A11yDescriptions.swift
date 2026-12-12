@@ -79,9 +79,9 @@ public enum A11yDescriptions {
         parts.append(s.dateText)
         guard s.canShowContent else { return parts.joined(separator: ", ") }
 
-        if s.wordCount > 0 { parts.append(s.wordCount == 1 ? "1 word" : "\(s.wordCount) words") }
+        if s.wordCount > 0 { parts.append(Plural.count(s.wordCount, "word")) }
         if s.attachmentCount > 0 {
-            parts.append(s.attachmentCount == 1 ? "1 attachment" : "\(s.attachmentCount) attachments")
+            parts.append(Plural.count(s.attachmentCount, "attachment"))
         }
         if !s.tags.isEmpty {
             let spoken = s.tags.prefix(maxSpokenTags).joined(separator: ", ")
@@ -109,7 +109,7 @@ public enum A11yDescriptions {
                                        stampSummary: String?, canShowContent: Bool) -> [String] {
         var chips = [mood, date]
         guard canShowContent else { return chips }
-        chips.append(wordCount == 1 ? "1 word" : "\(wordCount) words")
+        chips.append(Plural.count(wordCount, "word"))
         chips.append(readingTime)
         if let stampSummary, !stampSummary.isEmpty { chips.append("📍 " + stampSummary) }
         return chips
@@ -125,6 +125,6 @@ public enum A11yDescriptions {
 
     /// Command palette status line, also used as the results list label.
     public static func paletteResultCount(_ count: Int) -> String {
-        count == 1 ? "1 result" : "\(count) results"
+        Plural.count(count, "result")
     }
 }

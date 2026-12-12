@@ -25,9 +25,9 @@ enum PortableBackupCopy {
     }
 
     static func created(_ manifest: PortableBackup.Manifest, file: String) -> String {
-        var text = "Saved “\(file)”: \(manifest.entryCount) \(manifest.entryCount == 1 ? "entry" : "entries"), \(manifest.attachmentCount) \(manifest.attachmentCount == 1 ? "attachment" : "attachments")."
+        var text = "Saved “\(file)”: \(manifest.entryCount) \(Plural.word(manifest.entryCount, "entry", "entries")), \(manifest.attachmentCount) \(Plural.word(manifest.attachmentCount, "attachment"))."
         if manifest.missingAttachments > 0 {
-            text += " \(manifest.missingAttachments) attachment \(manifest.missingAttachments == 1 ? "file was" : "files were") missing or unreadable and not included."
+            text += " \(manifest.missingAttachments) attachment \(Plural.word(manifest.missingAttachments, "file was", "files were")) missing or unreadable and not included."
         }
         return text
     }

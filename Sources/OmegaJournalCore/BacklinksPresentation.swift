@@ -17,9 +17,9 @@ public struct BacklinksPresentation: Equatable, Sendable {
 
     public init(backlinkCount: Int, mentionCount: Int?, hasTitle: Bool) {
         showsLinkedFrom = backlinkCount > 0
-        linkedFromHeading = "Linked from \(backlinkCount) \(backlinkCount == 1 ? "entry" : "entries")"
+        linkedFromHeading = "Linked from \(backlinkCount) \(Plural.word(backlinkCount, "entry", "entries"))"
         if hasTitle, let mentionCount, mentionCount > 0 {
-            mentionsLinkTitle = "\(mentionCount) unlinked \(mentionCount == 1 ? "mention" : "mentions")"
+            mentionsLinkTitle = "\(mentionCount) unlinked \(Plural.word(mentionCount, "mention"))"
         } else {
             mentionsLinkTitle = nil
         }

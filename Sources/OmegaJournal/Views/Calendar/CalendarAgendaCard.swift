@@ -30,7 +30,7 @@ struct CalendarAgendaCard: View {
                         .foregroundStyle(theme.secondaryTextColor)
                 }
                 Spacer()
-                Text("\(days.count) \(days.count == 1 ? "day" : "days")")
+                Text("\(days.count) \(Plural.word(days.count, "day"))")
                     .font(OmegaTheme.font(.meta, .medium))
                     .foregroundStyle(theme.secondaryTextColor)
             }
@@ -106,7 +106,7 @@ struct CalendarAgendaCard: View {
     }
 
     private func entryWord(for count: Int) -> String {
-        count == 1 ? "entry" : "entries"
+        Plural.word(count, "entry", "entries")
     }
 }
 

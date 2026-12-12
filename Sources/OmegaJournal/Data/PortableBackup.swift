@@ -288,14 +288,14 @@ nonisolated struct PortableRestoreReport: Equatable {
     var rekeyed = false
 
     var summary: String {
-        var head = "Restored \(entries) \(entries == 1 ? "entry" : "entries")"
+        var head = "Restored \(entries) \(Plural.word(entries, "entry", "entries"))"
         if attachmentsRestored > 0 {
-            head += " and \(attachmentsRestored) \(attachmentsRestored == 1 ? "attachment" : "attachments")"
+            head += " and \(attachmentsRestored) \(Plural.word(attachmentsRestored, "attachment"))"
         }
         var problems: [String] = []
         let lostFiles = attachmentsFailed + missingAtBackup
-        if lostFiles > 0 { problems.append("\(lostFiles) \(lostFiles == 1 ? "attachment was" : "attachments were") missing or unreadable") }
-        if unreadableValues > 0 { problems.append("\(unreadableValues) stored \(unreadableValues == 1 ? "text" : "texts") couldn't be decrypted") }
+        if lostFiles > 0 { problems.append("\(lostFiles) \(Plural.word(lostFiles, "attachment was", "attachments were")) missing or unreadable") }
+        if unreadableValues > 0 { problems.append("\(unreadableValues) stored \(Plural.word(unreadableValues, "text")) couldn't be decrypted") }
         return problems.isEmpty ? head : head + " — " + problems.joined(separator: ", ")
     }
 }

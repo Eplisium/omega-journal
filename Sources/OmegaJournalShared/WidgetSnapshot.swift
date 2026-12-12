@@ -159,7 +159,7 @@ public struct WidgetDisplayState: Equatable, Sendable {
     public var goalMet: Bool { words >= goal }
 
     public var streakText: String {
-        streak == 1 ? "1 \(streakUnit)" : "\(streak) \(streakUnit)s"
+        Plural.count(streak, streakUnit)
     }
 
     public init(date: Date, words: Int, goal: Int, streak: Int, streakUnit: String, writtenToday: Bool,
@@ -262,7 +262,7 @@ public enum WidgetDisplay {
         guard state.hasData else {
             return "Open Omega Journal once and your progress will show up here."
         }
-        let words = state.words == 1 ? "1 word" : "\(state.words) words"
+        let words = Plural.count(state.words, "word")
         let goal = state.goalMet ? "Daily goal of \(state.goal) reached." : "\(max(0, state.goal - state.words)) to go for your \(state.goal)-word goal."
         let streak = state.streak > 0 ? "Streak: \(state.streakText)." : "No streak yet. Today is a good day to start one."
         return "\(words) today. \(goal) \(streak)"

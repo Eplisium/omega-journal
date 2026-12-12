@@ -194,7 +194,7 @@ struct EntryMapView: View {
 
     private func header(count: Int, namedOnly: Int) -> some View {
         HStack(spacing: OmegaTheme.Spacing.s) {
-            Label(count == 1 ? "1 entry with a place" : "\(count) entries with a place", systemImage: "map")
+            Label("\(count) \(Plural.word(count, "entry with a place", "entries with a place"))", systemImage: "map")
                 .font(OmegaTheme.captionFont)
                 .foregroundStyle(theme.titleTextColor)
             if namedOnly > 0 {

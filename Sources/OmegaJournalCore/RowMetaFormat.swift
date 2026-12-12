@@ -42,6 +42,6 @@ public enum RowMetaFormat {
     /// "1 word", "33 words", "1,204 words".
     public static func wordCountText(_ count: Int, locale: Locale = .current) -> String {
         let n = count.formatted(.number.locale(locale))
-        return count == 1 ? "1 word" : "\(n) words"
+        return "\(n) \(Plural.word(count, "word"))"
     }
 }

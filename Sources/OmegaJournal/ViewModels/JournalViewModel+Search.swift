@@ -80,7 +80,7 @@ extension JournalViewModel {
             showToast("Saved “\(trimmed)” to Smart Folders")
         } else {
             showToast("Saved “\(trimmed)” — smart folders can't filter by \(unsupportedText), so "
-                      + (unsupported.count == 1 ? "that filter was" : "those filters were") + " left out",
+                      + (Plural.word(unsupported.count, "that filter was", "those filters were")) + " left out",
                       isError: true)
         }
         return .saved(folder)

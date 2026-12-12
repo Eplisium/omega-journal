@@ -36,7 +36,7 @@ struct OnThisDayView: View {
                 } else {
                     // Entries from this day in past years
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("You wrote on this day in \(thisDay.count == 1 ? "a previous year" : "previous years"):")
+                        Text("You wrote on this day in \(Plural.word(thisDay.count, "a previous year", "previous years")):")
                             .font(OmegaTheme.font(.bodyLarge, .medium))
                             .foregroundStyle(Color.secondary)
 
@@ -114,7 +114,7 @@ struct OnThisDayView: View {
                         .font(OmegaTheme.font(.heading, .semibold))
                         .foregroundStyle(Color.primary)
                     HStack(spacing: 6) {
-                        Text("\(yearsAgo) \(yearsAgo == 1 ? "year" : "years") ago")
+                        Text("\(yearsAgo) \(Plural.word(yearsAgo, "year")) ago")
                             .font(OmegaTheme.font(.caption, .medium))
                             .foregroundStyle(theme.memoryColor)
                         Text("·")

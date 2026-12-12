@@ -341,7 +341,7 @@ struct PeriodicReviewPanel: View {
             }
             SettingsRowDivider()
             SettingsRow(
-                title: draft.entryCount == 0 ? "Nothing written yet this \(span)" : "\(String(draft.entryCount)) \(draft.entryCount == 1 ? "entry" : "entries") this \(span)",
+                title: draft.entryCount == 0 ? "Nothing written yet this \(span)" : "\(String(draft.entryCount)) \(Plural.word(draft.entryCount, "entry", "entries")) this \(span)",
                 subtitle: draft.entryCount == 0 ? "Write something first, then come back." : nil
             ) {
                 SettingsPillButton(title: "Save Review as Entry", icon: "square.and.arrow.down") {

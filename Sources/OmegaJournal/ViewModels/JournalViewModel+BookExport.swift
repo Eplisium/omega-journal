@@ -36,7 +36,7 @@ extension JournalViewModel {
             do {
                 let n = try ExportManager.exportEPUB(entries, to: url, title: scope.bookTitle,
                                                      attachmentData: { [db] in db.readAttachmentData($0) })
-                showToast("Book saved with \(n) \(n == 1 ? "entry" : "entries")" + (omitted > 0 ? " — \(omitted) hidden not included" : ""),
+                showToast("Book saved with \(n) \(Plural.word(n, "entry", "entries"))" + (omitted > 0 ? " — \(omitted) hidden not included" : ""),
                           isError: omitted > 0)
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             } catch {

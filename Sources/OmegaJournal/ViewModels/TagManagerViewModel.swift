@@ -174,7 +174,7 @@ extension JournalViewModel {
         }
         reload()
         reloadPeers()
-        if n > 0 { showToast("Moved \(n) \(n == 1 ? "entry" : "entries") to \(journal(id: journalId)?.name ?? "notebook")") }
+        if n > 0 { showToast("Moved \(n) \(Plural.word(n, "entry", "entries")) to \(journal(id: journalId)?.name ?? "notebook")") }
     }
 
     /// Notebook-wide change: the other windows on this journal take the new

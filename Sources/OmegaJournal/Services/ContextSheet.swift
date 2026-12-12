@@ -88,7 +88,7 @@ struct ContextSheet: View {
             if !snap.events.isEmpty {
                 Toggle(isOn: $keepEvents) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(snap.events.count == 1 ? "1 event today" : "\(snap.events.count) events today", systemImage: "calendar")
+                        Label("\(snap.events.count) \(Plural.word(snap.events.count, "event today", "events today"))", systemImage: "calendar")
                             .font(OmegaTheme.bodyFont)
                             .foregroundStyle(theme.bodyTextColor)
                         Text(snap.events.prefix(3).map(\.title).joined(separator: " · "))
@@ -98,7 +98,7 @@ struct ContextSheet: View {
                     }
                 }
                 .toggleStyle(.checkbox)
-                .accessibilityLabel("Add today's \(snap.events.count == 1 ? "event" : "events") to the entry")
+                .accessibilityLabel("Add today's \(Plural.word(snap.events.count, "event")) to the entry")
             }
             if !snap.photos.isEmpty {
                 VStack(alignment: .leading, spacing: OmegaTheme.Spacing.s) {
@@ -178,7 +178,7 @@ struct ContextSheet: View {
     }
 
     private var summary: String {
-        pickedPhotos.isEmpty ? "" : pickedPhotos.count == 1 ? "1 photo selected" : "\(pickedPhotos.count) photos selected"
+        pickedPhotos.isEmpty ? "" : Plural.count(pickedPhotos.count, "photo selected", "photos selected")
     }
 
     private func load() async {

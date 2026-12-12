@@ -86,7 +86,7 @@ public enum ReflectionScopeCopy {
             return "Private entries included"
         case .visibleOnly:
             guard excludedCount > 0 else { return "Private entries excluded" }
-            let noun = excludedCount == 1 ? "entry" : "entries"
+            let noun = Plural.word(excludedCount, "entry", "entries")
             return "Private entries excluded · \(excludedCount) private \(noun) in \(scopeNoun)"
         }
     }
@@ -100,8 +100,8 @@ public enum ReflectionDayMetrics {
     /// inspector shows a single empty message instead of a grid of zeros.
     public static func summary(entryCount: Int, words: Int, readingMinutes: Int) -> String? {
         guard entryCount > 0 else { return nil }
-        let entries = entryCount == 1 ? "1 entry" : "\(entryCount) entries"
-        let wordText = words == 1 ? "1 word" : "\(words.formatted()) words"
+        let entries = Plural.count(entryCount, "entry", "entries")
+        let wordText = "\(words.formatted()) \(Plural.word(words, "word"))"
         return "\(entries) · \(wordText) · \(max(readingMinutes, 1)) min read"
     }
 }
@@ -195,10 +195,10 @@ public struct ReflectionEmptyCopy: Equatable, Sendable {
             message = "Your earlier writing is still here — widen the period or begin a new entry."
             actions = period == .allTime ? [.write] : [.showAllTime, .write]
         case .privateExcluded(let count):
-            let noun = count == 1 ? "entry" : "entries"
+            let noun = Plural.word(count, "entry", "entries")
             icon = "lock.fill"
             title = "Only private writing here"
-            message = "\(count) private \(noun) in \(span) \(count == 1 ? "is" : "are") excluded from Insights."
+            message = "\(count) private \(noun) in \(span) \(Plural.word(count, "is", "are")) excluded from Insights."
                 + (isAuthenticated ? "" : " Unlock to include them.")
             actions = [.includePrivate, .write]
         case .sparse, .populated:
@@ -210,7 +210,7 @@ public struct ReflectionEmptyCopy: Equatable, Sendable {
     }
 
     public static func sparseMessage(writingDays: Int) -> String {
-        let dayWord = writingDays == 1 ? "day" : "days"
+        let dayWord = Plural.word(writingDays, "day")
         return "Just getting started — \(writingDays) writing \(dayWord) so far. Patterns appear once you've written on \(ReflectionDataState.sparseWritingDayThreshold) days."
     }
 }

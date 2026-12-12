@@ -74,7 +74,7 @@ extension JournalViewModel {
         }
         applyLibraryChange(restorable, failureToast: "Couldn't restore entries — nothing was changed",
                            write: { db.inTransaction { for id in restorable { db.restoreEntry(id: id) } } },
-                           undo: LibraryUndo(name: restorable.count == 1 ? "Restore Entry" : "Restore Entries") {
+                           undo: LibraryUndo(name: Plural.word(restorable.count, "Restore Entry", "Restore Entries")) {
                                $0.redoTrash(ids: restorable)
                            },
                            toast: LibraryToast(message: Self.undoMessage(verb: "Restored", count: restorable.count,
@@ -88,7 +88,7 @@ extension JournalViewModel {
         guard !trashable.isEmpty else { return }
         applyLibraryChange(trashable, clearsSelection: true, closesEditor: true, privacyReindex: true,
                            write: { db.bulkTrash(ids: trashable) },
-                           undo: LibraryUndo(name: trashable.count == 1 ? "Move to Trash" : "Move Entries to Trash") {
+                           undo: LibraryUndo(name: Plural.word(trashable.count, "Move to Trash", "Move Entries to Trash")) {
                                $0.undoTrash(ids: trashable)
                            },
                            toast: LibraryToast(message: "Moved \(trashable.count) \(Self.entriesNoun(trashable.count)) to Trash"))

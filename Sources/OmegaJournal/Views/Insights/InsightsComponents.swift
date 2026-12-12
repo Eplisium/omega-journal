@@ -161,7 +161,7 @@ struct DayEntriesSheet: View {
                     Text(Self.dayFormatter.string(from: day))
                         .font(OmegaTheme.font(.bodyLarge, .semibold, design: .serif))
                         .foregroundStyle(theme.titleTextColor)
-                    Text("\(entries.count) \(entries.count == 1 ? "entry" : "entries") written this day")
+                    Text("\(entries.count) \(Plural.word(entries.count, "entry", "entries")) written this day")
                         .font(OmegaTheme.font(.meta))
                         .foregroundStyle(theme.secondaryTextColor)
                 }

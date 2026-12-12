@@ -84,10 +84,10 @@ extension JournalViewModel {
         guard report.added > 0 || report.duplicates > 0 else {
             showToast("No \(noun) found to import", isError: true); return
         }
-        var parts = [report.added == 0 ? "Nothing new to import" : "Imported \(report.added) \(report.added == 1 ? "entry" : "entries")"]
-        if report.attachments > 0 { parts.append("\(report.attachments) attachment\(report.attachments == 1 ? "" : "s")") }
+        var parts = [report.added == 0 ? "Nothing new to import" : "Imported \(report.added) \(Plural.word(report.added, "entry", "entries"))"]
+        if report.attachments > 0 { parts.append("\(report.attachments) \(Plural.word(report.attachments, "attachment"))") }
         if report.attachmentsFailed > 0 {
-            parts.append("\(report.attachmentsFailed) attachment\(report.attachmentsFailed == 1 ? "" : "s") couldn't be saved")
+            parts.append("\(report.attachmentsFailed) \(Plural.word(report.attachmentsFailed, "attachment")) couldn't be saved")
         }
         if report.duplicates > 0 { parts.append("\(report.duplicates) already present") }
         if !report.skipped.isEmpty { parts.append("\(report.skipped.count) skipped") }
@@ -180,7 +180,7 @@ extension JournalViewModel {
             alert.runModal()
             return false
         }
-        alert.messageText = "Import \(preview.new) \(preview.new == 1 ? "entry" : "entries") from Apple Journal?"
+        alert.messageText = "Import \(preview.new) \(Plural.word(preview.new, "entry", "entries")) from Apple Journal?"
         alert.informativeText = "This export has " + preview.summary
             + " New entries are tagged #apple-journal so you can find them later."
         alert.addButton(withTitle: "Import")
@@ -309,7 +309,7 @@ extension JournalViewModel {
         }
         if toast {
             var parts: [String] = []
-            parts.append(report.added == 0 ? "No markdown files imported" : "Imported \(report.added) markdown \(report.added == 1 ? "file" : "files")")
+            parts.append(report.added == 0 ? "No markdown files imported" : "Imported \(report.added) markdown \(Plural.word(report.added, "file"))")
             if report.duplicates > 0 { parts.append("\(report.duplicates) already imported") }
             if !report.skipped.isEmpty {
                 let names = report.skipped.prefix(3).joined(separator: ", ")

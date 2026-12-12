@@ -75,7 +75,7 @@ public enum ShellHeaderText {
                                 scopePillVisible: Bool) -> String {
         var parts: [String] = []
         if isSearching { parts.append("Search results") }
-        if filterCount > 0 { parts.append("\(filterCount) \(filterCount == 1 ? "filter" : "filters")") }
+        if filterCount > 0 { parts.append("\(filterCount) \(Plural.word(filterCount, "filter"))") }
         let joined = parts.joined(separator: " · ")
         guard let notebookName else {
             return parts.isEmpty ? "Across all notebooks" : joined + " across all notebooks"

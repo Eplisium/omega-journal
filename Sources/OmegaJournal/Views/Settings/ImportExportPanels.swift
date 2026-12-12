@@ -274,7 +274,7 @@ enum ImportExportPanels {
         do {
             try write(url)
             if omittedHidden > 0 {
-                vm.showToast("Exported to \(url.lastPathComponent) — \(omittedHidden) hidden \(omittedHidden == 1 ? "entry was" : "entries were") NOT included (authentication cancelled)", isError: true)
+                vm.showToast("Exported to \(url.lastPathComponent) — \(omittedHidden) hidden \(Plural.word(omittedHidden, "entry was", "entries were")) NOT included (authentication cancelled)", isError: true)
             } else {
                 vm.showToast("Exported to \(url.lastPathComponent)")
             }
@@ -308,7 +308,7 @@ enum ImportExportPanels {
         if !mdURLs.isEmpty { vm.importMarkdownFiles(mdURLs) }
         let ignored = urls.count - jsonURLs.count - mdURLs.count
         if ignored > 0, !(jsonURLs.isEmpty && mdURLs.isEmpty) {
-            vm.showToast("\(ignored) unsupported \(ignored == 1 ? "file was" : "files were") ignored", isError: true)
+            vm.showToast("\(ignored) unsupported \(Plural.word(ignored, "file was", "files were")) ignored", isError: true)
         }
         if jsonURLs.isEmpty && mdURLs.isEmpty {
             vm.showToast("No importable files selected", isError: true)

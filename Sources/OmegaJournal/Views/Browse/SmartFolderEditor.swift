@@ -75,7 +75,7 @@ struct SmartFolderEditor: View {
             .font(OmegaTheme.font(.caption))
 
             HStack {
-                Text("\(previewCount) matching \(previewCount == 1 ? "entry" : "entries")")
+                Text("\(previewCount) matching \(Plural.word(previewCount, "entry", "entries"))")
                     .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
                 Spacer()
                 Button("Cancel") { dismiss(); onDone(nil) }

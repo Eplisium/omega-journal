@@ -57,13 +57,13 @@ public enum SaveUnsavedPresentation {
     /// Short count for sidebars/toolbars; nil when everything is saved.
     public static func countLabel(_ count: Int) -> String? {
         guard count > 0 else { return nil }
-        return count == 1 ? "1 entry not saved" : "\(count) entries not saved"
+        return Plural.count(count, "entry not saved", "entries not saved")
     }
 
     public static let quitAlertTitle = "Quit without saving?"
 
     public static func quitAlertMessage(unsavedCount: Int) -> String {
-        let what = unsavedCount == 1 ? "1 entry has" : "\(unsavedCount) entries have"
+        let what = Plural.count(unsavedCount, "entry has", "entries have")
         return "\(what) changes that couldn't be saved. Quitting now loses them. Retry first, or quit anyway."
     }
 

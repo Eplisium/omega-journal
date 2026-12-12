@@ -175,7 +175,7 @@ extension JournalViewModel {
         return true
     }
 
-    static func entriesNoun(_ count: Int) -> String { count == 1 ? "entry" : "entries" }
+    static func entriesNoun(_ count: Int) -> String { Plural.word(count, "entry", "entries") }
 
     // MARK: - Trash & archive
 
@@ -324,7 +324,7 @@ extension JournalViewModel {
                            failureToast: "Couldn't move the selection to Trash — nothing was changed",
                            reloadOnFailure: true,
                            write: { db.bulkTrash(ids: ids) },
-                           undo: LibraryUndo(name: ids.count == 1 ? "Move to Trash" : "Move Entries to Trash") {
+                           undo: LibraryUndo(name: Plural.word(ids.count, "Move to Trash", "Move Entries to Trash")) {
                                $0.undoTrash(ids: ids)
                            },
                            toast: LibraryToast(message: "Moved \(ids.count) \(Self.entriesNoun(ids.count)) to Trash",
@@ -370,7 +370,7 @@ extension JournalViewModel {
         applyLibraryChange(ids, clearsSelection: true, endsBulkSelection: true,
                            failureToast: "Couldn't restore the selection — nothing was changed",
                            write: { db.inTransaction { for id in ids { db.restoreEntry(id: id) } } },
-                           undo: LibraryUndo(name: ids.count == 1 ? "Restore Entry" : "Restore Entries") {
+                           undo: LibraryUndo(name: Plural.word(ids.count, "Restore Entry", "Restore Entries")) {
                                $0.redoTrash(ids: ids)
                            },
                            toast: LibraryToast(message: "Restored \(ids.count) \(Self.entriesNoun(ids.count))"))
@@ -465,8 +465,8 @@ extension JournalViewModel {
 
     static func undoMessage(verb: String, count: Int, requested: Int) -> String {
         if count == 0 { return "Nothing to undo — those entries have changed since" }
-        let noun = count == 1 ? "entry" : "entries"
-        if count < requested { return "\(verb) \(count) of \(requested) \(requested == 1 ? "entry" : "entries")" }
+        let noun = Plural.word(count, "entry", "entries")
+        if count < requested { return "\(verb) \(count) of \(requested) \(Plural.word(requested, "entry", "entries"))" }
         return "\(verb) \(count) \(noun)"
     }
 }

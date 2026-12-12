@@ -429,6 +429,6 @@ struct CalendarView: View {
     }
 
     private func entryWord(for count: Int) -> String {
-        count == 1 ? "entry" : "entries"
+        Plural.word(count, "entry", "entries")
     }
 }

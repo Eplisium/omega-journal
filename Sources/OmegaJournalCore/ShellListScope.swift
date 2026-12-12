@@ -126,7 +126,7 @@ public enum ShellListRecovery {
         var actions: [Action] = []
         let title: String
         var subtitle: String
-        let filtersText = "\(filterCount) \(filterCount == 1 ? "filter" : "filters")"
+        let filtersText = "\(filterCount) \(Plural.word(filterCount, "filter"))"
         if hasSearch && hasFilters {
             title = "No matches"
             subtitle = "Nothing matches “\(q)” with \(filtersText) on."

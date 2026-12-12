@@ -40,7 +40,7 @@ struct EditorFooterHost: View {
     static func readingTime(words: Int) -> String {
         // Empty drafts contribute no fictional minutes (matches JournalEntry).
         let m = OmegaCore.readingMinutes(forWordCount: words)
-        return m == 1 ? "1 min read" : "\(m) min read"
+        return "\(m) min read"
     }
 
     var body: some View {

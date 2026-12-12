@@ -20,7 +20,7 @@ struct TodayHeroContent: Equatable {
         preview = isMasked ? Self.maskedPreview : entry.preview
         tags = isMasked ? [] : entry.tags
         let words = entry.wordCount
-        wordCountText = isMasked ? nil : "\(words.formatted()) \(words == 1 ? "word" : "words")"
+        wordCountText = isMasked ? nil : "\(words.formatted()) \(Plural.word(words, "word"))"
     }
 }
 

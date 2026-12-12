@@ -31,18 +31,18 @@ nonisolated struct ExportReport: Equatable {
         let total = requested + omittedHidden
         var head: String
         if exported == total {
-            head = "Exported \(exported) \(exported == 1 ? "entry" : "entries")"
+            head = "Exported \(exported) \(Plural.word(exported, "entry", "entries"))"
         } else {
-            head = "Exported \(exported) of \(total) \(total == 1 ? "entry" : "entries")"
+            head = "Exported \(exported) of \(total) \(Plural.word(total, "entry", "entries"))"
         }
         var problems: [String] = []
         if undecryptable > 0 { problems.append("\(undecryptable) couldn't be decrypted") }
         if omittedHidden > 0 { problems.append("\(omittedHidden) hidden not included (authentication cancelled)") }
         if attachmentsFailed > 0 {
-            problems.append("\(attachmentsFailed) \(attachmentsFailed == 1 ? "attachment" : "attachments") couldn't be read")
+            problems.append("\(attachmentsFailed) \(Plural.word(attachmentsFailed, "attachment")) couldn't be read")
         }
         if revisionsFailed > 0 {
-            problems.append("\(revisionsFailed) earlier \(revisionsFailed == 1 ? "version" : "versions") couldn't be read")
+            problems.append("\(revisionsFailed) earlier \(Plural.word(revisionsFailed, "version")) couldn't be read")
         }
         if !problems.isEmpty { head += " — " + problems.joined(separator: ", ") }
         return head
