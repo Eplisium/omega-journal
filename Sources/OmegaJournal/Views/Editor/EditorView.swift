@@ -258,10 +258,7 @@ struct EditorView: View {
             refreshAssistOffer()
             if title.isEmpty { titleFocused = true }
             loadGoalBaseline()
-            // Entries from before version history existed get a kept baseline so the first edit is undoable.
-            if vm.db.revisionCount(entryId: entry.id) == 0 {
-                vm.db.snapshotRevision(of: entry, isAuto: false)
-            }
+            vm.snapshotRevisionBaselineIfNeeded(of: entry)
         }
     }
 
@@ -924,4 +921,14 @@ enum EditorChromeLayout: Equatable {
     case singleRow(iconModes: Bool)
     /// Tools on top, formatting and tags below.
     case twoRows
+}
+
+extension JournalViewModel {
+    /// Entries from before version history existed get a kept (non-auto)
+    /// baseline revision when first opened, so the first edit is undoable.
+    /// Lives here until RevisionViewModel takes it (see the R1 editor report).
+    func snapshotRevisionBaselineIfNeeded(of entry: JournalEntry) {
+        guard db.revisionCount(entryId: entry.id) == 0 else { return }
+        db.snapshotRevision(of: entry, isAuto: false)
+    }
 }

@@ -88,4 +88,22 @@ struct EditorChromeIsolationTests {
         _ = MarkdownEditorPalette.cached(bodyText: .indigo, secondaryText: .mint, accent: .pink, colorScheme: .dark)
         #expect(MarkdownEditorPalette.builds == start + 2)
     }
+
+    @Test("opening an entry without history keeps one manual baseline revision")
+    func revisionBaselineOnce() {
+        TestSharedEnvironment.pin()
+        let vm = JournalViewModel()
+        let entry = vm.createEntry(title: "Baseline", body: "Old words.")
+        defer { vm.flushPendingSave(); vm.db.hardDeleteEntry(id: entry.id) }
+        let start = vm.db.revisions(entryId: entry.id)
+        vm.snapshotRevisionBaselineIfNeeded(of: entry)
+        vm.snapshotRevisionBaselineIfNeeded(of: entry)
+        let after = vm.db.revisions(entryId: entry.id)
+        if start.isEmpty {
+            #expect(after.count == 1)
+            #expect(after.first?.isAuto == false)
+        } else {
+            #expect(after.count == start.count, "an entry with history gets no extra baseline")
+        }
+    }
 }
