@@ -239,7 +239,7 @@ extension SettingsView {
                         bg
                         VStack(alignment: .leading, spacing: 5) {
                             Capsule().fill(text).frame(width: 46, height: 5)
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            RoundedRectangle(cornerRadius: OmegaTheme.Radius.xs, style: .continuous)
                                 .fill(card)
                                 .frame(height: 24)
                                 .overlay(alignment: .leading) {
@@ -255,8 +255,8 @@ extension SettingsView {
                     }
                 }
                 .frame(height: 76)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(theme.borderColor, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous).strokeBorder(theme.borderColor, lineWidth: 1))
 
                 HStack(spacing: 6) {
                     Text(preset.name)
@@ -276,11 +276,11 @@ extension SettingsView {
             }
             .padding(8)
             .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.card, style: .continuous)
                     .fill(isSelected ? theme.accentColor.opacity(0.14) : theme.cardColor.opacity(0.4))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.card, style: .continuous)
                     .strokeBorder(isSelected ? theme.accentColor : .clear, lineWidth: 1.5)
             )
             .contentShape(Rectangle())

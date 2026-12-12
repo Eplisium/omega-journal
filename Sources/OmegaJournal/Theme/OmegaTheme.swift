@@ -86,6 +86,10 @@ enum OmegaTheme {
         static let panel: CGFloat = 14
         static let sheet: CGFloat = 16
         static let all: [CGFloat] = [hairline, xs, chip, control, row, card, panel, sheet]
+
+        /// App-icon tiles scale their corner with their side (a quarter of
+        /// it, 18 pt on the 72 pt About icon) instead of using the scale.
+        static func appIcon(side: CGFloat) -> CGFloat { side / 4 }
     }
 
     // MARK: Control sizes

@@ -8,7 +8,7 @@ extension SettingsView {
     var aboutHeader: some View {
         VStack(spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: OmegaTheme.Radius.appIcon(side: 72), style: .continuous)
                     .fill(
                         LinearGradient(
                             colors: [theme.accentColor, theme.accentColor.opacity(0.5)],
@@ -62,7 +62,7 @@ extension SettingsView {
                 .fixedSize()
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 4).fill(theme.secondaryTextColor.opacity(0.13)))
+                .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.xs).fill(theme.secondaryTextColor.opacity(0.13)))
             Text(label)
                 .font(OmegaTheme.font(.meta))
                 .foregroundColor(theme.secondaryTextColor)

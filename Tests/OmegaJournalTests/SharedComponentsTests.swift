@@ -31,4 +31,33 @@ struct SharedComponentsTests {
         }
         #expect(offenders.isEmpty, "caps literals in \(offenders) — use OmegaEyebrow with a sentence-case string")
     }
+
+    @Test("radius literals and raw system tints are gone from the views-owned folders")
+    func tokensOnly() throws {
+        #expect(OmegaTheme.Radius.appIcon(side: 72) == 18)
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/OmegaJournal/Views", isDirectory: true)
+        let patterns = [#"cornerRadius: *[0-9]"#, #"[ (]\.(teal|pink|green)\b"#, #"Color\.(teal|pink|green)\b"#]
+        var offenders: [String] = []
+        for folder in ["Browse", "Calendar", "Insights", "Today", "Settings", "Ask", "Components"] {
+            let dir = views.appendingPathComponent(folder, isDirectory: true)
+            guard let files = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil) else { continue }
+            for case let url as URL in files where url.pathExtension == "swift" {
+                let text = try String(contentsOf: url, encoding: .utf8)
+                for pattern in patterns where text.range(of: pattern, options: .regularExpression) != nil {
+                    offenders.append("\(url.lastPathComponent): \(pattern)")
+                }
+            }
+        }
+        #expect(offenders.isEmpty, "use OmegaTheme.Radius / theme colours: \(offenders)")
+    }
+
+    @Test("insights tints keep today's values")
+    func tintValues() {
+        // ThemeManager.shared needs NSApp, so check the palette value itself.
+        let tints = ThemeManager.InsightsTints()
+        #expect(tints.volume == .teal)
+        #expect(tints.highlight == .pink)
+    }
 }

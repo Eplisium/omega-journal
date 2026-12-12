@@ -173,7 +173,7 @@ struct InsightsHeroSection: View, Equatable {
                 label: "Words written",
                 detail: UIInsightsCopy.wordsDetail(entryCount: entryCount, averagePerEntry: averageWordsPerEntry),
                 icon: "text.word.spacing",
-                tint: .teal
+                tint: theme.insightsTints.volume
             )
             OmegaMetricTile(
                 value: averageMood.map { "\($0.face) \($0.label)" } ?? "—",
@@ -188,7 +188,7 @@ struct InsightsHeroSection: View, Equatable {
                 detail: bestDay.map { $0.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
                     ?? "Not yet in this period",
                 icon: "star",
-                tint: .pink
+                tint: theme.insightsTints.highlight
             )
         }
     }
@@ -253,7 +253,7 @@ struct InsightsPatternsSection: View, Equatable {
         InsightSection(title: "Patterns", subtitle: "Small observations, not a score") {
             VStack(alignment: .leading, spacing: 10) {
                 PatternRow(icon: "calendar", title: "Most active day", value: mostProductiveDay, tint: theme.accentColor)
-                PatternRow(icon: "clock", title: "Usual writing time", value: mostProductiveHour, tint: .teal)
+                PatternRow(icon: "clock", title: "Usual writing time", value: mostProductiveHour, tint: theme.insightsTints.volume)
                 PatternRow(icon: "flame", title: "Current streak", value: UIInsightsCopy.streak(streak), tint: theme.warningColor)
             }
         }

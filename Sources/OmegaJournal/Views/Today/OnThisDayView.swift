@@ -22,7 +22,7 @@ struct OnThisDayView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "clock.arrow.circlepath")
                             .font(OmegaTheme.font(.title, .medium))
-                            .foregroundColor(.teal)
+                            .foregroundColor(theme.memoryColor)
                         Text("On This Day")
                             .font(OmegaTheme.titleFont)
                     }
@@ -60,11 +60,11 @@ struct OnThisDayView: View {
         VStack(spacing: 20) {
             ZStack {
                 Circle()
-                    .fill(Color.teal.opacity(0.12))
+                    .fill(theme.memoryColor.opacity(0.12))
                     .frame(width: OmegaTheme.scaled(90), height: OmegaTheme.scaled(90))
                 Image(systemName: "calendar.badge.clock")
                     .font(OmegaTheme.font(.display, .light))
-                    .foregroundColor(.teal.opacity(0.7))
+                    .foregroundColor(theme.memoryColor.opacity(0.7))
             }
             VStack(spacing: 8) {
                 Text("No memories for today yet")
@@ -116,7 +116,7 @@ struct OnThisDayView: View {
                     HStack(spacing: 6) {
                         Text("\(yearsAgo) \(yearsAgo == 1 ? "year" : "years") ago")
                             .font(OmegaTheme.font(.caption, .medium))
-                            .foregroundColor(.teal)
+                            .foregroundColor(theme.memoryColor)
                         Text("·")
                             .foregroundColor(.secondary.opacity(0.5))
                         Text(entry.createdAt.formatted(date: .long, time: .shortened))
@@ -159,7 +159,7 @@ struct OnThisDayView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: OmegaTheme.cardRadius)
-                .strokeBorder(Color.teal.opacity(0.2), lineWidth: 1)
+                .strokeBorder(theme.memoryColor.opacity(0.2), lineWidth: 1)
         )
         .contentShape(RoundedRectangle(cornerRadius: OmegaTheme.cardRadius, style: .continuous))
         .onTapGesture { onOpenEntry(entry) }

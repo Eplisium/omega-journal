@@ -34,7 +34,7 @@ struct SettingsCard<Content: View>: View {
                     .foregroundColor(theme.accentColor)
                     .frame(width: 22, height: 22)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous)
                             .fill(theme.accentColor.opacity(0.14))
                     )
                 Text(title)
@@ -244,11 +244,11 @@ struct GoalTargetField: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
                 .fill(theme.secondaryTextColor.opacity(isFocused ? 0.12 : 0.08))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous)
                 .strokeBorder(
                     isFocused
                         ? theme.accentColor.opacity(0.7)

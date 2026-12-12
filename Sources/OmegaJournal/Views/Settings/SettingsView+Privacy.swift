@@ -10,7 +10,7 @@ extension SettingsView {
             SettingsRow(
                 title: "Encrypted on disk",
                 subtitle: "Entry text, attachments, and automatic backups (AES-256-GCM; the key lives in your Keychain)."
-            ) { Image(systemName: "checkmark.shield.fill").foregroundColor(.green).accessibilityHidden(true) }
+            ) { Image(systemName: "checkmark.shield.fill").foregroundColor(theme.successColor).accessibilityHidden(true) }
             SettingsRowDivider()
             SettingsRow(
                 title: "Stored as plain metadata",
