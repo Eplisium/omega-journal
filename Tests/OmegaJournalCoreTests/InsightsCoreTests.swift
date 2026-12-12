@@ -3,7 +3,7 @@ import Testing
 @testable import OmegaJournalCore
 
 @Suite("Text insights (NaturalLanguage)")
-nonisolated struct TextInsightsTests {
+struct TextInsightsTests {
     @Test("keywords surface repeated nouns and drop stopwords")
     func keywords() {
         let texts = [
@@ -29,7 +29,7 @@ nonisolated struct TextInsightsTests {
 }
 
 @Suite("Year in review")
-nonisolated struct YearReviewTests {
+struct YearReviewTests {
     static var cal: Calendar { CheckinStatsTests.cal }
     static func d(_ y: Int, _ m: Int, _ day: Int) -> Date { CheckinStatsTests.date(y, m, day) }
 
@@ -69,7 +69,7 @@ nonisolated struct YearReviewTests {
 }
 
 @Suite("Review schedule")
-nonisolated struct ReviewScheduleTests {
+struct ReviewScheduleTests {
     static var cal: Calendar { CheckinStatsTests.cal }
 
     @Test("weekly fires on the chosen weekday and hour")
@@ -97,7 +97,7 @@ nonisolated struct ReviewScheduleTests {
 }
 
 @Suite("App lock policy")
-nonisolated struct AppLockPolicyTests {
+struct AppLockPolicyTests {
     @Test("policy matrix")
     func matrix() {
         let now = Date()
@@ -111,7 +111,7 @@ nonisolated struct AppLockPolicyTests {
 }
 
 @Suite("Passphrase vault")
-nonisolated struct PassphraseVaultTests {
+struct PassphraseVaultTests {
     @Test("round trip, wrong passphrase, tamper, non-vault")
     func roundTrip() throws {
         let plain = Data("secret journal ✍️".utf8)
@@ -134,6 +134,6 @@ nonisolated struct PassphraseVaultTests {
     }
 }
 
-nonisolated private extension Data {
+private extension Data {
     func contains(_ other: Data) -> Bool { range(of: other) != nil }
 }

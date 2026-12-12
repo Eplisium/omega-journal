@@ -3,7 +3,7 @@ import Testing
 import OmegaJournalCore
 
 @Suite("Organization core (pure)")
-nonisolated struct OrganizationCoreTests {
+struct OrganizationCoreTests {
     private func rec(_ id: String, title: String = "T", body: String = "", tags: [String] = [], mood: Int = 3,
                      hidden: Bool = false, image: Bool = false, words: Int = 10, at: Date = Date()) -> SearchQuery.Record {
         SearchQuery.Record(id: id, title: title, body: body, tags: tags, moodName: "Good", moodValue: mood, createdAt: at,

@@ -3,7 +3,7 @@ import Testing
 @testable import OmegaJournalCore
 
 @Suite("Markdown highlight grammar")
-nonisolated struct MarkdownHighlightTests {
+struct MarkdownHighlightTests {
     private func spans(_ s: String) -> [MarkdownHighlightSpan] {
         let ns = s as NSString
         return MarkdownHighlight.spans(in: ns, range: NSRange(location: 0, length: ns.length),

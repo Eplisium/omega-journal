@@ -3,7 +3,7 @@ import Testing
 @testable import OmegaJournalCore
 
 @Suite("Workspace presentation")
-nonisolated struct WorkspacePresentationTests {
+struct WorkspacePresentationTests {
     @Test("only Journal owns the entry collection column")
     func onlyJournalUsesEntryCollection() {
         #expect(JournalWorkspace.journal.usesEntryCollection)
@@ -26,7 +26,7 @@ nonisolated struct WorkspacePresentationTests {
 }
 
 @Suite("Analytics presentation scope")
-nonisolated struct AnalyticsPresentationScopeTests {
+struct AnalyticsPresentationScopeTests {
     private let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -87,7 +87,7 @@ nonisolated struct AnalyticsPresentationScopeTests {
 }
 
 @Suite("Reading time")
-nonisolated struct ReadingTimeTests {
+struct ReadingTimeTests {
     @Test("empty entries do not inflate reading-time totals")
     func emptyEntriesHaveZeroReadingMinutes() {
         #expect(OmegaCore.readingMinutes(forWordCount: 0) == 0)
@@ -98,7 +98,7 @@ nonisolated struct ReadingTimeTests {
 }
 
 @Suite("Bulk storage actions")
-nonisolated struct BulkStorageActionTests {
+struct BulkStorageActionTests {
     @Test("each storage context exposes only meaningful bulk actions")
     func actionsMatchTheEntryLifecycle() {
         #expect(BulkEntryActions.available(in: .library) == [

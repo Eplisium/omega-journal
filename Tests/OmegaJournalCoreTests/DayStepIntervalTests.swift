@@ -12,7 +12,7 @@ import OmegaJournalShared
 /// to: startOfDay)` kept the 01:00 wall time, so "today" ran until 01:00 the
 /// next day.
 @Suite("DayStep day intervals and streaks across DST")
-nonisolated struct DayStepIntervalTests {
+struct DayStepIntervalTests {
     static let santiago: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "America/Santiago")!

@@ -4,7 +4,7 @@ import Testing
 
 /// core-10: weekly / monthly review periods are half-open [start, end).
 @Suite("Review period boundaries")
-nonisolated struct ReviewPeriodBoundaryTests {
+struct ReviewPeriodBoundaryTests {
     static var utc: Calendar {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "UTC")!

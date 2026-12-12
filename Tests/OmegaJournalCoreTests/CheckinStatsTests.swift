@@ -3,7 +3,7 @@ import Testing
 @testable import OmegaJournalCore
 
 @Suite("Check-in statistics")
-nonisolated struct CheckinStatsTests {
+struct CheckinStatsTests {
     static var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; c.firstWeekday = 1; return c }
     static func date(_ y: Int, _ m: Int, _ d: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: d, hour: 12))! }
 
@@ -79,7 +79,7 @@ nonisolated struct CheckinStatsTests {
 }
 
 @Suite("Habit statistics")
-nonisolated struct HabitStatsTests {
+struct HabitStatsTests {
     static var cal: Calendar { CheckinStatsTests.cal }
     static let today = CheckinStatsTests.date(2026, 10, 10)
 

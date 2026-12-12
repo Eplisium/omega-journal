@@ -7,7 +7,7 @@ import Testing
 // App Lock idle / system events, legacy reminder plan, toasts, tips.
 
 @Suite("W2Shell shortcut map")
-nonisolated struct W2ShellShortcutMapTests {
+struct W2ShellShortcutMapTests {
     @Test("no menu or in-view shortcut collides with another or with a standard macOS shortcut")
     func mapIsConflictFree() {
         #expect(W2ShellShortcutMap.conflicts() == [])
@@ -70,7 +70,7 @@ nonisolated struct W2ShellShortcutMapTests {
 }
 
 @Suite("W2Shell command state")
-nonisolated struct W2ShellCommandStateTests {
+struct W2ShellCommandStateTests {
     @Test("titles follow the entry's state")
     func stateAwareTitles() {
         var s = W2ShellEntryCommandState(hasEntry: true)
@@ -142,7 +142,7 @@ nonisolated struct W2ShellCommandStateTests {
 }
 
 @Suite("W2Shell window title")
-nonisolated struct W2ShellWindowTitleTests {
+struct W2ShellWindowTitleTests {
     @Test("shows the entry title with the section as subtitle")
     func entryTitle() {
         let t = W2ShellWindowTitle.compute(section: "All Entries", entryTitle: "  Morning pages ", entryIsHidden: false,
@@ -175,7 +175,7 @@ nonisolated struct W2ShellWindowTitleTests {
 }
 
 @Suite("W2Shell App Lock idle policy")
-nonisolated struct W2ShellAppLockIdlePolicyTests {
+struct W2ShellAppLockIdlePolicyTests {
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test("settings values and parsing")
@@ -233,7 +233,7 @@ nonisolated struct W2ShellAppLockIdlePolicyTests {
 }
 
 @Suite("W2Shell lifecycle, reminders, toasts, tips")
-nonisolated struct W2ShellPolicyTests {
+struct W2ShellPolicyTests {
     @Test("legacy daily reminder: off → nothing; with a review reminder → disable; else fold into weekly")
     func legacyPlan() {
         #expect(W2ShellLegacyReminderPlan.plan(legacyEnabled: false, legacyHour: 9, legacyMinute: 0,

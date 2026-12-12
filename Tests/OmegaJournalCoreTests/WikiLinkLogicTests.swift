@@ -3,7 +3,7 @@ import Foundation
 @testable import OmegaJournalCore
 
 @Suite("Wiki link syntax")
-nonisolated struct WikiLinkLogicTests {
+struct WikiLinkLogicTests {
     @Test("finds simple and aliased links with UTF-16 ranges")
     func basic() {
         let text = "See [[Trip to Rome]] and [[Rome|the city]] ok"

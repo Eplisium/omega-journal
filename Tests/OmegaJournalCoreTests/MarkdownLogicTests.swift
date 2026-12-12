@@ -3,7 +3,7 @@ import Foundation
 @testable import OmegaJournalCore
 
 @Suite("Markdown logic: list continuation")
-nonisolated struct MarkdownListContinuationTests {
+struct MarkdownListContinuationTests {
     @Test("bullet keeps its marker character")
     func bulletMarkerPreserved() {
         #expect(MarkdownLogic.listContext(forLine: "* item")?.nextPrefix == "* ")
@@ -82,7 +82,7 @@ nonisolated struct MarkdownListContinuationTests {
 }
 
 @Suite("Markdown logic: indent, tasks, counting")
-nonisolated struct MarkdownIndentTaskTests {
+struct MarkdownIndentTaskTests {
     @Test("indent and outdent")
     func indent() {
         #expect(MarkdownLogic.indentLine("- a") == "  - a")
@@ -145,7 +145,7 @@ nonisolated struct MarkdownIndentTaskTests {
 }
 
 @Suite("Markdown logic: block parsing")
-nonisolated struct MarkdownBlockParsingTests {
+struct MarkdownBlockParsingTests {
     @Test("fenced code blocks, including unterminated and tilde fences")
     func fences() {
         let blocks = MarkdownLogic.parseBlocks("a\n```swift\nlet x = 1\n# not heading\n```\nb")
@@ -215,7 +215,7 @@ nonisolated struct MarkdownBlockParsingTests {
 }
 
 @Suite("Markdown logic: typing helpers")
-nonisolated struct MarkdownTypingTests {
+struct MarkdownTypingTests {
     private func apply(_ e: MarkdownTypingEdit, to t: String) -> (String, NSRange) {
         ((t as NSString).replacingCharacters(in: e.range, with: e.replacement), e.selection)
     }
@@ -272,7 +272,7 @@ nonisolated struct MarkdownTypingTests {
 }
 
 @Suite("Markdown logic: large documents")
-nonisolated struct MarkdownLargeDocumentTests {
+struct MarkdownLargeDocumentTests {
     private let big = (0..<20_000).map { i -> String in
         switch i % 5 {
         case 0: return "# Heading \(i)"

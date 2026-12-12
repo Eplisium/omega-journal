@@ -68,6 +68,15 @@ let package = Package(
             resources: [.copy("Fixtures")],
             // Tests drive the main-actor app types directly.
             swiftSettings: approachable + [.defaultIsolation(MainActor.self)]
+        ),
+        // Pure-logic suites: Core, Shared and WidgetUI only. No app module and no
+        // main-actor default, so they build without the app, run truly in
+        // parallel, and pure logic can't slip back onto the main thread.
+        .testTarget(
+            name: "OmegaJournalCoreTests",
+            dependencies: ["OmegaJournalCore", "OmegaJournalShared", "OmegaJournalWidgetUI"],
+            path: "Tests/OmegaJournalCoreTests",
+            swiftSettings: approachable
         )
     ],
     swiftLanguageModes: [.v6]

@@ -6,7 +6,7 @@ import Testing
 /// midnight DST skips. Explicit time-zone calendars; the process time zone is
 /// never changed.
 @Suite("Import dates on a skipped midnight")
-nonisolated struct ImportSkippedMidnightTests {
+struct ImportSkippedMidnightTests {
     static func cal(_ tz: String) -> Calendar {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: tz)!

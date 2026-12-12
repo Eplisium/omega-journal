@@ -6,7 +6,7 @@ import Testing
 /// Map coordinates (`geo=`) must survive that round trip, or every editor
 /// save would silently drop a place from the map.
 @Suite("W1 integration: editor stamp keeps map coordinates")
-nonisolated struct W1IntegrationPlaceKeepTests {
+struct W1IntegrationPlaceKeepTests {
     static let body = PlaceStampCodec.join(
         stamp: PlaceStamp(location: "Hyde Park", weather: "Sunny",
                           coordinate: PlaceCoordinate(latitude: 51.50735, longitude: -0.16572)),

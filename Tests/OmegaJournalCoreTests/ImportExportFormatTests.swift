@@ -3,7 +3,7 @@ import Testing
 @testable import OmegaJournalCore
 
 @Suite("Import parsers")
-nonisolated struct ImportParserTests {
+struct ImportParserTests {
     @Test("front matter parsing: scalars, block lists, inline lists, body")
     func frontMatter() {
         let text = "---\ntitle: \"Hello: world\"\ndate: 2026-10-01T09:30:00Z\ntags:\n  - a\n  - b\nmood: 4\n---\n\nBody text\n"
@@ -61,7 +61,7 @@ nonisolated struct ImportParserTests {
 }
 
 @Suite("Export formats")
-nonisolated struct ExportFormatTests {
+struct ExportFormatTests {
     static let entry = ExportableEntry(id: "abc", title: "Day: \"one\"", body: "# Head\n\nSome **bold** and *it* and `code`\n- a\n- b\n\n<script>alert(1)</script>",
                                        mood: 4, moodLabel: "Good", tags: ["x", "y"],
                                        createdAt: CheckinStatsTests.date(2026, 10, 1), updatedAt: CheckinStatsTests.date(2026, 10, 2),
