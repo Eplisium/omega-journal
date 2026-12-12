@@ -4,7 +4,7 @@ import Testing
 import OmegaJournalCore
 @testable import OmegaJournal
 
-@Suite("Writing: revisions DB, export, templates, stamp", .serialized, .lockState)
+@Suite("Writing: revisions DB, export, templates, stamp", .serialized)
 @MainActor
 struct WritingRevisionTests {
     private func entry(_ title: String, body: String, tags: [String] = []) -> JournalEntry {
@@ -88,7 +88,7 @@ struct WritingRevisionTests {
         #expect(db.revisionBody(id: left[0].id) == "recent")
     }
 
-    @Test("JSON export includes revisions only when requested, and v5 files without them still decode")
+    @Test("JSON export includes revisions only when requested, and v5 files without them still decode", .lockState)
     func exportRoundTrip() throws {
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -139,7 +139,7 @@ struct WritingRevisionTests {
         db.deleteTemplate(id: "a"); db.deleteTemplate(id: "b")
     }
 
-    @Test("stamp never leaks into previews")
+    @Test("stamp never leaks into previews", .lockState)
     func stampHiddenFromPreview() {
         var e = JournalEntry.new()
         e.body = EntryStampCodec.join(stamp: EntryStamp(location: "Lisbon", weather: "sunny"), rest: "Hello world")
@@ -158,7 +158,7 @@ struct WritingRevisionTests {
     }
 
     @MainActor
-    @Test("hidden entry revisions are gated while locked; restore keeps the old text as a kept version")
+    @Test("hidden entry revisions are gated while locked; restore keeps the old text as a kept version", .lockState)
     func hiddenGatingAndRestore() throws {
         let vm = JournalViewModel()
         var e = vm.createEntry(title: "H", body: "v1 text")

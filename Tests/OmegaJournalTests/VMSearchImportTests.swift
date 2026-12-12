@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import OmegaJournal
 
-@Suite("VM search, import, undo", .serialized, .lockState)
+@Suite("VM search, import, undo", .serialized)
 @MainActor
 struct VMSearchImportTests {
 
@@ -19,7 +19,7 @@ struct VMSearchImportTests {
     }
 
     @MainActor
-    @Test("search finds body-only match even when another entry matches title")
+    @Test("search finds body-only match even when another entry matches title", .lockState)
     func bodyAndTitleUnion() throws {
         let vm = JournalViewModel()
         let a = vm.createEntry(title: "VM Garden plans", body: "tomatoes")
@@ -34,7 +34,7 @@ struct VMSearchImportTests {
     }
 
     @MainActor
-    @Test("pure search matcher: locked hidden entries match title only")
+    @Test("pure search matcher: locked hidden entries match title only", .lockState)
     func lockedHidden() {
         var e = JournalEntry.new()
         e.title = "Secret"; e.body = "needle"; e.tags = ["needle"]; e.isHidden = true
@@ -44,7 +44,7 @@ struct VMSearchImportTests {
     }
 
     @MainActor
-    @Test("importJSON never overwrites a trashed entry")
+    @Test("importJSON never overwrites a trashed entry", .lockState)
     func importDoesNotOverwriteTrashed() throws {
         let vm = JournalViewModel()
         let e = vm.createEntry(title: "VM Keep me", body: "original")
@@ -62,7 +62,7 @@ struct VMSearchImportTests {
     }
 
     @MainActor
-    @Test("markdown import reports unreadable files and skips duplicates")
+    @Test("markdown import reports unreadable files and skips duplicates", .lockState)
     func markdownReport() throws {
         let vm = JournalViewModel()
         let dir = TestJournal.makeDirectory("md")
@@ -95,7 +95,7 @@ struct VMSearchImportTests {
     }
 
     @MainActor
-    @Test("undo history is bounded and undo message is honest")
+    @Test("undo history is bounded and undo message is honest", .lockState)
     func undoBounded() throws {
         let vm = JournalViewModel()
         for i in 0..<(JournalViewModel.maxUndoDepth + 10) {

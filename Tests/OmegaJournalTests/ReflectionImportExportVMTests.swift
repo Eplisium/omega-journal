@@ -4,7 +4,7 @@ import Testing
 import OmegaJournalCore
 @testable import OmegaJournal
 
-@Suite("Reflection, import/export, AI gate (VM)", .serialized, .lockState)
+@Suite("Reflection, import/export, AI gate (VM)", .serialized)
 @MainActor
 struct ReflectionImportExportVMTests {
 
@@ -22,7 +22,7 @@ struct ReflectionImportExportVMTests {
     }
 
     @MainActor
-    @Test("review draft excludes hidden entries and saves once as a visible entry")
+    @Test("review draft excludes hidden entries and saves once as a visible entry", .lockState)
     func review() throws {
         let vm = JournalViewModel()
         defer { cleanup(vm) }
@@ -44,7 +44,7 @@ struct ReflectionImportExportVMTests {
     }
 
     @MainActor
-    @Test("insights helpers stay inside the supplied (privacy-scoped) entries")
+    @Test("insights helpers stay inside the supplied (privacy-scoped) entries", .lockState)
     func insightsScope() throws {
         let vm = JournalViewModel()
         defer { cleanup(vm) }
@@ -58,7 +58,7 @@ struct ReflectionImportExportVMTests {
     }
 
     @MainActor
-    @Test("Day One import: tags, dates, favorites, photos attached; re-import is a no-op; never hidden")
+    @Test("Day One import: tags, dates, favorites, photos attached; re-import is a no-op; never hidden", .lockState)
     func dayOne() throws {
         let vm = JournalViewModel()
         defer { cleanup(vm) }
@@ -82,7 +82,7 @@ struct ReflectionImportExportVMTests {
     }
 
     @MainActor
-    @Test("Obsidian folder import: front matter, nested files, hidden dirs skipped, embeds attached, duplicates skipped")
+    @Test("Obsidian folder import: front matter, nested files, hidden dirs skipped, embeds attached, duplicates skipped", .lockState)
     func obsidian() throws {
         let vm = JournalViewModel()
         defer { cleanup(vm) }
@@ -108,7 +108,7 @@ struct ReflectionImportExportVMTests {
     }
 
     @MainActor
-    @Test("encrypted export imports back with the right passphrase only")
+    @Test("encrypted export imports back with the right passphrase only", .lockState)
     func encryptedExport() throws {
         let vm = JournalViewModel()
         defer { cleanup(vm) }
@@ -127,7 +127,7 @@ struct ReflectionImportExportVMTests {
     }
 
     @MainActor
-    @Test("markdown folder and HTML site exports write expected files with attachments")
+    @Test("markdown folder and HTML site exports write expected files with attachments", .lockState)
     func folderExports() throws {
         let vm = JournalViewModel()
         defer { cleanup(vm) }
@@ -177,7 +177,7 @@ struct ReflectionImportExportVMTests {
         #expect(try Data(contentsOf: url).starts(with: Data("%PDF".utf8)))
     }
 
-    @Test("AI assist gate: disabled by default, refuses hidden and empty entries")
+    @Test("AI assist gate: disabled by default, refuses hidden and empty entries", .lockState)
     func aiGate() throws {
         var e = JournalEntry.new(); e.body = "text"
         #expect(throws: SmartAssistError.disabled) { try SmartAssist.gate(entry: e, enabled: false) }
@@ -202,7 +202,7 @@ struct ReflectionImportExportVMTests {
     }
 
     @MainActor
-    @Test("App lock: fresh launch locks when enabled; timeout logic on resume; disabling unlocks")
+    @Test("App lock: fresh launch locks when enabled; timeout logic on resume; disabling unlocks", .lockState)
     func appLock() async throws {
         let journal = TestJournal("lock")
         let root = journal.directory

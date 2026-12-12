@@ -6,7 +6,7 @@ import OmegaJournalCore
 @testable import OmegaJournal
 
 /// W2 editor track: keystroke / save-pause cost, blank-draft rule, library undo.
-@Suite("W2 editor: keystrokes, save landing, drafts, undo", .serialized, .lockState)
+@Suite("W2 editor: keystrokes, save landing, drafts, undo", .serialized)
 @MainActor
 struct W2EditEditorTests {
     static func makeVM() throws -> (JournalViewModel, URL) {
@@ -32,7 +32,7 @@ struct W2EditEditorTests {
 
     // MARK: 1. Keystroke cost
 
-    @Test("50 keystrokes notify the lists and notebook counts at most once, when the save lands")
+    @Test("50 keystrokes notify the lists and notebook counts at most once, when the save lands", .lockState)
     func keystrokesDoNotWakeTheLists() throws {
         let (vm, root) = try Self.makeVM()
         defer { Self.tearDown(vm, root) }
@@ -77,7 +77,7 @@ struct W2EditEditorTests {
         #expect(vm.allTags.contains { $0.tag == "harbor" && $0.count == 1 })
     }
 
-    @Test("save impact: unchanged → none, text/title/mood → smart folders only, tags/scope/new → organization")
+    @Test("save impact: unchanged → none, text/title/mood → smart folders only, tags/scope/new → organization", .lockState)
     func saveImpactClassifier() throws {
         var a = JournalEntry.new(); a.title = "T"; a.body = "one"
         var b = a; b.updatedAt = Date().addingTimeInterval(5)

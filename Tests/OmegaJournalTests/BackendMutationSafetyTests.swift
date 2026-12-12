@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import OmegaJournal
 
-@Suite("Backend mutation safety", .serialized, .lockState)
+@Suite("Backend mutation safety", .serialized)
 @MainActor
 struct BackendMutationSafetyTests {
 
@@ -26,7 +26,7 @@ struct BackendMutationSafetyTests {
         #expect(vm.toast?.isError == true)
     }
 
-    @Test("failed lifecycle actions do not report success", arguments: ["trash", "restore", "archive", "hide", "delete"])
+    @Test("failed lifecycle actions do not report success", .lockState, arguments: ["trash", "restore", "archive", "hide", "delete"])
     func failedLifecycleActions(_ action: String) throws {
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }

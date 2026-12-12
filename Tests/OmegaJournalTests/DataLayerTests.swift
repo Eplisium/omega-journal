@@ -6,7 +6,7 @@ import SQLite3
 /// Data-layer follow-ups: search union (#6/#7), atomic bulk ops (#20), checked
 /// template writes (#14), pragmas (#17), auth concurrency (#22), attachment
 /// export/import (#19). Every test uses its own DatabaseManager in a temp dir.
-@Suite("Data layer", .serialized, .lockState)
+@Suite("Data layer", .serialized)
 @MainActor
 struct DataLayerTests {
 
@@ -122,7 +122,7 @@ struct DataLayerTests {
 
     // MARK: #22 auth concurrency
 
-    @Test("concurrent authenticate calls share one prompt and one outcome")
+    @Test("concurrent authenticate calls share one prompt and one outcome", .lockState)
     func authConcurrency() async throws {
         let auth = BiometricAuth(forTesting: ())
         var prompts = 0
@@ -149,7 +149,7 @@ struct DataLayerTests {
         auth.lock()
     }
 
-    @Test("a failed prompt leaves an existing session untouched")
+    @Test("a failed prompt leaves an existing session untouched", .lockState)
     func authFailureKeepsState() async throws {
         let auth = BiometricAuth(forTesting: ())
         auth.evaluateOverride = { false }
@@ -159,7 +159,7 @@ struct DataLayerTests {
 
     // MARK: #19 export with attachments
 
-    @Test("JSON export carries attachments and they re-import with the same bytes")
+    @Test("JSON export carries attachments and they re-import with the same bytes", .lockState)
     func exportAttachmentsRoundTrip() throws {
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -221,7 +221,7 @@ struct DataLayerTests {
         vm.reload()
     }
 
-    @Test("importJSON restores embedded attachments")
+    @Test("importJSON restores embedded attachments", .lockState)
     func importAttachments() throws {
         let vm = makeVM()
         defer { cleanup(vm) }
@@ -237,7 +237,7 @@ struct DataLayerTests {
         #expect(vm.db.readAttachmentData(att) == payload)
     }
 
-    @Test("VM bulk favorite/tag/trash use the transactional DB paths")
+    @Test("VM bulk favorite/tag/trash use the transactional DB paths", .lockState)
     func vmBulk() throws {
         let vm = makeVM()
         defer { cleanup(vm) }
