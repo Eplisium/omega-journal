@@ -8,19 +8,33 @@ import SwiftUI
 /// control. `labeled == false` draws the icon only (narrow columns).
 struct ListToolbarLabel: View {
     let icon: String
-    let title: String
+    let title: CopyText
     var labeled: Bool = true
     var isActive: Bool = false
 
     @State private var hover = false
     private let theme = ThemeManager.shared
 
+    /// Literal title (localisable).
+    init(icon: String, title: CopyText, labeled: Bool = true, isActive: Bool = false) {
+        self.icon = icon
+        self.title = title
+        self.labeled = labeled
+        self.isActive = isActive
+    }
+
+    /// Runtime title (sort order, density names), rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(icon: String, title: S, labeled: Bool = true, isActive: Bool = false) {
+        self.init(icon: icon, title: .verbatim(String(title)), labeled: labeled, isActive: isActive)
+    }
+
     var body: some View {
         HStack(spacing: OmegaTheme.Spacing.xxs) {
             Image(systemName: icon)
                 .imageScale(.small)
             if labeled {
-                Text(title).lineLimit(1)
+                title.text.lineLimit(1)
             }
         }
         .font(OmegaTheme.font(.meta, .medium))

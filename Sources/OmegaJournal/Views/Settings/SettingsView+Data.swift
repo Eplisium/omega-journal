@@ -7,7 +7,7 @@ import OmegaJournalCore
 extension SettingsView {
     func exportCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "JSON is a complete archive — entries, attachments, version history, notebooks, templates, check-ins, habits, tag colours and settings — you can import again later. Markdown and PDF are for reading or sharing and leave Trash out."
         ) {
@@ -29,7 +29,7 @@ extension SettingsView {
 
     func importCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Accepts a JSON archive exported from Omega Journal, or a set of Markdown files. Nothing already in your journal is overwritten, so importing the same file twice adds nothing new."
         ) {
@@ -44,7 +44,7 @@ extension SettingsView {
     }
 
     func storageCard(_ card: SettingsCardID) -> some View {
-        SettingsCard(title: card.title, icon: card.icon) {
+        SettingsCard(title: .verbatim(card.title), icon: card.icon) {
             SettingsValueRow(title: "Entries", value: "\(vm.entries.count)")
             SettingsRowDivider()
             SettingsValueRow(title: "Archived", value: "\(vm.archivedEntries.count)")
@@ -60,8 +60,8 @@ extension SettingsView {
             // against the REAL home so the shown path is the real on-disk one.
             SettingsRow(
                 title: "Journal location",
-                subtitle: SettingsStorageLocation.displayFolder(
-                    forDatabasePath: vm.journalDatabaseURL.path, home: AppEnvironment.realHomeDirectory.path)
+                subtitle: .verbatim(SettingsStorageLocation.displayFolder(
+                    forDatabasePath: vm.journalDatabaseURL.path, home: AppEnvironment.realHomeDirectory.path))
             ) {
                 SettingsPillButton(title: "Show in Finder", icon: "folder") {
                     NSWorkspace.shared.activateFileViewerSelecting([vm.journalDatabaseURL])
@@ -85,10 +85,11 @@ extension SettingsView {
     }
 
     func emptyTrashCard(_ card: SettingsCardID) -> some View {
-        SettingsCard(title: card.title, icon: card.icon) {
+        SettingsCard(title: .verbatim(card.title), icon: card.icon) {
             SettingsRow(
                 title: "Empty Trash",
-                subtitle: EmptyTrashCopy.cardSubtitle(count: vm.trashedEntries.count, notebookName: vm.activeJournal?.name)
+                subtitle: .verbatim(EmptyTrashCopy.cardSubtitle(count: vm.trashedEntries.count,
+                                                                notebookName: vm.activeJournal?.name))
             ) {
                 SettingsPillButton(title: "Empty Trash", icon: "trash", destructive: true) {
                     showEmptyTrashConfirmation = true

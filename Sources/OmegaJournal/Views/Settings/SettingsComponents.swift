@@ -7,23 +7,35 @@ import OmegaJournalCore
 /// name) above a rounded card body, with an optional footnote underneath.
 /// Build every settings pane from these so new areas stay consistent.
 struct SettingsCard<Content: View>: View {
-    let title: String
+    let title: CopyText
     let icon: String
-    var footnote: String?
+    var footnote: CopyText?
     let content: Content
 
     private let theme = ThemeManager.shared
 
+    /// Literal copy (localisable); pass `.verbatim(x)` for runtime text.
     init(
-        title: String,
+        title: CopyText,
         icon: String,
-        footnote: String? = nil,
+        footnote: CopyText? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.icon = icon
         self.footnote = footnote
         self.content = content()
+    }
+
+    /// Runtime strings, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(
+        title: S,
+        icon: String,
+        footnote: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(title: .verbatim(String(title)), icon: icon, footnote: footnote.verbatimCopy, content: content)
     }
 
     var body: some View {
@@ -37,7 +49,7 @@ struct SettingsCard<Content: View>: View {
                         RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous)
                             .fill(theme.accentColor.opacity(0.14))
                     )
-                Text(title)
+                title.text
                     .font(OmegaTheme.font(.meta, .semibold))
                     .tracking(0.5)
                     .foregroundStyle(theme.secondaryTextColor)
@@ -51,7 +63,7 @@ struct SettingsCard<Content: View>: View {
             .ojPanel(fill: 0.45, radius: OmegaTheme.Radius.card)
 
             if let footnote {
-                Text(footnote)
+                footnote.text
                     .font(OmegaTheme.font(.meta))
                     .foregroundStyle(theme.secondaryTextColor)
                     .padding(.leading, 2)
@@ -65,16 +77,17 @@ struct SettingsCard<Content: View>: View {
 /// Standard settings row: label (+ optional subtitle/icon) on the left, any
 /// trailing control on the right. Pair with `SettingsRowDivider` between rows.
 struct SettingsRow<Trailing: View>: View {
-    let title: String
-    var subtitle: String?
+    let title: CopyText
+    var subtitle: CopyText?
     var icon: String?
     let trailing: Trailing
 
     private let theme = ThemeManager.shared
 
+    /// Literal copy (localisable); pass `.verbatim(x)` for runtime text.
     init(
-        title: String,
-        subtitle: String? = nil,
+        title: CopyText,
+        subtitle: CopyText? = nil,
         icon: String? = nil,
         @ViewBuilder trailing: () -> Trailing
     ) {
@@ -82,6 +95,17 @@ struct SettingsRow<Trailing: View>: View {
         self.subtitle = subtitle
         self.icon = icon
         self.trailing = trailing()
+    }
+
+    /// Runtime strings, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(
+        title: S,
+        subtitle: String? = nil,
+        icon: String? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.init(title: .verbatim(String(title)), subtitle: subtitle.verbatimCopy, icon: icon, trailing: trailing)
     }
 
     var body: some View {
@@ -93,11 +117,11 @@ struct SettingsRow<Trailing: View>: View {
                     .frame(width: 18)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                title.text
                     .font(OmegaTheme.font(.caption, .medium))
                     .foregroundStyle(theme.titleTextColor)
                 if let subtitle {
-                    Text(subtitle)
+                    subtitle.text
                         .font(OmegaTheme.font(.meta))
                         .foregroundStyle(theme.secondaryTextColor)
                         .fixedSize(horizontal: false, vertical: true)
@@ -128,16 +152,29 @@ enum SettingsControlWidth {
 
 /// Read-only label/value row for stats and metadata.
 struct SettingsValueRow: View {
-    let title: String
+    let title: CopyText
+    /// Data (counts, sizes, paths): always verbatim.
     let value: String
 
     private let theme = ThemeManager.shared
+
+    /// Literal label (localisable).
+    init(title: CopyText, value: String) {
+        self.title = title
+        self.value = value
+    }
+
+    /// Runtime label, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, value: String) {
+        self.init(title: .verbatim(String(title)), value: value)
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             // Same label style as `SettingsRow`, so value rows line up with
             // the control rows around them.
-            Text(title)
+            title.text
                 .font(OmegaTheme.font(.caption, .medium))
                 .foregroundStyle(theme.titleTextColor)
             Spacer(minLength: 12)
@@ -171,11 +208,28 @@ struct SettingsRowDivider: View {
 /// plain `Button`s in the backup and import cards). `prominent` marks the
 /// pane's primary action; `destructive` uses the destructive role.
 struct SettingsPillButton: View {
-    let title: String
+    let title: CopyText
     let icon: String
     var prominent: Bool = false
     var destructive: Bool = false
     let action: () -> Void
+
+    /// Literal title (localisable).
+    init(title: CopyText, icon: String, prominent: Bool = false, destructive: Bool = false,
+         action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.prominent = prominent
+        self.destructive = destructive
+        self.action = action
+    }
+
+    /// Runtime title, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, icon: String, prominent: Bool = false, destructive: Bool = false,
+         action: @escaping () -> Void) {
+        self.init(title: .verbatim(String(title)), icon: icon, prominent: prominent, destructive: destructive, action: action)
+    }
 
     var body: some View {
         if prominent {
@@ -187,7 +241,7 @@ struct SettingsPillButton: View {
 
     private var button: some View {
         Button(role: destructive ? .destructive : nil, action: action) {
-            Label(title, systemImage: icon)
+            Label { title.text } icon: { Image(systemName: icon) }
                 .lineLimit(1)
                 .fixedSize()
         }

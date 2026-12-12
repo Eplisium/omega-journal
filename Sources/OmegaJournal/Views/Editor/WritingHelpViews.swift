@@ -116,14 +116,20 @@ final class GoDeeperModel {
 
 /// "Runs on this Mac" caption + header used by both panels.
 private struct AssistHeader: View {
-    let title: String
+    let title: CopyText
     var onClose: (() -> Void)?
     private let theme = ThemeManager.shared
+
+    /// Literal title (localisable).
+    init(title: CopyText, onClose: (() -> Void)? = nil) {
+        self.title = title
+        self.onClose = onClose
+    }
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "sparkles").foregroundStyle(theme.accentColor).accessibilityHidden(true)
-            Text(title).font(OmegaTheme.font(.caption, .semibold)).foregroundStyle(theme.titleTextColor)
+            title.text.font(OmegaTheme.font(.caption, .semibold)).foregroundStyle(theme.titleTextColor)
             Spacer(minLength: 8)
             Label("On this Mac", systemImage: "lock.fill")
                 .labelStyle(.titleAndIcon)

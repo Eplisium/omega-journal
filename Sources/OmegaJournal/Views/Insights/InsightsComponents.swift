@@ -7,9 +7,22 @@ import OmegaJournalCore
 // Each chart lives in its own file under Charts/.
 
 struct InsightSection<Content: View>: View {
-    let title: String
-    let subtitle: String
-    @ViewBuilder let content: Content
+    let title: CopyText
+    let subtitle: CopyText
+    let content: Content
+
+    /// Literal copy (localisable).
+    init(title: CopyText, subtitle: CopyText, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.subtitle = subtitle
+        self.content = content()
+    }
+
+    /// Runtime strings, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, subtitle: String, @ViewBuilder content: () -> Content) {
+        self.init(title: .verbatim(String(title)), subtitle: .verbatim(subtitle), content: content)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -24,10 +37,25 @@ struct InsightSection<Content: View>: View {
 
 struct PatternRow: View {
     let icon: String
-    let title: String
+    let title: CopyText
+    /// Data (a weekday, an hour, a streak): always verbatim.
     let value: String
     let tint: Color
     private let theme = ThemeManager.shared
+
+    /// Literal title (localisable).
+    init(icon: String, title: CopyText, value: String, tint: Color) {
+        self.icon = icon
+        self.title = title
+        self.value = value
+        self.tint = tint
+    }
+
+    /// Runtime title, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(icon: String, title: S, value: String, tint: Color) {
+        self.init(icon: icon, title: .verbatim(String(title)), value: value, tint: tint)
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -37,7 +65,7 @@ struct PatternRow: View {
                 .frame(width: OmegaTheme.scaled(27), height: OmegaTheme.scaled(27))
                 .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.control, style: .continuous).fill(tint.opacity(0.13)))
             VStack(alignment: .leading, spacing: 1) {
-                Text(title)
+                title.text
                     .font(OmegaTheme.font(.meta))
                     .foregroundStyle(theme.secondaryTextColor)
                 Text(value)
@@ -168,18 +196,25 @@ struct DayEntriesSheet: View {
     }
 }
 
-func chartEmptyState(_ message: String, icon: String) -> some View {
+/// Literal message (localisable).
+func chartEmptyState(_ message: CopyText, icon: String) -> some View {
     HStack {
         Spacer()
         VStack(spacing: 8) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.title, .light))
                 .foregroundStyle(Color.secondary.opacity(0.55))
-            Text(message)
+            message.text
                 .font(OmegaTheme.font(.caption))
                 .foregroundStyle(Color.secondary)
         }
         .padding(.vertical, OmegaTheme.Spacing.xxl)
         Spacer()
     }
+}
+
+/// Runtime message, rendered verbatim.
+@_disfavoredOverload
+func chartEmptyState<S: StringProtocol>(_ message: S, icon: String) -> some View {
+    chartEmptyState(.verbatim(String(message)), icon: icon)
 }

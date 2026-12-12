@@ -40,16 +40,29 @@ struct MonthChevronButton: View {
 /// Rounded pill action for the header (Today jump). The label is locked to its
 /// ideal size so it can never wrap one-letter-per-line when space runs low.
 struct PillActionButton: View {
-    let title: String
+    let title: CopyText
     let tooltip: String
     let action: () -> Void
 
     private let theme = ThemeManager.shared
     @State private var isHovered = false
 
+    /// Literal title (localisable).
+    init(title: CopyText, tooltip: String, action: @escaping () -> Void) {
+        self.title = title
+        self.tooltip = tooltip
+        self.action = action
+    }
+
+    /// Runtime title, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, tooltip: String, action: @escaping () -> Void) {
+        self.init(title: .verbatim(String(title)), tooltip: tooltip, action: action)
+    }
+
     var body: some View {
         Button(action: action) {
-            Text(title)
+            title.text
                 .font(OmegaTheme.font(.caption, .semibold))
                 .foregroundStyle(theme.accentColor)
                 .lineLimit(1)
@@ -65,7 +78,7 @@ struct PillActionButton: View {
         .onHover { isHovered = $0 }
         .animation(nil, value: isHovered)
         .omegaTooltip(tooltip)
-        .accessibilityLabel(title)
+        .accessibilityLabel(title.text)
     }
 }
 

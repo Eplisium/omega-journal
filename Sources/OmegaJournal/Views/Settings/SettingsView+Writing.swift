@@ -7,7 +7,7 @@ import OmegaJournalCore
 extension SettingsView {
     func goalsCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Your progress shows on Today. Click a target to type a new one, then press Return or click away to save."
         ) {
@@ -28,7 +28,7 @@ extension SettingsView {
 
     func dailyCheckinCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Check-in values and habits are stored as plain numbers, like moods and dates. Insights uses them to look for patterns with your writing."
         ) {
@@ -45,7 +45,7 @@ extension SettingsView {
 
     func quickCaptureCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Quick notes are saved as normal entries tagged #quick."
         ) {

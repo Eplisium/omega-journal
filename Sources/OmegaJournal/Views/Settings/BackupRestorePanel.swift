@@ -9,10 +9,11 @@ import OmegaJournalCore
 
 private struct PanelCard<Content: View>: View {
     let card: SettingsCardID
-    var footnote: String?
+    /// Literal footnote (localisable).
+    var footnote: CopyText?
     @ViewBuilder var content: Content
     var body: some View {
-        SettingsCard(title: card.title, icon: card.icon, footnote: footnote) {
+        SettingsCard(title: .verbatim(card.title), icon: card.icon, footnote: footnote) {
             VStack(alignment: .leading, spacing: OmegaTheme.Spacing.m) { content }
                 .padding(.vertical, 3)
         }
@@ -71,7 +72,7 @@ struct BackupPanel: View {
 
     var body: some View {
         PanelCard(card: .backups,
-                  footnote: PortableBackupCopy.backupsFootnote + " A copy of each backup also goes to the folder you choose — iCloud Drive or an external disk both work. Restoring first snapshots your current journal.") {
+                  footnote: "\(PortableBackupCopy.backupsFootnote) A copy of each backup also goes to the folder you choose — iCloud Drive or an external disk both work. Restoring first snapshots your current journal.") {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folderCopy.title).font(OmegaTheme.font(.caption, .medium))
@@ -340,7 +341,7 @@ struct PeriodicReviewPanel: View {
             }
             SettingsRowDivider()
             SettingsRow(
-                title: draft.entryCount == 0 ? "Nothing written yet this \(span)" : "\(draft.entryCount) \(draft.entryCount == 1 ? "entry" : "entries") this \(span)",
+                title: draft.entryCount == 0 ? "Nothing written yet this \(span)" : "\(String(draft.entryCount)) \(draft.entryCount == 1 ? "entry" : "entries") this \(span)",
                 subtitle: draft.entryCount == 0 ? "Write something first, then come back." : nil
             ) {
                 SettingsPillButton(title: "Save Review as Entry", icon: "square.and.arrow.down") {

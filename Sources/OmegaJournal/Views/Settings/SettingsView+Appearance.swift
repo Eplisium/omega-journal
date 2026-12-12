@@ -7,7 +7,7 @@ import OmegaJournalCore
 extension SettingsView {
     func themeCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Each card previews the sidebar, an entry card and the accent color. Use Custom Colors below to make your own."
         ) {
@@ -38,7 +38,7 @@ extension SettingsView {
 
     func textSizeCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Scales the sidebar, lists, reader and labels. The editor keeps its own size control and scales with this too."
         ) {
@@ -58,7 +58,7 @@ extension SettingsView {
 
     func systemAppearanceCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "When on, Omega Journal switches between your light and dark theme whenever macOS does."
         ) {
@@ -99,7 +99,7 @@ extension SettingsView {
 
     func readingCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Font and line width apply to reading and writing alike. A narrower column is easier on the eyes for long entries."
         ) {
@@ -139,7 +139,7 @@ extension SettingsView {
             // The free slider only applies while the line width is Custom.
             if lineWidth.isEmpty {
                 SettingsRowDivider()
-                SettingsRow(title: "Custom width", subtitle: "\(Int(ReadingPreferences.clampedWidth(readingMaxWidth))) pt") {
+                SettingsRow(title: "Custom width", subtitle: "\(String(Int(ReadingPreferences.clampedWidth(readingMaxWidth)))) pt") {
                     Slider(value: $readingMaxWidth, in: ReadingPreferences.widthRange, step: 20)
                         .frame(width: SettingsControlWidth.slider)
                         .accessibilityLabel("Reading maximum width")
@@ -153,7 +153,7 @@ extension SettingsView {
     }
 
     func customColorsCard(_ card: SettingsCardID) -> some View {
-        SettingsCard(title: card.title, icon: card.icon) {
+        SettingsCard(title: .verbatim(card.title), icon: card.icon) {
             SettingsRow(title: "Accent") {
                 ColorPicker("Accent color", selection: $customColors.accent, supportsOpacity: false)
                     .labelsHidden()

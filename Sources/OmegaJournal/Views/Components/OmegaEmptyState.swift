@@ -3,10 +3,28 @@ import SwiftUI
 /// Centered empty/zero state with optional call to action.
 struct OmegaEmptyState: View {
     let systemImage: String
-    let title: String
-    var message: String? = nil
-    var actionTitle: String? = nil
-    var action: (() -> Void)? = nil
+    let title: CopyText
+    var message: CopyText?
+    var actionTitle: CopyText?
+    var action: (() -> Void)?
+
+    /// Literal copy (localisable); pass `.verbatim(x)` for user data.
+    init(systemImage: String, title: CopyText, message: CopyText? = nil, actionTitle: CopyText? = nil,
+         action: (() -> Void)? = nil) {
+        self.systemImage = systemImage
+        self.title = title
+        self.message = message
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    /// Runtime strings (user data, computed copy), rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(systemImage: String, title: S, message: String? = nil, actionTitle: String? = nil,
+         action: (() -> Void)? = nil) {
+        self.init(systemImage: systemImage, title: .verbatim(String(title)), message: message.verbatimCopy,
+                  actionTitle: actionTitle.verbatimCopy, action: action)
+    }
 
     private let theme = ThemeManager.shared
 
@@ -19,19 +37,19 @@ struct OmegaEmptyState: View {
                     .foregroundStyle(theme.accentColor)
             }
             .accessibilityHidden(true)
-            Text(title)
+            title.text
                 .font(OmegaTheme.headingFont)
                 .foregroundStyle(theme.titleTextColor)
                 .multilineTextAlignment(.center)
             if let message {
-                Text(message)
+                message.text
                     .font(OmegaTheme.bodyFont)
                     .foregroundStyle(theme.secondaryTextColor)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: OmegaTheme.scaled(320))
             }
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
+                Button(action: action) { actionTitle.text }
                     .buttonStyle(.borderedProminent)
                     .tint(theme.accentColor)
             }

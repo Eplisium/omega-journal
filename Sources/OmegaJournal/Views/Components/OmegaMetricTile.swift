@@ -16,12 +16,30 @@ struct OmegaMetricTile: View {
     /// Hero tile height (base points): value + label + one detail line.
     static let heroMinHeight: CGFloat = 78
 
+    /// Data (a count, a mood, a word total): always verbatim.
     let value: String
-    let label: String
-    var detail: String? = nil
+    let label: CopyText
+    /// Computed detail line (also the tooltip): verbatim.
+    var detail: String?
     let icon: String
     let tint: Color
     var size: Size = .hero
+
+    /// Literal label (localisable).
+    init(value: String, label: CopyText, detail: String? = nil, icon: String, tint: Color, size: Size = .hero) {
+        self.value = value
+        self.label = label
+        self.detail = detail
+        self.icon = icon
+        self.tint = tint
+        self.size = size
+    }
+
+    /// Runtime label, rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(value: String, label: S, detail: String? = nil, icon: String, tint: Color, size: Size = .hero) {
+        self.init(value: value, label: .verbatim(String(label)), detail: detail, icon: icon, tint: tint, size: size)
+    }
 
     private let theme = ThemeManager.shared
 
@@ -44,7 +62,7 @@ struct OmegaMetricTile: View {
                     .font(OmegaTheme.font(.heading, .bold, design: .rounded))
                     .foregroundStyle(theme.titleTextColor)
                     .lineLimit(1)
-                Text(label)
+                label.text
                     .font(OmegaTheme.font(.meta, .semibold))
                     .foregroundStyle(theme.bodyTextColor)
                     .lineLimit(1)
@@ -80,7 +98,7 @@ struct OmegaMetricTile: View {
                     .font(OmegaTheme.font(.bodyLarge, .bold, design: .rounded))
                     .foregroundStyle(theme.titleTextColor)
                     .lineLimit(1)
-                Text(label)
+                label.text
                     .font(OmegaTheme.font(.meta))
                     .foregroundStyle(theme.secondaryTextColor)
             }

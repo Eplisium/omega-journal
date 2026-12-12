@@ -6,7 +6,7 @@ import OmegaJournalCore
 
 extension SettingsView {
     func protectionCard(_ card: SettingsCardID) -> some View {
-        SettingsCard(title: card.title, icon: card.icon) {
+        SettingsCard(title: .verbatim(card.title), icon: card.icon) {
             SettingsRow(
                 title: "Encrypted on disk",
                 subtitle: "Entry text, attachments, and automatic backups (AES-256-GCM; the key lives in your Keychain)."
@@ -21,7 +21,7 @@ extension SettingsView {
 
     func hiddenEntriesCard(_ card: SettingsCardID) -> some View {
         SettingsCard(
-            title: card.title,
+            title: .verbatim(card.title),
             icon: card.icon,
             footnote: "Hidden entries are masked everywhere in the app and need Touch ID or your password to reveal."
         ) {

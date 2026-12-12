@@ -10,11 +10,29 @@ struct OmegaSectionHeader<Trailing: View>: View {
         case standard, serif
     }
 
-    let title: String
-    var subtitle: String? = nil
-    var systemImage: String? = nil
+    let title: CopyText
+    var subtitle: CopyText?
+    var systemImage: String?
     var style: Style = .standard
     @ViewBuilder var trailing: () -> Trailing
+
+    /// Literal copy (localisable); pass `.verbatim(x)` for user data.
+    init(title: CopyText, subtitle: CopyText? = nil, systemImage: String? = nil, style: Style = .standard,
+         @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.title = title
+        self.subtitle = subtitle
+        self.systemImage = systemImage
+        self.style = style
+        self.trailing = trailing
+    }
+
+    /// Runtime strings (user data, computed copy), rendered verbatim.
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, subtitle: String? = nil, systemImage: String? = nil, style: Style = .standard,
+         @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.init(title: .verbatim(String(title)), subtitle: subtitle.verbatimCopy, systemImage: systemImage, style: style,
+                  trailing: trailing)
+    }
 
     private let theme = ThemeManager.shared
 
@@ -39,12 +57,12 @@ struct OmegaSectionHeader<Trailing: View>: View {
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: style == .serif ? 3 : 2) {
-            Text(title)
+            title.text
                 .font(style == .serif ? OmegaTheme.font(.heading, .semibold, design: .serif) : OmegaTheme.headingFont)
                 .foregroundStyle(theme.titleTextColor)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
-                Text(subtitle)
+                subtitle.text
                     .font(style == .serif ? OmegaTheme.font(.caption) : OmegaTheme.metaFont)
                     .foregroundStyle(theme.secondaryTextColor)
             }
@@ -53,7 +71,12 @@ struct OmegaSectionHeader<Trailing: View>: View {
 }
 
 extension OmegaSectionHeader where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil, systemImage: String? = nil, style: Style = .standard) {
+    init(title: CopyText, subtitle: CopyText? = nil, systemImage: String? = nil, style: Style = .standard) {
+        self.init(title: title, subtitle: subtitle, systemImage: systemImage, style: style) { EmptyView() }
+    }
+
+    @_disfavoredOverload
+    init<S: StringProtocol>(title: S, subtitle: String? = nil, systemImage: String? = nil, style: Style = .standard) {
         self.init(title: title, subtitle: subtitle, systemImage: systemImage, style: style) { EmptyView() }
     }
 }

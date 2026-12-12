@@ -83,7 +83,7 @@ extension EntryListView {
                 withAnimation(reduceMotion ? nil : .default) { showFilters.toggle() }
             } label: {
                 ListToolbarLabel(icon: "line.3.horizontal.decrease.circle\(vm.filter.isActive ? ".fill" : "")",
-                                     title: vm.filter.activeCount > 0 ? "Filters \(vm.filter.activeCount)" : "Filters",
+                                     title: vm.filter.activeCount > 0 ? "Filters \(String(vm.filter.activeCount))" : "Filters",
                                      labeled: labeled, isActive: vm.filter.isActive || showFilters)
             }
             .buttonStyle(.plain)

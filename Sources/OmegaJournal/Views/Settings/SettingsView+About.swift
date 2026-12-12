@@ -36,7 +36,7 @@ extension SettingsView {
     }
 
     func shortcutsCard(_ card: SettingsCardID) -> some View {
-        SettingsCard(title: card.title, icon: card.icon) {
+        SettingsCard(title: .verbatim(card.title), icon: card.icon) {
             LazyVGrid(
                 columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
                 spacing: 6
@@ -49,7 +49,7 @@ extension SettingsView {
     }
 
     func updatesCard(_ card: SettingsCardID) -> some View {
-        SettingsCard(title: card.title, icon: card.icon) {
+        SettingsCard(title: .verbatim(card.title), icon: card.icon) {
             UpdateSettingsRow()
         }
     }
