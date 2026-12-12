@@ -15,14 +15,10 @@ import Testing
 @Suite("Autosave flush and export round-trip", .serialized, .lockState)
 @MainActor
 struct AutosaveFlushAndRoundTripTests {
-    private static func makeIsolatedDatabase() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @MainActor
     @Test("pending autosave cannot revert pin, archive, or hide")
     func pendingAutosaveCannotRevertImmediateMutations() async throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
 
         // Same shape as the trash-resurrection test: schedule the 700 ms
@@ -59,7 +55,6 @@ struct AutosaveFlushAndRoundTripTests {
     @MainActor
     @Test("stopEditing persists the pending autosave synchronously")
     func stopEditingPersistsPendingAutosave() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Flush on done", body: "")
         vm.startEditing(entry)
@@ -79,7 +74,6 @@ struct AutosaveFlushAndRoundTripTests {
     @MainActor
     @Test("stopEditing discards a never-filled draft")
     func stopEditingDiscardsEmptyDraft() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let blank = vm.createEntry(title: "", body: "")
         vm.startEditing(blank)
@@ -91,7 +85,6 @@ struct AutosaveFlushAndRoundTripTests {
     @MainActor
     @Test("hidden state survives the JSON export/import round-trip")
     func hiddenStateSurvivesExportImportRoundTrip() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         _ = vm.createEntry(title: "Visible entry", body: "x")
         let secret = vm.createEntry(title: "Secret entry", body: "shh")
@@ -147,7 +140,6 @@ struct AutosaveFlushAndRoundTripTests {
     @MainActor
     @Test("old v2 backups without isHidden import as visible entries")
     func oldFormatBackupsImportAsVisible() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
 
         let oldJSON = """
@@ -172,7 +164,6 @@ struct AutosaveFlushAndRoundTripTests {
     @MainActor
     @Test("renaming a tag to its own name is a no-op")
     func renamingTagToItselfIsNoOp() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Tag noop", body: "x", tags: ["solo"])
 

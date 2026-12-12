@@ -20,7 +20,6 @@ struct EncryptionAtRestTests {
 
     private static func makeIsolatedDatabase() throws -> DatabaseManager {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        TestSharedEnvironment.pin()
         return DatabaseManager.shared
     }
 

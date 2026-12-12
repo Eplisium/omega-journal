@@ -10,9 +10,6 @@ import OmegaJournalShared
 @Suite("Intents command routing", .serialized)
 @MainActor
 struct IntentsCommandRoutingTests {
-    private static func makeIsolatedDatabase() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @Test("commands queue until drained, then the inbox is empty")
     func inboxQueues() {
@@ -39,7 +36,6 @@ struct IntentsCommandRoutingTests {
 
     @Test("navigation commands select the sidebar item")
     func navigation() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         var selection: SidebarItem? = .all
         AppCommandHandling.perform(.showToday, vm: vm, selection: &selection)
@@ -50,7 +46,6 @@ struct IntentsCommandRoutingTests {
 
     @Test("new entry command creates an entry with title, text and mood")
     func newEntry() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         var selection: SidebarItem? = .today
         let before = Set(vm.entries.map(\.id))
@@ -162,7 +157,6 @@ struct WidgetSnapshotPublisherTests {
     func dedupes() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-pub-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
-        TestSharedEnvironment.pin()
         let vm = JournalViewModel()
         let publisher = WidgetSnapshotPublisher()
         publisher.storeOverride = WidgetSnapshotStore(directory: dir)

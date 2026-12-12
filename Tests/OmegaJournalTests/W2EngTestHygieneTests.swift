@@ -6,36 +6,6 @@ import Testing
 @Suite("Test helpers: shared environment, waits and clock")
 @MainActor
 struct W2EngTestHygieneTests {
-    @Test("the shared temp folder is fixed per user and checkout, so runs stop leaking one each")
-    func sharedDirectoryIsStable() {
-        let a = TestSharedEnvironment.directoryName(checkout: "/src/one/Tests/T/TestSharedEnvironment.swift", uid: 501)
-        let b = TestSharedEnvironment.directoryName(checkout: "/src/one/Tests/T/TestSharedEnvironment.swift", uid: 501)
-        let otherCheckout = TestSharedEnvironment.directoryName(checkout: "/src/two/Tests/T/TestSharedEnvironment.swift", uid: 501)
-        let otherUser = TestSharedEnvironment.directoryName(checkout: "/src/one/Tests/T/TestSharedEnvironment.swift", uid: 502)
-        #expect(a == b)
-        #expect(a != otherCheckout)
-        #expect(a != otherUser)
-        #expect(a.hasPrefix("oj-tests-shared-501-"))
-        #expect(!a.contains("-", after: "oj-tests-shared-501-"), "no UUID part")
-        let root = TestSharedEnvironment.root
-        #expect(root.lastPathComponent == "run-\(getpid())")
-        #expect(root.deletingLastPathComponent().lastPathComponent == TestSharedEnvironment.directoryName())
-    }
-
-    @Test("finished runs' folders are removed; live runs' folders are kept")
-    func staleRunsRemoved() throws {
-        let fm = FileManager.default
-        let parent = fm.temporaryDirectory.appendingPathComponent("oj-w2eng-stale-\(UUID().uuidString)", isDirectory: true)
-        defer { try? fm.removeItem(at: parent) }
-        for name in ["run-111", "run-222", "run-\(getpid())", "oj-tests-shared-old", "run-abc"] {
-            try fm.createDirectory(at: parent.appendingPathComponent(name), withIntermediateDirectories: true)
-        }
-        TestSharedEnvironment.removeStaleRuns(in: parent) { $0 == 222 }
-        let left = Set(try fm.contentsOfDirectory(atPath: parent.path))
-        #expect(left == ["run-222", "run-\(getpid())"])
-        #expect(TestSharedEnvironment.processIsAlive(getpid()))
-    }
-
     @Test("legacy per-run UUID folders are swept once they are a day old")
     func legacyRootsSwept() throws {
         let fm = FileManager.default
@@ -43,13 +13,16 @@ struct W2EngTestHygieneTests {
         defer { try? fm.removeItem(at: temp) }
         let old = "oj-tests-shared-\(UUID().uuidString)"
         let young = "oj-tests-shared-\(UUID().uuidString)"
-        for name in [old, young, "oj-tests-shared-501-abc", "unrelated"] {
+        for name in [old, young, "oj-tests-shared-501-abc", "unrelated",
+                     "oj-test-runner-unpinned-501/run-999999", "oj-test-runner-unpinned-502/run-\(getpid())"] {
             try fm.createDirectory(at: temp.appendingPathComponent(name), withIntermediateDirectories: true)
         }
         let now = Date()
         try fm.setAttributes([.modificationDate: now.addingTimeInterval(-2 * 86_400)], ofItemAtPath: temp.appendingPathComponent(old).path)
         TestSharedEnvironment.removeLegacyRoots(in: temp, now: now)
-        #expect(Set(try fm.contentsOfDirectory(atPath: temp.path)) == [young, "oj-tests-shared-501-abc", "unrelated"])
+        // The old unpinned parent goes once its last run is finished; a live run keeps it.
+        #expect(Set(try fm.contentsOfDirectory(atPath: temp.path))
+                == [young, "oj-tests-shared-501-abc", "unrelated", "oj-test-runner-unpinned-502"])
     }
 
     @Test("TestWait.until returns as soon as the condition holds, and false on timeout")
@@ -86,12 +59,5 @@ struct W2EngTestHygieneTests {
         // Far from midnight: returns without sleeping (a sleep here would be 12 h).
         await TestClock.awayFromMidnight(calendar: cal, now: { noon })
         TestClock.holdAwayFromMidnight(calendar: cal, now: { noon })
-    }
-}
-
-private extension String {
-    func contains(_ character: Character, after prefix: String) -> Bool {
-        guard hasPrefix(prefix) else { return false }
-        return dropFirst(prefix.count).contains(character)
     }
 }

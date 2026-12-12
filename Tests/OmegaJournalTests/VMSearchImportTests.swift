@@ -6,9 +6,6 @@ import Testing
 @Suite("VM search, import, undo", .serialized, .lockState)
 @MainActor
 struct VMSearchImportTests {
-    private static func isolate() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @MainActor
     private func cleanup(_ vm: JournalViewModel, titles: Set<String>? = nil) {
@@ -24,7 +21,6 @@ struct VMSearchImportTests {
     @MainActor
     @Test("search finds body-only match even when another entry matches title")
     func bodyAndTitleUnion() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let a = vm.createEntry(title: "VM Garden plans", body: "tomatoes")
         let b = vm.createEntry(title: "VM Monday", body: "I visited the garden today")
@@ -50,7 +46,6 @@ struct VMSearchImportTests {
     @MainActor
     @Test("importJSON never overwrites a trashed entry")
     func importDoesNotOverwriteTrashed() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let e = vm.createEntry(title: "VM Keep me", body: "original")
         vm.stopEditing()
@@ -69,7 +64,6 @@ struct VMSearchImportTests {
     @MainActor
     @Test("markdown import reports unreadable files and skips duplicates")
     func markdownReport() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("md-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -89,7 +83,6 @@ struct VMSearchImportTests {
     @MainActor
     @Test("sort order and filter persist across view models")
     func persistedViewState() throws {
-        try Self.isolate()
         // A private journal shared by both models: the shared test database
         // never keeps a title sort or a favorites-only filter for later suites.
         let (root, db) = DataSafetyTests.makeDB()
@@ -105,7 +98,6 @@ struct VMSearchImportTests {
     @MainActor
     @Test("undo history is bounded and undo message is honest")
     func undoBounded() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         for i in 0..<(JournalViewModel.maxUndoDepth + 10) {
             let e = vm.createEntry(title: "VM t\(i)", body: "b")

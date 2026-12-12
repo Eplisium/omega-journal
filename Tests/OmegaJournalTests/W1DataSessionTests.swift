@@ -13,7 +13,6 @@ import OmegaJournalCore
 @Suite("W1Data session changes: re-derive only what is stale", .serialized, .lockState)
 @MainActor
 struct W1DataSessionTests {
-    init() { TestSharedEnvironment.pin() }
 
     private func makeVM() -> (URL, JournalViewModel) {
         let (root, db) = DataSafetyTests.makeDB()

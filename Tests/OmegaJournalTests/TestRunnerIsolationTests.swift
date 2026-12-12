@@ -51,27 +51,46 @@ struct TestRunnerIsolationTests {
             isTestRunner: false, environment: [:], fallbackDirectory: fallback) == nil)
     }
 
-    @Test("the throwaway folder belongs to one process")
+    @Test("the throwaway folder belongs to one process, under a parent fixed per user and checkout")
     func fallbackIsPerProcess() {
         let tmp = URL(fileURLWithPath: "/tmp/x", isDirectory: true)
-        let a = TestRunnerIsolation.fallbackDirectory(temporaryDirectory: tmp, uid: 501, pid: 10)
-        let b = TestRunnerIsolation.fallbackDirectory(temporaryDirectory: tmp, uid: 501, pid: 11)
-        #expect(a.path == "/tmp/x/oj-test-runner-unpinned-501/run-10")
+        let a = TestRunnerIsolation.fallbackDirectory(temporaryDirectory: tmp, uid: 501, pid: 10, checkout: "/src/one/.build/debug")
+        let b = TestRunnerIsolation.fallbackDirectory(temporaryDirectory: tmp, uid: 501, pid: 11, checkout: "/src/one/.build/debug")
+        let parent = TestRunnerIsolation.parentDirectoryName(checkout: "/src/one/.build/debug", uid: 501)
+        #expect(a.path == "/tmp/x/\(parent)/run-10")
         #expect(a != b)
+        #expect(a.deletingLastPathComponent() == b.deletingLastPathComponent())
         #expect(!a.path.contains("Application Support"))
+
+        #expect(parent == TestRunnerIsolation.parentDirectoryName(checkout: "/src/one/.build/debug", uid: 501))
+        #expect(parent != TestRunnerIsolation.parentDirectoryName(checkout: "/src/two/.build/debug", uid: 501))
+        #expect(parent != TestRunnerIsolation.parentDirectoryName(checkout: "/src/one/.build/debug", uid: 502))
+        #expect(parent.hasPrefix("oj-tests-shared-501-"))
+        #expect(!parent.dropFirst("oj-tests-shared-501-".count).contains("-"), "no UUID part")
     }
 
-    @Test("folders of finished runs are removed, live runs are kept")
+    @Test("folders of finished runs are removed, live runs and this run are kept")
     func staleRunsAreRemoved() throws {
         let fm = FileManager.default
         let parent = fm.temporaryDirectory.appendingPathComponent("oj-isolation-\(UUID().uuidString)", isDirectory: true)
         defer { try? fm.removeItem(at: parent) }
-        for name in ["run-11", "run-22", "notes"] {
+        for name in ["run-11", "run-22", "run-33", "run-abc", "notes"] {
             try fm.createDirectory(at: parent.appendingPathComponent(name), withIntermediateDirectories: true)
         }
-        TestRunnerIsolation.removeStaleRuns(in: parent, isAlive: { $0 == 22 })
+        TestRunnerIsolation.removeStaleRuns(in: parent, currentPID: 33, isAlive: { $0 == 22 })
         let left = try fm.contentsOfDirectory(atPath: parent.path).sorted()
-        #expect(left == ["notes", "run-22"])
+        #expect(left == ["run-22", "run-33"])
+        #expect(TestRunnerIsolation.processIsAlive(getpid()))
+    }
+
+    @Test("the shared test root is the isolation guard's folder")
+    func sharedRootIsTheGuardFolder() {
+        let root = TestSharedEnvironment.root
+        #expect(root == TestRunnerIsolation.fallbackDirectory())
+        #expect(root.lastPathComponent == "run-\(getpid())")
+        #expect(root.deletingLastPathComponent().lastPathComponent.hasPrefix("oj-tests-shared-\(getuid())-"))
+        let chosen = ProcessInfo.processInfo.environment[MASDataJournalLocation.testDatabaseEnvKey] ?? ""
+        #expect(chosen.hasPrefix(root.path), "the .shared journal lives under the run root")
     }
 
     @Test("this test process resolves to a test journal whoever asks first")

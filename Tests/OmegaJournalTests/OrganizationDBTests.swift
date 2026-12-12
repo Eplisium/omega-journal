@@ -7,9 +7,6 @@ import OmegaJournalCore
 @Suite("Organization: journals, tag colors, masking", .serialized, .lockState)
 @MainActor
 struct OrganizationDBTests {
-    private static func isolate() throws {
-        TestSharedEnvironment.pin()
-    }
 
     /// The DB is the process-wide singleton shared with other suites: remove only what these tests created.
     @MainActor private func cleanup(_ vm: JournalViewModel) {
@@ -34,7 +31,6 @@ struct OrganizationDBTests {
     @MainActor
     @Test("default journal exists and new entries land in it")
     func defaultJournal() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         cleanup(vm); defer { cleanup(vm) }
         #expect(vm.db.fetchJournals().contains { $0.id == JournalDefaults.defaultJournalId })
@@ -45,7 +41,6 @@ struct OrganizationDBTests {
     @MainActor
     @Test("journal filter scopes entries, counts, tags and search; delete moves entries")
     func journalScoping() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         cleanup(vm); defer { cleanup(vm) }
         let work = try #require(vm.db.createJournal(name: "Work"))
@@ -76,7 +71,6 @@ struct OrganizationDBTests {
     @MainActor
     @Test("journal counts exclude hidden entries while locked")
     func journalCountsMasked() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         cleanup(vm); defer { cleanup(vm) }
         let id = JournalDefaults.defaultJournalId
@@ -91,7 +85,6 @@ struct OrganizationDBTests {
     @MainActor
     @Test("tag colors persist; rename moves subtree and merges")
     func tagManager() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         cleanup(vm); defer { cleanup(vm) }
         _ = make(vm, "ORG a", tags: ["orgp/alpha"])
@@ -110,7 +103,6 @@ struct OrganizationDBTests {
     @MainActor
     @Test("smart folders: counts and lists never include locked hidden entries")
     func smartFolderMasked() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         cleanup(vm); defer { cleanup(vm) }
         _ = make(vm, "ORG v", tags: ["sf"])
@@ -132,7 +124,6 @@ struct OrganizationDBTests {
     @MainActor
     @Test("search surfaces: operator search, snippets, palette hits, graph and backlinks mask hidden")
     func surfacesMasked() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         cleanup(vm); defer { cleanup(vm) }
         _ = make(vm, "ORG Target", body: "target body")
@@ -162,7 +153,6 @@ struct OrganizationDBTests {
     @MainActor
     @Test("export/import round-trips journal and tolerates old files")
     func exportImport() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         cleanup(vm); defer { cleanup(vm) }
         let nb = try #require(vm.db.createJournal(name: "Dreams"))

@@ -82,7 +82,6 @@ struct TagRenameCaseInsensitiveDBTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fixcore-tags-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        TestSharedEnvironment.pin()
         let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("att").path)
         var a = JournalEntry.new(); a.title = "A"; a.tags = ["Work/alpha"]

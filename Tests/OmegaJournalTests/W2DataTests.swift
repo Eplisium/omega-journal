@@ -11,7 +11,6 @@ import OmegaJournalCore
 
 enum W2DataEnv {
     static func tempDB(_ label: String, defers: Bool = false) -> (root: URL, db: DatabaseManager) {
-        MASDataTestEnv.ensureIsolated()
         let root = MASDataTestEnv.tempDir("w2data-\(label)")
         let db = DatabaseManager(databasePath: root.appendingPathComponent("omega_journal.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("attachments").path,
@@ -112,7 +111,6 @@ struct W2DataRetentionTests {
 @Suite("W2Data backups never leave plaintext; restore is safe", .serialized)
 @MainActor
 struct W2DataBackupSafetyTests {
-    init() { TestSharedEnvironment.pin() }
 
     @Test("snapshots go through memory: every file under backups/ is sealed, never a SQLite file")
     func noPlaintextSnapshot() throws {
@@ -203,7 +201,6 @@ struct W2DataBackupSafetyTests {
 @Suite("W2Data portable backups (.ojbackup)", .serialized)
 @MainActor
 struct W2DataPortableBackupTests {
-    init() { TestSharedEnvironment.pin() }
 
     func seeded(_ label: String) throws -> (root: URL, db: DatabaseManager, entry: JournalEntry, attachment: OmegaJournal.Attachment) {
         let (root, db) = W2DataEnv.tempDB(label)
@@ -329,7 +326,6 @@ struct W2DataPortableBackupTests {
 @Suite("W2Data complete archive export and honest import/export", .serialized)
 @MainActor
 struct W2DataArchiveTests {
-    init() { TestSharedEnvironment.pin() }
 
     @Test("v7 archive carries notebooks, templates, check-ins, habits, tag colours and settings; import is idempotent")
     func archiveRoundTrip() throws {
@@ -423,7 +419,6 @@ struct W2DataArchiveTests {
         _ = try #require(a.saveAttachment(entryId: e.id, data: Data("x".utf8), filename: "a.txt"))
         let (data, _) = try ExportManager.fullArchiveData(a.fetchAllEntriesForExport(), db: a)
 
-        MASDataTestEnv.ensureIsolated()
         let rootB = MASDataTestEnv.tempDir("w2data-honest-import-b")
         defer { try? FileManager.default.removeItem(at: rootB) }
         // The attachments "folder" is a plain file, so every attachment write fails.
@@ -459,7 +454,6 @@ struct W2DataArchiveTests {
 @Suite("W2Data deferred maintenance, SQLite tuning, bounded cache", .serialized)
 @MainActor
 struct W2DataMaintenanceTests {
-    init() { TestSharedEnvironment.pin() }
 
     @Test("deferred managers open without housekeeping; runDeferredMaintenance is idempotent and backs up off-main")
     func deferred() async throws {

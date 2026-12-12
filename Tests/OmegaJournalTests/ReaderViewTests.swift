@@ -60,7 +60,6 @@ struct ReaderViewTests {
     @Test("re-rendering the reader neither re-splits the body nor rescans backlinks")
     func rendersReuseWork() async throws {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         // Own database: other suites writing the shared one would (rightly) move the backlink key.
         let (root, db) = DataSafetyTests.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }

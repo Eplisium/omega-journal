@@ -12,7 +12,6 @@ import OmegaJournalCore
 
 enum DataHardeningEnv {
     static func tempDB(_ label: String) -> (root: URL, path: String, db: DatabaseManager) {
-        MASDataTestEnv.ensureIsolated()
         let root = MASDataTestEnv.tempDir("auditfix-data-\(label)")
         let path = root.appendingPathComponent("omega_journal.sqlite3").path
         let db = DatabaseManager(databasePath: path, attachmentsPath: root.appendingPathComponent("attachments").path)
@@ -43,7 +42,6 @@ enum DataHardeningEnv {
 @Suite("Data: FTS plaintext purge (DATA-1)", .serialized)
 @MainActor
 struct DataHardeningFTSTests {
-    init() { MASDataTestEnv.ensureIsolated() }
 
     /// Writes the FTS state a pre-V8 build left behind: the body text was
     /// indexed, then deleted with a plain DELETE (what V8/V9 did).
@@ -193,7 +191,6 @@ struct DataHardeningFTSTests {
 @Suite("Data: writing goals mask hidden and future entries (DATA-2, browse-3)", .serialized, .lockState)
 @MainActor
 struct DataHardeningGoalTests {
-    init() { MASDataTestEnv.ensureIsolated() }
 
     @Test("writing goals do not count locked hidden entries' words")
     func goalsExcludeLockedHidden() throws {
@@ -325,7 +322,6 @@ struct DataHardeningGoalTests {
 @Suite("Data: stored word counts match the editor (DATA-3)", .serialized)
 @MainActor
 struct DataHardeningWordCountTests {
-    init() { MASDataTestEnv.ensureIsolated() }
 
     static func stampedBody(_ rest: String) -> String {
         EntryStampCodec.join(stamp: EntryStamp(location: "New York, NY", weather: "Sunny 21°"), rest: rest)
@@ -375,7 +371,6 @@ struct DataHardeningWordCountTests {
 @Suite("Data: legacy import keeps a pre-import snapshot (DATA-4)", .serialized)
 @MainActor
 struct DataHardeningLegacyImportTests {
-    init() { MASDataTestEnv.ensureIsolated() }
 
     /// Decrypts a sealed backup and returns the ids in `table`.
     static func ids(in table: String, ofSealedBackup url: URL) throws -> Set<String> {
@@ -569,7 +564,6 @@ struct DataHardeningKeyFailureCacheTests {
 @Suite("Data: decrypted copies stay out of the shared temp folder (DATA-7)", .serialized)
 @MainActor
 struct DataHardeningTempFileTests {
-    init() { MASDataTestEnv.ensureIsolated() }
 
     /// Source of a file in this package (`Tests/OmegaJournalTests/x.swift` → `Sources/…`).
     static func packageSource(_ relative: String) throws -> String {

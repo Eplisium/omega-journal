@@ -7,9 +7,6 @@ import OmegaJournalCore
 @Suite("Reflection, import/export, AI gate (VM)", .serialized, .lockState)
 @MainActor
 struct ReflectionImportExportVMTests {
-    private static func isolate() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @MainActor
     private func cleanup(_ vm: JournalViewModel) {
@@ -28,7 +25,6 @@ struct ReflectionImportExportVMTests {
     @MainActor
     @Test("review draft excludes hidden entries and saves once as a visible entry")
     func review() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         var secret = vm.createEntry(title: "P35 Secret", body: "TOPSECRETWORD", tags: ["p35"])
@@ -51,7 +47,6 @@ struct ReflectionImportExportVMTests {
     @MainActor
     @Test("insights helpers stay inside the supplied (privacy-scoped) entries")
     func insightsScope() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         var visible = JournalEntry.new(); visible.title = "P35 a"; visible.mood = .great; visible.tags = ["p35"]
@@ -66,7 +61,6 @@ struct ReflectionImportExportVMTests {
     @MainActor
     @Test("Day One import: tags, dates, favorites, photos attached; re-import is a no-op; never hidden")
     func dayOne() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         let dir = try tempDir()
@@ -91,7 +85,6 @@ struct ReflectionImportExportVMTests {
     @MainActor
     @Test("Obsidian folder import: front matter, nested files, hidden dirs skipped, embeds attached, duplicates skipped")
     func obsidian() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         let dir = try tempDir()
@@ -118,7 +111,6 @@ struct ReflectionImportExportVMTests {
     @MainActor
     @Test("encrypted export imports back with the right passphrase only")
     func encryptedExport() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         let e = vm.createEntry(title: "P35 Vault", body: "vault body", tags: ["p35"])
@@ -138,7 +130,6 @@ struct ReflectionImportExportVMTests {
     @MainActor
     @Test("markdown folder and HTML site exports write expected files with attachments")
     func folderExports() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         var e = vm.createEntry(title: "P35 Export", body: "Body <b>x</b>", tags: ["p35"])

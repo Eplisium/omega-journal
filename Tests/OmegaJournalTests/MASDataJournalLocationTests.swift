@@ -81,7 +81,6 @@ struct MASDataJournalLocationTests {
 
     @Test("this test process resolves to its test database, never a real journal")
     func liveDefaultPathsUseTestOverride() {
-        MASDataTestEnv.ensureIsolated()
         let paths = DatabaseManager.defaultPaths()
         #expect(paths.isTest)
         #expect(!paths.db.contains("Library/Application Support/OmegaJournal"))
@@ -124,9 +123,6 @@ struct MASDataJournalLocationTests {
 /// test mode (ephemeral key, run-wide temp singleton database) even when a
 /// MASData suite is the first thing to run.
 enum MASDataTestEnv {
-    static func ensureIsolated() {
-        TestSharedEnvironment.pin()
-    }
 
     static func tempDir(_ label: String) -> URL {
         let url = FileManager.default.temporaryDirectory

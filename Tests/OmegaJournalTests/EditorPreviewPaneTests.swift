@@ -34,7 +34,6 @@ struct EditorPreviewPaneTests {
     @Test("the preview style is the reader's, minus interactive tasks")
     func previewUsesReaderStyle() {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         let titles: Set<String> = ["alpha"]
         let reader = MarkdownRenderStyle.reader(interactiveTasks: true, resolvedLinkTitles: titles, editorFontSize: 19,
                                                 textFamily: W2EditTextFamily.allCases.last?.rawValue ?? "", legacyFontDesign: "default")
@@ -70,7 +69,6 @@ struct EditorPreviewPaneTests {
     @Test("typing in split view does not re-render the preview per keystroke")
     func previewSkipsKeystrokes() async throws {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Preview", body: "Some words with [[Nowhere]].")
         defer { vm.stopEditing(); vm.flushPendingSave(); vm.editorMode = .write; vm.db.hardDeleteEntry(id: entry.id) }

@@ -205,7 +205,6 @@ struct DataLayerTests {
     // the entries these tests created (titles prefixed "VM DL ").
 
     private func makeVM() -> JournalViewModel {
-        TestSharedEnvironment.pin()
         return JournalViewModel()
     }
 

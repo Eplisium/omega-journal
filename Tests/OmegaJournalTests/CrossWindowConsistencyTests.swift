@@ -12,7 +12,6 @@ import OmegaJournalCore
 @MainActor
 struct CrossWindowConsistencyTests {
     init() {
-        TestSharedEnvironment.pin()
         _ = NSApplication.shared
     }
 

@@ -60,7 +60,6 @@ struct InsightsThemePerformanceTests {
 
     @Test("themes read title and body of the most recent entries only")
     func themeTextsAreBounded() throws {
-        TestSharedEnvironment.pin()
         let vm = JournalViewModel()
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         let entries: [JournalEntry] = (0..<(ThemeSnapshot.entryLimit + 5)).map { index in
@@ -109,7 +108,6 @@ struct InsightsThemePerformanceTests {
 
     @Test("the view model keys the cache by the current lock state")
     func cacheKeyFollowsLockState() {
-        TestSharedEnvironment.pin()
         let vm = JournalViewModel()
         let key = vm.themeCacheKey(fingerprint: 42)
         #expect(key.fingerprint == 42)

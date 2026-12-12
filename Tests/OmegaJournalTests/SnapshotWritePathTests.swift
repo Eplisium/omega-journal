@@ -10,7 +10,6 @@ import OmegaJournalCore
 @Suite("Snapshot write path: restore and create with mood", .serialized)
 @MainActor
 struct SnapshotWritePathTests {
-    init() { TestSharedEnvironment.pin() }
 
     static func makeVM() -> (URL, DatabaseManager, JournalViewModel) {
         let (root, db) = DataSafetyTests.makeDB()

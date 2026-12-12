@@ -11,7 +11,6 @@ import OmegaJournalCore
 struct W2EditEditorTests {
     static func makeVM() throws -> (JournalViewModel, URL) {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("oj-w2edit-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

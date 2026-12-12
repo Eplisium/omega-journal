@@ -14,7 +14,6 @@ private func makeIsolatedVM() -> (JournalViewModel, URL) {
     _ = NSApplication.shared
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fix-editor-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    TestSharedEnvironment.pin()
     let db = DatabaseManager(databasePath: dir.appendingPathComponent("db.sqlite3").path,
                              attachmentsPath: dir.appendingPathComponent("att").path)
     return (JournalViewModel(database: db), dir)

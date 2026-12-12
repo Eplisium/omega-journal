@@ -14,7 +14,6 @@ extension DataSafetyTests {
 @MainActor
 struct W1EditorPrivacyTests {
     static func makeDB() -> (root: URL, db: DatabaseManager) {
-        TestSharedEnvironment.pin()
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("oj-w1editor-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

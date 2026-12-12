@@ -15,7 +15,6 @@ import OmegaJournalShared
 private func makeModernVM() -> (JournalViewModel, DatabaseManager) {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-fix-modern-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    TestSharedEnvironment.pin()
     let db = DatabaseManager(databasePath: dir.appendingPathComponent("private.sqlite3").path,
                              attachmentsPath: dir.appendingPathComponent("private-att").path)
     return (JournalViewModel(database: db), db)

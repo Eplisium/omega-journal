@@ -95,7 +95,6 @@ struct MASSandboxDayOneImportTests {
 
     private func makeVM() throws -> (JournalViewModel, URL) {
         let root = try tempDir()
-        TestSharedEnvironment.pin()   // ephemeral key mode: never touch the real Keychain
         let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("att").path)
         return (JournalViewModel(database: db), root)

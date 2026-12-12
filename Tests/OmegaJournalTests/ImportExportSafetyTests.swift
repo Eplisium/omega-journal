@@ -22,14 +22,7 @@ struct ImportExportSafetyTests {
         return url
     }
 
-    /// Env-based isolation for the shared singleton (ephemeral key, no Keychain).
-    static func isolate() {
-        unsetenv("DATABASE_URL")
-        TestSharedEnvironment.pin()
-    }
-
     static func makeDB() -> (root: URL, db: DatabaseManager) {
-        isolate()
         let root = tempRoot()
         let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("attachments").path)
@@ -93,7 +86,6 @@ struct ImportExportSafetyTests {
 
     @Test("JSON import with a ../ attachment filename stays inside attachments")
     func jsonImportTraversal() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         let marker = "afa-evil-\(UUID().uuidString).txt"
@@ -151,7 +143,6 @@ struct ImportExportSafetyTests {
 
     @Test("importRecords refuses attachment paths that resolve outside the import root")
     func importRecordsContainment() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         let parent = Self.tempRoot()
@@ -172,7 +163,6 @@ struct ImportExportSafetyTests {
 
     @Test("full export entries include every notebook, archived and trashed")
     func fullExportAllNotebooks() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         guard let j = vm.db.createJournal(name: "AFA nb \(UUID().uuidString.prefix(6))") else { Issue.record("no journal"); return }
         defer { vm.db.deleteJournal(id: j.id); vm.activeJournalId = nil; cleanup(vm) }
@@ -190,7 +180,6 @@ struct ImportExportSafetyTests {
 
     @Test("reloadAfterRestore refreshes journals, templates and drops a vanished active journal")
     func reloadAfterRestore() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         guard let j = vm.db.createJournal(name: "AFA restored \(UUID().uuidString.prefix(6))") else { Issue.record("no journal"); return }
         let t = EntryTemplate(name: "AFA template", body: "x")
@@ -239,7 +228,6 @@ struct ImportExportSafetyTests {
 
     @Test("exporting then re-importing a markdown folder adds nothing")
     func markdownFolderReimportIdempotent() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         var e = entry("AFA reimport", body: "hello")
@@ -273,7 +261,6 @@ struct ImportExportSafetyTests {
 
     @Test("markdown folder round trip keeps both same-named attachments and inline links")
     func markdownFolderAttachmentsRoundTrip() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         var e = entry("AFA attach rt")
@@ -315,7 +302,6 @@ struct ImportExportSafetyTests {
 
     @Test("encrypted export carries revisions")
     func encryptedExportRevisions() throws {
-        Self.isolate()
         let e = entry("AFA ojenc", body: "now")
         let rev = ExportManager.JSONRevision(createdAt: Date(timeIntervalSince1970: 1_600_000_000), title: "old", body: "then", isAuto: false)
         let url = Self.tempRoot().appendingPathComponent("x.ojenc")
@@ -360,7 +346,6 @@ struct ImportExportSafetyTests {
 
     @Test("single .md import honors front matter and normalizes CRLF")
     func singleMarkdownFrontMatter() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         let file = Self.tempRoot().appendingPathComponent("note.md")
@@ -378,7 +363,6 @@ struct ImportExportSafetyTests {
 
     @Test("JSON import normalizes CRLF bodies")
     func jsonImportCRLF() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         var e = entry("AFA crlf json", body: "a\r\nb")
@@ -408,7 +392,6 @@ struct ImportExportSafetyTests {
 
     @Test("a failed revision import rolls the JSON import back")
     func revisionFailureRollsBack() throws {
-        Self.isolate()
         let vm = JournalViewModel()
         defer { cleanup(vm) }
         let e = entry("AFA rev fail", body: "x")

@@ -15,7 +15,6 @@ import OmegaJournalCore
 @Suite("Migration fixtures from older schema versions", .serialized)
 @MainActor
 struct W2EngMigrationFixtureTests {
-    init() { TestSharedEnvironment.pin() }
 
     /// Every schema a build left behind on a user's Mac since bodies became
     /// encrypted (V8). Released: V12 (1.0.0–1.1.0) and V14 (1.2.0).

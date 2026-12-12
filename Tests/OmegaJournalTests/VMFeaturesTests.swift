@@ -7,9 +7,6 @@ import OmegaJournalCore
 @Suite("VM backlinks, reviews", .serialized)
 @MainActor
 struct VMFeaturesTests {
-    private static func isolate() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @MainActor
     private func cleanup(_ vm: JournalViewModel) {
@@ -22,7 +19,6 @@ struct VMFeaturesTests {
     @MainActor
     @Test("backlinks(for:) finds linking entries and excludes self")
     func backlinks() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let target = vm.createEntry(title: "VMF Garden", body: "x", tags: ["vmftest"])
         let linker = vm.createEntry(title: "VMF Monday", body: "went to [[vmf garden]]", tags: ["vmftest"])
@@ -36,7 +32,6 @@ struct VMFeaturesTests {
     @MainActor
     @Test("createReviewEntry makes a tagged draft entry")
     func review() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         _ = vm.createEntry(title: "VMF today", body: "hello world", tags: ["vmftest"])
         let r = vm.createReviewEntry(period: .week)

@@ -126,9 +126,6 @@ struct ShellHeaderTextTests {
 struct ShellListHeaderWiringTests {
     final class SelectionBox { var value: SidebarItem? }
 
-    private static func isolate() throws {
-        TestSharedEnvironment.pin()
-    }
 
     /// Filter, search and notebook scope persist in the shared test
     /// database; leave all three as found.
@@ -141,7 +138,6 @@ struct ShellListHeaderWiringTests {
 
     @Test("a notebook-scoped list names the scope in the pill, not again in the subtitle")
     func scopedSubtitle() throws {
-        try Self.isolate()
         _ = NSApplication.shared
         let vm = JournalViewModel()
         reset(vm)
@@ -163,7 +159,6 @@ struct ShellListHeaderWiringTests {
 
     @Test("the workspace pane is built for both kinds of destination")
     func workspacePaneBuilds() throws {
-        try Self.isolate()
         _ = NSApplication.shared
         let vm = JournalViewModel()
         for item: SidebarItem in [.all, .today, .calendar, .trash] {

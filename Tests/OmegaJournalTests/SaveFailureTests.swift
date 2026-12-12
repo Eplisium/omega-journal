@@ -34,7 +34,6 @@ struct SaveFailureTests {
     private func makeVM() -> JournalViewModel {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-save-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        TestSharedEnvironment.pin()
         // A private database: this suite holds unsaved entries across a debounce
         // window, which would leak into parallel suites sharing the singleton.
         let db = DatabaseManager(databasePath: dir.appendingPathComponent("private.sqlite3").path,

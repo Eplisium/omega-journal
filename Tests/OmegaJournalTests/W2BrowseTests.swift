@@ -149,7 +149,6 @@ struct W2BrowsePerfTests {
 
     @Test("one list body evaluates the library filter once")
     func displayedOncePerBody() {
-        TestSharedEnvironment.pin()
         _ = NSApplication.shared
         let vm = JournalViewModel()
         let box = SelectionBox(); box.value = .all

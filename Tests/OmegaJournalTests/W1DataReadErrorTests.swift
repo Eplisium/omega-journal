@@ -11,7 +11,6 @@ import OmegaJournalCore
 @Suite("W1Data read errors: never an empty journal", .serialized)
 @MainActor
 struct W1DataReadErrorTests {
-    init() { TestSharedEnvironment.pin() }
 
     static func seed(_ db: DatabaseManager, count: Int) -> [String] {
         var ids: [String] = []

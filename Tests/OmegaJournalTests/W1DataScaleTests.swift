@@ -80,7 +80,6 @@ enum W1DataScaleFixture {
 
     /// Template journal built once per test process; tests get a private copy.
     static let template: URL = {
-        TestSharedEnvironment.pin()
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("oj-w1data-template-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -126,7 +125,6 @@ enum W1DataScaleFixture {
 @Suite("W1Data scale: 10,000 entries stay fast", .serialized)
 @MainActor
 struct W1DataScaleTests {
-    init() { TestSharedEnvironment.pin() }
 
     @Test("the fixture really holds 10k entries across every scope", .timeLimit(.minutes(5)))
     func fixtureShape() {

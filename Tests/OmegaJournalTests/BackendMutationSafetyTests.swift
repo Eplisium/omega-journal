@@ -5,7 +5,6 @@ import Testing
 @Suite("Backend mutation safety", .serialized, .lockState)
 @MainActor
 struct BackendMutationSafetyTests {
-    init() { TestSharedEnvironment.pin() }
 
     @Test("failed immediate actions do not change the displayed entry", arguments: ["pin", "favorite", "mood"])
     func failedImmediateActions(_ action: String) throws {

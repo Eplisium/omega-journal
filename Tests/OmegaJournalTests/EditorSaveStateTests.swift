@@ -6,7 +6,6 @@ import Foundation
 @MainActor
 struct EditorSaveStateTests {
     private func makeVM() -> JournalViewModel {
-        TestSharedEnvironment.pin()
         return JournalViewModel()
     }
 

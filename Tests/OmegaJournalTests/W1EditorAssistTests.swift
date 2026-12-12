@@ -51,7 +51,6 @@ struct W1EditorAssistTests {
     @Test("the setting key and API stay the same, and toggling it notifies open editors")
     func settingNotifies() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-w1editor-ai-\(UUID().uuidString)")
-        TestSharedEnvironment.pin()
         let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("a").path)
         defer { try? FileManager.default.removeItem(at: root) }

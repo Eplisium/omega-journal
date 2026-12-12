@@ -3,84 +3,51 @@ import os
 import Testing
 @testable import OmegaJournal
 
-/// Where `.shared` singletons (DatabaseManager, ThemeManager, JournalCrypto's
-/// test key) point during the test run. The test-mode env vars are process
-/// global: a suite that points them into its own temp dir and then deletes
-/// that dir breaks any suite whose `.shared` happens to open in between
-/// (seen as a filtered parallel run failing in another suite). This directory
-/// lives for the whole run and is never deleted mid-run.
+/// The run-wide throwaway journal root. `TestRunnerIsolation` (app target) is
+/// the single source of truth: inside a test runner, the first thing that
+/// resolves the journal location or the key (`DatabaseManager.defaultPaths()`,
+/// `JournalCrypto.key()`, `fetchExistingAppKey()`) points the test-mode env vars
+/// at `<tmp>/oj-tests-shared-<uid>-<checkout hash>/run-<pid>`, so `.shared`
+/// singletons never reach the real journal or the real Keychain, whichever
+/// suite asks first. No suite needs to "pin" anything any more.
 ///
-/// Every suite calls `pin()` before it builds anything that may reach a
-/// `.shared` singleton. A suite that needs a journal of its own (asserts on
-/// empty lists, counts, settings) builds a private
-/// `DatabaseManager(databasePath:attachmentsPath:)` and passes it to
-/// `JournalViewModel(database:)`; it may delete that directory afterwards.
-///
-/// Layout: `<tmp>/oj-tests-shared-<uid>-<hash of this checkout>/run-<pid>`. The
-/// parent is fixed per user and per checkout (git worktrees don't share it), and
-/// each run removes the `run-*` folders of test processes that are no longer
-/// alive, so runs stop leaving one `oj-tests-shared-<UUID>` folder behind each,
-/// while two runs at the same time (two `swift test --filter` in one checkout)
-/// still never share or delete each other's journal.
-enum TestSharedEnvironment {
+/// A test that needs a journal of its own (asserts on empty lists, counts,
+/// settings) uses `TestJournal` / `withTestJournal` (Support/TestJournal.swift),
+/// whose folders live under `root/private/`, so the stale-run sweep removes
+/// them even after a crash.
+nonisolated enum TestSharedEnvironment {
     static let root: URL = {
-        let fm = FileManager.default
-        let parent = fm.temporaryDirectory.appendingPathComponent(directoryName(), isDirectory: true)
-        try? fm.createDirectory(at: parent, withIntermediateDirectories: true)
-        removeStaleRuns(in: parent)
-        removeLegacyRoots(in: fm.temporaryDirectory)
-        let root = parent.appendingPathComponent("run-\(getpid())", isDirectory: true)
-        // A recycled pid's journal, key-less ciphertext and settings must not leak in.
-        try? fm.removeItem(at: root)
-        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+        TestRunnerIsolation.ensure()
+        removeLegacyRoots(in: FileManager.default.temporaryDirectory)
+        let root = TestRunnerIsolation.fallbackDirectory()
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }()
 
-    /// Deletes `run-<pid>` folders whose process is gone (and anything else
-    /// that isn't a live run's folder).
-    static func removeStaleRuns(in parent: URL, isAlive: (pid_t) -> Bool = processIsAlive) {
-        let fm = FileManager.default
-        guard let names = try? fm.contentsOfDirectory(atPath: parent.path) else { return }
-        for name in names {
-            if name.hasPrefix("run-"), let pid = pid_t(name.dropFirst(4)), pid != getpid(), isAlive(pid) { continue }
-            if name == "run-\(getpid())" { continue }
-            try? fm.removeItem(at: parent.appendingPathComponent(name))
-        }
-    }
+    /// Kept for source compatibility: the isolation guard already runs on the
+    /// first journal/key lookup. Calling it is harmless and creates `root`.
+    static func pin() { _ = root }
 
-    /// Older test runs left one `oj-tests-shared-<UUID>` folder each. Folders
-    /// untouched for a day are removed (a younger one may belong to a run of
-    /// older code that is still going in another checkout).
+    /// Older layouts: one `oj-tests-shared-<UUID>` folder per run (removed once
+    /// a day old; a younger one may belong to a run of older code that is
+    /// still going in another checkout), and `oj-test-runner-unpinned-<uid>`
+    /// (finished runs removed).
     static func removeLegacyRoots(in temp: URL, olderThan age: TimeInterval = 86_400, now: Date = Date()) {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: temp.path) else { return }
-        for name in names where name.hasPrefix("oj-tests-shared-") {
+        for name in names {
+            let url = temp.appendingPathComponent(name)
+            if name.hasPrefix("oj-test-runner-unpinned-") {
+                TestRunnerIsolation.removeStaleRuns(in: url)
+                rmdir(url.path)   // only succeeds once no live run is left
+                continue
+            }
+            guard name.hasPrefix("oj-tests-shared-") else { continue }
             let suffix = name.dropFirst("oj-tests-shared-".count)
             guard UUID(uuidString: String(suffix)) != nil else { continue }
-            let url = temp.appendingPathComponent(name)
             let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? now
             if now.timeIntervalSince(modified) >= age { try? fm.removeItem(at: url) }
         }
-    }
-
-    nonisolated static func processIsAlive(_ pid: pid_t) -> Bool {
-        kill(pid, 0) == 0 || errno == EPERM
-    }
-
-    /// `oj-tests-shared-<uid>-<FNV-1a of this checkout's path>`: stable across runs.
-    static func directoryName(checkout: String = #filePath, uid: uid_t = getuid()) -> String {
-        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
-        for byte in URL(fileURLWithPath: checkout).deletingLastPathComponent().path.utf8 {
-            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
-        }
-        return "oj-tests-shared-\(uid)-\(String(hash, radix: 16))"
-    }
-
-    /// Points the test-mode env vars at the run-wide directory (keeps every
-    /// `.shared` singleton off the real journal and real Keychain).
-    static func pin() {
-        setenv("OMEGA_JOURNAL_TEST_DATABASE_PATH", root.appendingPathComponent("shared.sqlite3").path, 1)
-        setenv("OMEGA_JOURNAL_TEST_ATTACHMENTS_PATH", root.appendingPathComponent("shared-att", isDirectory: true).path, 1)
     }
 }
 

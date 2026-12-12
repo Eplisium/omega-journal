@@ -17,7 +17,6 @@ struct ObservationMigrationTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         // Not into `root`: it is deleted after each test, and a `.shared`
         // opened by another suite in between would point at a deleted file.
-        TestSharedEnvironment.pin()
         let db = DatabaseManager(databasePath: root.appendingPathComponent("private.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("private-att", isDirectory: true).path)
         return (JournalViewModel(database: db), root)

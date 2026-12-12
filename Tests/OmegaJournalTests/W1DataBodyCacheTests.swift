@@ -9,7 +9,6 @@ import OmegaJournalCore
 @Suite("W1Data body cache: same answers, fewer decrypts", .serialized)
 @MainActor
 struct W1DataBodyCacheTests {
-    init() { TestSharedEnvironment.pin() }
 
     private func entry(_ title: String, _ body: String) -> JournalEntry {
         var e = JournalEntry.new()

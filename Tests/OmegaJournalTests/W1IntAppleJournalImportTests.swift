@@ -13,7 +13,6 @@ struct W1IntAppleJournalImportTests {
     }
 
     private func makeVM(_ root: URL) -> JournalViewModel {
-        TestSharedEnvironment.pin()
         let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("att").path)
         return JournalViewModel(database: db)

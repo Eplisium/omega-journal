@@ -10,14 +10,10 @@ import Testing
 @Suite("Tag storage reconciliation", .serialized)
 @MainActor
 struct TagStorageReconciliationTests {
-    private static func makeIsolatedDatabase() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @MainActor
     @Test("reconciliation restores junction rows lost to silent write failures")
     func restoresMissingJunctionRows() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Drift entry", body: "x", tags: ["alpha", "beta"])
 
@@ -55,7 +51,6 @@ struct TagStorageReconciliationTests {
     @MainActor
     @Test("reconciliation unions junction-only tags back into the text column")
     func restoresMissingTextColumnTags() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Reverse drift entry", body: "x", tags: [])
 

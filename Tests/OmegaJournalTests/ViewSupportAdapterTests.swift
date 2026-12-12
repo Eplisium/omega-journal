@@ -13,7 +13,6 @@ import OmegaJournalCore
 struct ViewSupportAdapterTests {
     private func makeVM() -> (JournalViewModel, URL) {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("omega-view-support-\(UUID().uuidString)", isDirectory: true)
         let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,

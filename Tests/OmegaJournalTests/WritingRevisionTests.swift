@@ -160,7 +160,6 @@ struct WritingRevisionTests {
     @MainActor
     @Test("hidden entry revisions are gated while locked; restore keeps the old text as a kept version")
     func hiddenGatingAndRestore() throws {
-        TestSharedEnvironment.pin()
         let vm = JournalViewModel()
         var e = vm.createEntry(title: "H", body: "v1 text")
         defer { vm.db.hardDeleteEntry(id: e.id) }

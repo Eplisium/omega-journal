@@ -15,7 +15,6 @@ import Testing
 struct EditorViewLayoutTests {
     private func makeVM() -> JournalViewModel {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         return JournalViewModel()
     }
 

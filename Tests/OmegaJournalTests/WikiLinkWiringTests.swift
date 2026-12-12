@@ -6,7 +6,6 @@ import Testing
 @MainActor
 struct WikiLinkWiringTests {
     private func makeVM() -> JournalViewModel {
-        TestSharedEnvironment.pin()
         return JournalViewModel()
     }
 

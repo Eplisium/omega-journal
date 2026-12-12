@@ -7,14 +7,10 @@ import Testing
 @Suite("Hidden entry tag participation", .serialized, .lockState)
 @MainActor
 struct HiddenTagParticipationTests {
-    private static func makeIsolatedDatabase() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @MainActor
     @Test("unhidden entries count toward sidebar tag totals")
     func unhiddenEntriesCountTowardTagTotals() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let tag = "unhide-tag-\(UUID().uuidString.prefix(6))"
 

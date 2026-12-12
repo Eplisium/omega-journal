@@ -8,7 +8,6 @@ import OmegaJournalCore
 @Suite("Hidden-entry idle relock")
 struct HiddenEntryRelockTests {
     private func tempDB() -> (DatabaseManager, URL) {
-        TestSharedEnvironment.pin()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-relock-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let db = DatabaseManager(databasePath: root.appendingPathComponent("j.sqlite3").path,

@@ -17,7 +17,6 @@ struct EditorLifecycleTests {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("omega-auditfix-vm-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        TestSharedEnvironment.pin()
         let db = DatabaseManager(databasePath: root.appendingPathComponent("private.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("private-att", isDirectory: true).path)
         // BiometricAuth.shared is process-global: only the two lock tests

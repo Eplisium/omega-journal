@@ -189,9 +189,6 @@ struct ShellRecoveryTests {
 struct ShellListWiringTests {
     final class SelectionBox { var value: SidebarItem? }
 
-    private static func isolate() throws {
-        TestSharedEnvironment.pin()
-    }
 
     /// The filter is persisted in the shared test database, so every test
     /// starts from and leaves behind an empty filter and search.
@@ -220,7 +217,6 @@ struct ShellListWiringTests {
 
     @Test("Clear all clears the search together with the filters")
     func clearAll() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let box = SelectionBox(); box.value = .all
         let view = makeView(vm, box)
@@ -239,7 +235,6 @@ struct ShellListWiringTests {
 
     @Test("Clear filters keeps the search; Clear search keeps the filters")
     func partialClears() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let box = SelectionBox(); box.value = .all
         let view = makeView(vm, box)
@@ -257,7 +252,6 @@ struct ShellListWiringTests {
 
     @Test("Search all entries widens a narrower collection and keeps the query")
     func searchAllEntries() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let box = SelectionBox(); box.value = .favorites
         let view = makeView(vm, box)
@@ -272,7 +266,6 @@ struct ShellListWiringTests {
 
     @Test("the header title is the destination and the subtitle names search and filters")
     func header() throws {
-        try Self.isolate()
         let vm = JournalViewModel()
         let box = SelectionBox(); box.value = .favorites
         let view = makeView(vm, box)

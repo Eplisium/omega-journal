@@ -27,7 +27,6 @@ struct EditorChromeIsolationTests {
     @Test("typing does not re-evaluate the chrome", arguments: [1100.0, 458.0])
     func typingSkipsChrome(width: Double) throws {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Chrome", body: "Some words already here.")
         defer { vm.stopEditing(); vm.flushPendingSave(); vm.db.hardDeleteEntry(id: entry.id) }
@@ -91,7 +90,6 @@ struct EditorChromeIsolationTests {
 
     @Test("opening an entry without history keeps one manual baseline revision")
     func revisionBaselineOnce() {
-        TestSharedEnvironment.pin()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Baseline", body: "Old words.")
         defer { vm.flushPendingSave(); vm.db.hardDeleteEntry(id: entry.id) }

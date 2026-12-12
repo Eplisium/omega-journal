@@ -138,7 +138,6 @@ nonisolated struct W1DataIndexSearchTests {
 @Suite("W1Data search: off-main typing path and FTS ids", .serialized)
 @MainActor
 struct W1DataSearchVMTests {
-    init() { TestSharedEnvironment.pin() }
 
     @Test("typing path publishes the same results as refreshQuery")
     func backgroundSearchAgrees() async {

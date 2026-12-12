@@ -12,7 +12,6 @@ import OmegaJournalCore
 @MainActor
 struct LinkPoolMaskingTests {
     init() {
-        TestSharedEnvironment.pin()
         BiometricAuth.shared.lock()
     }
 

@@ -9,7 +9,6 @@ import OmegaJournalCore
 @Suite("MAS data: import an existing journal folder", .serialized)
 @MainActor
 struct MASDataLegacyImportTests {
-    init() { MASDataTestEnv.ensureIsolated() }
 
     static let dbName = "omega_journal.sqlite3"
 

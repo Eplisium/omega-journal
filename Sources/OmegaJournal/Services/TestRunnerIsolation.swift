@@ -43,38 +43,68 @@ nonisolated enum TestRunnerIsolation {
         ]
     }
 
-    /// `<tmp>/oj-test-runner-unpinned-<uid>/run-<pid>`: one folder per test
-    /// process, so two runs never share (or delete) each other's journal.
+    /// `<tmp>/oj-tests-shared-<uid>-<checkout hash>/run-<pid>`: the one
+    /// throwaway journal root of a test run (the tests' `TestSharedEnvironment.root`
+    /// is this folder). One folder per test process, so two runs never share
+    /// (or delete) each other's journal; the parent is fixed per user and per
+    /// checkout, so finished runs' folders are swept instead of piling up.
     static func fallbackDirectory(temporaryDirectory: URL = FileManager.default.temporaryDirectory,
-                                  uid: uid_t = getuid(), pid: pid_t = getpid()) -> URL {
+                                  uid: uid_t = getuid(), pid: pid_t = getpid(),
+                                  checkout: String = checkoutIdentity) -> URL {
         temporaryDirectory
-            .appendingPathComponent("oj-test-runner-unpinned-\(uid)", isDirectory: true)
+            .appendingPathComponent(parentDirectoryName(checkout: checkout, uid: uid), isDirectory: true)
             .appendingPathComponent("run-\(pid)", isDirectory: true)
     }
+
+    /// `oj-tests-shared-<uid>-<FNV-1a of checkout>`: stable across runs. Pure.
+    static func parentDirectoryName(checkout: String, uid: uid_t = getuid()) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in checkout.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
+        }
+        return "oj-tests-shared-\(uid)-\(String(hash, radix: 16))"
+    }
+
+    /// The folder holding the loaded test bundle (`.build/<triple>/debug` of
+    /// this checkout), so git worktrees and scratch paths get separate parents.
+    /// Only read inside a test runner; never a source path baked into the app.
+    static var checkoutIdentity: String {
+        Bundle(for: BundleAnchor.self).bundleURL.deletingLastPathComponent().path
+    }
+
+    private nonisolated final class BundleAnchor {}
 
     /// Call before anything resolves the journal location or the key. Does
     /// nothing outside a test runner; inside one it runs once.
     static func ensure() { _ = applied }
 
     private static let applied: Void = {
+        guard isTestRunnerProcess else { return }
         let fallback = fallbackDirectory()
-        guard let override = environmentOverride(isTestRunner: isTestRunnerProcess,
-                                                 environment: ProcessInfo.processInfo.environment,
-                                                 fallbackDirectory: fallback) else { return }
         removeStaleRuns(in: fallback.deletingLastPathComponent())
         // A recycled pid must not inherit an older run's journal.
         try? FileManager.default.removeItem(at: fallback)
         try? FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
+        guard let override = environmentOverride(isTestRunner: true,
+                                                 environment: ProcessInfo.processInfo.environment,
+                                                 fallbackDirectory: fallback) else { return }
         for (key, value) in override { setenv(key, value, 1) }
     }()
 
-    /// Removes `run-<pid>` folders whose process has exited.
-    static func removeStaleRuns(in parent: URL, isAlive: (pid_t) -> Bool = { kill($0, 0) == 0 || errno == EPERM }) {
+    /// Removes everything in `parent` except the folders of live runs
+    /// (`run-<pid>` whose process still exists) and this process's own.
+    static func removeStaleRuns(in parent: URL, currentPID: pid_t = getpid(),
+                                isAlive: (pid_t) -> Bool = processIsAlive) {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: parent.path) else { return }
-        for name in names where name.hasPrefix("run-") {
-            guard let pid = pid_t(name.dropFirst(4)), !isAlive(pid) else { continue }
+        for name in names {
+            if name == "run-\(currentPID)" { continue }
+            if name.hasPrefix("run-"), let pid = pid_t(name.dropFirst(4)), isAlive(pid) { continue }
             try? fm.removeItem(at: parent.appendingPathComponent(name))
         }
+    }
+
+    static func processIsAlive(_ pid: pid_t) -> Bool {
+        kill(pid, 0) == 0 || errno == EPERM
     }
 }

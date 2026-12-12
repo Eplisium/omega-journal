@@ -10,7 +10,6 @@ import OmegaJournalCore
 @Suite("W1Data targeted refresh: same state as a full reload", .serialized, .lockState)
 @MainActor
 struct W1DataTargetedRefreshTests {
-    init() { TestSharedEnvironment.pin() }
 
     struct Snapshot: Equatable {
         var active: [JournalEntry]

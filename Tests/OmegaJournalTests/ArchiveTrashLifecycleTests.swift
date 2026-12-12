@@ -6,17 +6,10 @@ import Testing
 @Suite("Archive and trash lifecycle", .serialized, .lockState)
 @MainActor
 struct ArchiveTrashLifecycleTests {
-    /// Points the process-global env vars at a unique temp database. The
-    /// DatabaseManager singleton binds to whichever path is set the first time
-    /// it is constructed, so tests must clean up anything they create.
-    private static func makeIsolatedDatabase() throws {
-        TestSharedEnvironment.pin()
-    }
 
     @MainActor
     @Test("pending autosave cannot resurrect a trashed entry")
     func pendingAutosaveCannotResurrectTrashedEntry() async throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let entry = vm.createEntry(title: "Autosave race entry", body: "Typed just before trashing.")
 
@@ -38,7 +31,6 @@ struct ArchiveTrashLifecycleTests {
     @MainActor
     @Test("export snapshot includes archived and trashed entries")
     func exportSnapshotIncludesArchivedAndTrashedEntries() throws {
-        try Self.makeIsolatedDatabase()
         let vm = JournalViewModel()
         let active = vm.createEntry(title: "Export active", body: "x")
         let archived = vm.createEntry(title: "Export archived", body: "x")
@@ -60,7 +52,6 @@ struct ArchiveTrashLifecycleTests {
     func bulkStorageOperationsKeepCollectionsSynchronized() throws {
         // Asserts on empty collections, so it needs a journal nobody else writes to:
         // a private database, not the run-wide shared one other suites fill in parallel.
-        TestSharedEnvironment.pin()
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("omega-journal-lifecycle-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }

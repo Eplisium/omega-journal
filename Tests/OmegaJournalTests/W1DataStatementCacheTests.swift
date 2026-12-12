@@ -12,7 +12,6 @@ import OmegaJournalCore
 @Suite("W1Data statement cache", .serialized)
 @MainActor
 struct W1DataStatementCacheTests {
-    init() { TestSharedEnvironment.pin() }
 
     private func entry(_ title: String, tags: [String] = []) -> JournalEntry {
         var e = JournalEntry.new()

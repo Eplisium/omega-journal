@@ -14,7 +14,6 @@ struct ErrorPropagationTests {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("omega-errors-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        TestSharedEnvironment.pin()
         return (root, DatabaseManager.shared)
     }
 
@@ -182,7 +181,6 @@ struct FetchScopesEquivalenceTests {
     @MainActor
     @Test("fetchScopes matches per-scope fetchAllEntries for every lifecycle state")
     func fetchScopesMatchesPerScopeFetches() throws {
-        TestSharedEnvironment.pin()
         let db = DatabaseManager.shared
 
         var active = JournalEntry.new()

@@ -12,7 +12,6 @@ struct AutosavePrivacyLifecycleTests {
     private static func isolate() throws {
         // View structs below touch ThemeManager, which observes NSApp.
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
     }
 
     /// Fresh VM with no pending state; every test removes the rows it made.

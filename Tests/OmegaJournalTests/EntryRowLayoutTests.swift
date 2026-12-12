@@ -88,7 +88,6 @@ struct EntryRowHostedTests {
         _ = NSApplication.shared
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oj-rows-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        TestSharedEnvironment.pin()
         let db = DatabaseManager(databasePath: dir.appendingPathComponent("private.sqlite3").path,
                                  attachmentsPath: dir.appendingPathComponent("private-att").path)
         return JournalViewModel(database: db)

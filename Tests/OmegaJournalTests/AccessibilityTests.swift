@@ -108,7 +108,6 @@ struct AccessibilityCoreTests {
 struct AccessibilityRowTests {
     private func makeVM() throws -> JournalViewModel {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         BiometricAuth.shared.setAuthenticatedForTesting(false)
         return JournalViewModel()
     }

@@ -16,7 +16,6 @@ enum BrowseSupport {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("oj-fix-browse-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        TestSharedEnvironment.pin()
         let db = DatabaseManager(databasePath: root.appendingPathComponent("private.sqlite3").path,
                                  attachmentsPath: root.appendingPathComponent("private-att").path)
         return (JournalViewModel(database: db), root)

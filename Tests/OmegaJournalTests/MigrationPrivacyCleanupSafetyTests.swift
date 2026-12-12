@@ -11,7 +11,6 @@ import Testing
 @Suite("Migration privacy cleanup safety", .serialized)
 @MainActor
 struct MigrationPrivacyCleanupSafetyTests {
-    init() { TestSharedEnvironment.pin() }
 
     // MARK: Helpers
 

@@ -29,7 +29,6 @@ struct AssistPrivacyGateTests {
 
     @Test("hiddenAllowed needs the caller's lock state and the opt-in")
     func explicitUnlock() {
-        TestSharedEnvironment.pin()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("oj-assist-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

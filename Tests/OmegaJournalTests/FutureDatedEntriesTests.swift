@@ -41,7 +41,6 @@ struct FutureDatedEntriesTests {
     /// directly so nothing is persisted and nothing needs cleanup.
     private func makeVM(_ entries: [JournalEntry]) throws -> JournalViewModel {
         _ = NSApplication.shared
-        TestSharedEnvironment.pin()
         BiometricAuth.shared.setAuthenticatedForTesting(false)
         let vm = JournalViewModel()
         vm.saveDebounce?.cancel()
