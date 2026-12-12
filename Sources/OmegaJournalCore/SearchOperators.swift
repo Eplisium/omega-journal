@@ -124,12 +124,11 @@ public struct SearchQuery: Equatable, Sendable {
         let lower = value.lowercased()
         let startToday = calendar.startOfDay(for: now)
         func dayInterval(_ d: Date) -> (Date, Date)? {
-            let s = calendar.startOfDay(for: d)
-            guard let e = calendar.date(byAdding: .day, value: 1, to: s) else { return nil }
-            return (s, e)
+            let interval = DayStep.dayInterval(containing: d, calendar: calendar)
+            return (interval.start, interval.end)
         }
         if lower == "today" { return dayInterval(startToday) }
-        if lower == "yesterday", let y = calendar.date(byAdding: .day, value: -1, to: startToday) { return dayInterval(y) }
+        if lower == "yesterday" { return dayInterval(DayStep.startOfDay(byAdding: -1, to: startToday, calendar: calendar)) }
         let parts = lower.split(separator: "-").map(String.init)
         guard (1...3).contains(parts.count), let year = Int(parts[0]), (1...9999).contains(year) else { return nil }
         var comps = DateComponents(year: year, month: 1, day: 1)
@@ -143,8 +142,9 @@ public struct SearchQuery: Equatable, Sendable {
             comps.day = d; component = .day
         }
         guard let start = calendar.date(from: comps),
-              calendar.dateComponents([.year, .month, .day], from: start).day == comps.day,
-              let end = calendar.date(byAdding: component, value: 1, to: start) else { return nil }
+              calendar.dateComponents([.year, .month, .day], from: start).day == comps.day else { return nil }
+        if component == .day { return dayInterval(start) }
+        guard let end = calendar.date(byAdding: component, value: 1, to: start) else { return nil }
         return (start, end)
     }
 

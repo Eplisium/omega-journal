@@ -268,8 +268,7 @@ public enum OmegaAnalytics {
         calendar: Calendar = .current
     ) -> [AnalyticsRecord] {
         let start = period.startDate(relativeTo: reference, calendar: calendar)
-        let referenceDay = calendar.startOfDay(for: reference)
-        let end = calendar.date(byAdding: .day, value: 1, to: referenceDay) ?? reference
+        let end = DayStep.dayInterval(containing: reference, calendar: calendar).end
         return records.filter { record in
             let isInPeriod = start.map { record.date >= $0 } ?? true
             let isBeforeEnd = record.date < end

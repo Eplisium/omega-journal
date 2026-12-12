@@ -16,28 +16,17 @@ public struct Habit: Identifiable, Equatable, Hashable, Sendable {
 public enum HabitStats {
     /// Consecutive completed days ending today (or yesterday, so an unchecked
     /// today does not zero the streak until the day is over).
+    /// Same walk as the check-in streak (`DayStep.consecutiveDays`).
     public static func currentStreak(doneDays: Set<String>, today: Date, calendar: Calendar = .current) -> Int {
-        var cursor = calendar.startOfDay(for: today)
-        if !doneDays.contains(DayKey.string(from: cursor, calendar: calendar)) {
-            guard let y = calendar.date(byAdding: .day, value: -1, to: cursor) else { return 0 }
-            cursor = y
-        }
-        var n = 0
-        while doneDays.contains(DayKey.string(from: cursor, calendar: calendar)) {
-            n += 1
-            guard let p = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
-            cursor = p
-        }
-        return n
+        DayStep.consecutiveDays(keys: doneDays, today: today, calendar: calendar)
     }
 
     /// Fraction of the last `days` days (ending today) that were completed.
     public static func completionRate(doneDays: Set<String>, days: Int, today: Date, calendar: Calendar = .current) -> Double {
         guard days > 0 else { return 0 }
-        let t = calendar.startOfDay(for: today)
         var done = 0
         for i in 0..<days {
-            guard let d = calendar.date(byAdding: .day, value: -i, to: t) else { continue }
+            let d = DayStep.startOfDay(byAdding: -i, to: today, calendar: calendar)
             if doneDays.contains(DayKey.string(from: d, calendar: calendar)) { done += 1 }
         }
         return Double(done) / Double(days)

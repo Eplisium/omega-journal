@@ -249,21 +249,7 @@ public enum StreakHistory {
     /// Strict consecutive-day streak ending today (or yesterday, when today has
     /// no entry yet). DST-safe: walks noon-anchored days by day key.
     public static func currentLength(days: Set<Date>, today: Date = Date(), calendar: Calendar = .current) -> Int {
-        let g = DayKey.gregorian(matching: calendar)
-        let keys = Set(days.map { DayKey.string(from: $0, calendar: g) })
-        guard !keys.isEmpty,
-              var cursor = g.date(bySettingHour: 12, minute: 0, second: 0, of: g.startOfDay(for: today)) else { return 0 }
-        if !keys.contains(DayKey.string(from: cursor, calendar: g)) {
-            guard let y = g.date(byAdding: .day, value: -1, to: cursor),
-                  keys.contains(DayKey.string(from: y, calendar: g)) else { return 0 }
-            cursor = y
-        }
-        var streak = 0
-        while keys.contains(DayKey.string(from: cursor, calendar: g)) {
-            streak += 1
-            guard let p = g.date(byAdding: .day, value: -1, to: cursor) else { break }
-            cursor = p
-        }
-        return streak
+        DayStep.consecutiveDays(keys: Set(days.map { DayKey.string(from: $0, calendar: calendar) }),
+                                today: today, calendar: calendar)
     }
 }

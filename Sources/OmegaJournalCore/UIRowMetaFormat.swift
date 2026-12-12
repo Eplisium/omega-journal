@@ -18,8 +18,9 @@ public enum UIRowMetaFormat {
     public static func dateText(for date: Date, now: Date = Date(), calendar: Calendar = .current,
                                 locale: Locale = .current, includeTime: Bool = false) -> String {
         var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-        let startOfToday = calendar.startOfDay(for: now)
-        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday.addingTimeInterval(86_400)
+        let today = DayStep.dayInterval(containing: now, calendar: calendar)
+        let startOfToday = today.start
+        let startOfTomorrow = today.end
         let time = date.formatted(style.hour().minute())
 
         if date >= startOfToday && date < startOfTomorrow { return time }

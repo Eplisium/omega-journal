@@ -409,7 +409,7 @@ public enum AppleJournalImport {
 
         // Time of day: a sidecar timestamp on the same local day, else noon
         // (+1 minute per same-day duplicate so two untitled pages stay distinct).
-        let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay.addingTimeInterval(86_400)
+        let endOfDay = DayStep.dayInterval(containing: startOfDay, calendar: calendar).end
         let created = sidecars.compactMap(\.date).filter { $0 >= startOfDay && $0 < endOfDay }.min()
             ?? calendar.date(byAdding: .minute, value: 12 * 60 + (fromName?.index ?? 0), to: startOfDay)
             ?? startOfDay

@@ -115,7 +115,7 @@ public enum WidgetSnapshotBuilder {
         var days: [WidgetSnapshot.Day] = []
         var unit = "day"
         for offset in 0...max(0, daysAhead) {
-            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            let day = DayStep.startOfDay(byAdding: offset, to: today, calendar: calendar)
             // Future-dated entries are planned, not written: a day's streak only
             // sees writing days up to and including that day.
             let past = allDays.filter { $0 <= day }
@@ -254,8 +254,7 @@ public enum WidgetDisplay {
         if timelineDates(for: snapshot, now: now, calendar: calendar).contains(where: { $0 > now }) {
             return .atEnd
         }
-        let today = calendar.startOfDay(for: now)
-        return .after(calendar.date(byAdding: .day, value: 1, to: today) ?? now.addingTimeInterval(86_400))
+        return .after(DayStep.dayInterval(containing: now, calendar: calendar).end)
     }
 
     /// The one-line answer for the "Today's progress" intent. Counts only.
