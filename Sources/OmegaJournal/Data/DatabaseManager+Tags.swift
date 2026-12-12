@@ -23,30 +23,23 @@ extension DatabaseManager {
         beginTransaction()
         defer { endTransaction() }
         // 1. Ensure every entry's tags exist as junction rows, from BOTH stores.
-        var entryRows: [(id: String, legacy: [String], junction: [String])] = []
-        guard let fetchStmt = try? prepare("""
+        func parse(_ raw: String, separator: Character) -> [String] {
+            raw.split(separator: separator, omittingEmptySubsequences: true)
+                .map { String($0).trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        }
+        // A read that fails part-way reconciles nothing (never a partial set).
+        guard let entryRows = query("""
             SELECT e.id, IFNULL(e.tags, ''),
                    IFNULL((SELECT GROUP_CONCAT(t.name, '\u{1F}')
                            FROM entry_tags et JOIN tags t ON t.id = et.tag_id
                            WHERE et.entry_id = e.id), '')
             FROM entries e;
-            """) else { return }
-        defer { sqlite3_finalize(fetchStmt) }
-        while sqlite3_step(fetchStmt) == SQLITE_ROW {
-            let id = String(cString: sqlite3_column_text(fetchStmt, 0))
-            let legacyRaw = String(cString: sqlite3_column_text(fetchStmt, 1))
-            let junctionRaw = String(cString: sqlite3_column_text(fetchStmt, 2))
-            func parse(_ raw: String, separator: Character) -> [String] {
-                raw.split(separator: separator, omittingEmptySubsequences: true)
-                    .map { String($0).trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty }
-            }
-            // The text column is comma-separated; the junction concat uses an
-            // unlikely control character so tag names may contain commas.
-            entryRows.append((id,
-                              parse(legacyRaw, separator: ","),
-                              parse(junctionRaw, separator: "\u{1F}")))
-        }
+            """, context: "reconcileTagStorage", row: { row in
+                // The text column is comma-separated; the junction concat uses an
+                // unlikely control character so tag names may contain commas.
+                (id: row.text(0), legacy: parse(row.text(1), separator: ","), junction: parse(row.text(2), separator: "\u{1F}"))
+            }) else { return }
 
         var changedCount = 0
         for row in entryRows {
@@ -112,7 +105,7 @@ extension DatabaseManager {
             bindText(stmt, index: 1, value: entryId)
             var tags: [String] = []
             forEachRow(stmt, context: "fetchTagsForEntry") {
-                tags.append(String(cString: sqlite3_column_text(stmt, 0)))
+                tags.append(SQLRow(stmt: stmt).text(0))
             }
             return tags
         }
@@ -133,8 +126,8 @@ extension DatabaseManager {
         defer { sqlite3_finalize(stmt) }
         var map: [String: [String]] = [:]
         forEachRow(stmt, context: "allTagsByEntry") {
-            let entryId = String(cString: sqlite3_column_text(stmt, 0))
-            let name = String(cString: sqlite3_column_text(stmt, 1))
+            let entryId = SQLRow(stmt: stmt).text(0)
+            let name = SQLRow(stmt: stmt).text(1)
             map[entryId, default: []].append(name)
         }
         return map
@@ -162,7 +155,7 @@ extension DatabaseManager {
         var results: [(String, Int)] = []
         forEachRow(stmt, context: "tagsWithCounts") {
             results.append((
-                String(cString: sqlite3_column_text(stmt, 0)),
+                SQLRow(stmt: stmt).text(0),
                 Int(sqlite3_column_int(stmt, 1))
             ))
         }

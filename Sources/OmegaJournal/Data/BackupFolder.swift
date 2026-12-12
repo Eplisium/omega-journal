@@ -187,16 +187,11 @@ extension DatabaseManager {
 
     /// `PRAGMA integrity_check` + `foreign_key_check` on the live database. "ok" when healthy.
     func integrityReport() -> (ok: Bool, details: [String]) {
-        var lines: [String] = []
-        if let stmt = try? prepare("PRAGMA integrity_check;") {
-            while sqlite3_step(stmt) == SQLITE_ROW, let c = sqlite3_column_text(stmt, 0) { lines.append(String(cString: c)) }
-            sqlite3_finalize(stmt)
-        } else { lines.append("Could not run the integrity check.") }
+        // A check that can't run (or stops part-way) is never reported as healthy.
+        var lines = query("PRAGMA integrity_check;", context: "integrityReport", recordFailure: false) { $0.optionalText(0) }
+            ?? ["Could not run the integrity check."]
         let healthy = lines == ["ok"]
-        if let stmt = try? prepare("PRAGMA foreign_key_check;") {
-            var violations = 0
-            while sqlite3_step(stmt) == SQLITE_ROW { violations += 1 }
-            sqlite3_finalize(stmt)
+        if let violations = query("PRAGMA foreign_key_check;", context: "integrityReport", recordFailure: false, row: { _ in true })?.count {
             if violations > 0 { lines.append("\(violations) broken reference(s) found.") }
             return (healthy && violations == 0, lines)
         }

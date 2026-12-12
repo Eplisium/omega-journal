@@ -15,17 +15,10 @@ extension DatabaseManager {
     // MARK: - Journals
 
     func fetchJournals() -> [Journal] {
-        guard tableExists("journals"),
-              let stmt = prepareRead("SELECT id, name, color, sort_order FROM journals ORDER BY sort_order, created_at;") else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var out: [Journal] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            out.append(Journal(id: String(cString: sqlite3_column_text(stmt, 0)),
-                               name: String(cString: sqlite3_column_text(stmt, 1)),
-                               colorHex: String(cString: sqlite3_column_text(stmt, 2)),
-                               sortOrder: Int(sqlite3_column_int(stmt, 3))))
-        }
-        return out
+        guard tableExists("journals") else { return [] }
+        return query("SELECT id, name, color, sort_order FROM journals ORDER BY sort_order, created_at;", context: "fetchJournals") { row in
+            Journal(id: row.text(0), name: row.text(1), colorHex: row.text(2), sortOrder: Int(row.int32(3)))
+        } ?? []
     }
 
     @discardableResult
@@ -94,32 +87,24 @@ extension DatabaseManager {
     /// Non-trashed entry counts per journal. While locked (`includeHidden == false`) hidden entries are not counted.
     func journalEntryCounts(includeHidden: Bool) -> [String: Int] {
         let hidden = includeHidden ? "" : " AND is_hidden = 0"
-        guard let stmt = prepareRead("SELECT journal_id, COUNT(*) FROM entries WHERE deleted_at IS NULL\(hidden) GROUP BY journal_id;") else { return [:] }
-        defer { sqlite3_finalize(stmt) }
-        var out: [String: Int] = [:]
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            out[String(cString: sqlite3_column_text(stmt, 0))] = Int(sqlite3_column_int(stmt, 1))
-        }
-        return out
+        let pairs = query("SELECT journal_id, COUNT(*) FROM entries WHERE deleted_at IS NULL\(hidden) GROUP BY journal_id;",
+                          context: "journalEntryCounts") { row in (row.text(0), Int(row.int32(1))) } ?? []
+        return Dictionary(pairs, uniquingKeysWith: { _, last in last })
     }
 
     func journalIdForEntry(_ id: String) -> String? {
-        guard let stmt = prepareRead("SELECT journal_id FROM entries WHERE id = ?;") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: id)
-        return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_text(stmt, 0).map { String(cString: $0) } : nil
+        queryFirst("SELECT journal_id FROM entries WHERE id = ?;", context: "journalIdForEntry",
+                   bind: { self.bindText($0, index: 1, value: id) }) { $0.optionalText(0) } ?? nil
     }
 
     // MARK: - Tag colors
 
     func tagColors() -> [String: String] {
-        guard columnExists("tags", "color"), let stmt = prepareRead("SELECT name, color FROM tags WHERE color IS NOT NULL AND color != '';") else { return [:] }
-        defer { sqlite3_finalize(stmt) }
-        var out: [String: String] = [:]
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            out[String(cString: sqlite3_column_text(stmt, 0))] = String(cString: sqlite3_column_text(stmt, 1))
-        }
-        return out
+        guard columnExists("tags", "color") else { return [:] }
+        let pairs = query("SELECT name, color FROM tags WHERE color IS NOT NULL AND color != '';", context: "tagColors") { row in
+            (row.text(0), row.text(1))
+        } ?? []
+        return Dictionary(pairs, uniquingKeysWith: { _, last in last })
     }
 
     /// `hex == nil` clears the color. A tag that no entry uses has no row, so this is a no-op for it.
@@ -182,11 +167,7 @@ extension DatabaseManager {
     }
 
     func allTagNames() -> [String] {
-        guard let stmt = prepareRead("SELECT name FROM tags;") else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var out: [String] = []
-        while sqlite3_step(stmt) == SQLITE_ROW { out.append(String(cString: sqlite3_column_text(stmt, 0))) }
-        return out
+        query("SELECT name FROM tags;", context: "allTagNames") { $0.optionalText(0) } ?? []
     }
 
     // MARK: - Smart-folder / search support

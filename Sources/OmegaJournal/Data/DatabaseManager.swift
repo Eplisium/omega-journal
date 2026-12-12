@@ -267,6 +267,7 @@ final class DatabaseManager {
         // Another file may be opened here (restore, import): nothing cached
         // from the previous one may be reused.
         clearBodyCache()
+        schemaFacts.removeAll()
         // Statements belong to the connection being replaced.
         finalizeCachedStatements()
         openFailed = false
@@ -354,6 +355,8 @@ final class DatabaseManager {
     /// reopened.
     /// Bounded (least-recently-used, byte budget) — see `W2DataBodyCache`.
     let bodyCache = W2DataBodyCache()
+    /// Cached schema probes (see `SchemaFacts`, DatabaseManager+Query).
+    var schemaFacts = SchemaFacts()
 
     // MARK: - SQL Helpers
 
@@ -361,6 +364,7 @@ final class DatabaseManager {
     /// only need the result when they branch on it.
     @discardableResult
     func exec(_ sql: String) -> Bool {
+        if SchemaFacts.isSchemaChange(sql) { schemaFacts.removeAll() }
         var err: UnsafeMutablePointer<CChar>?
         if sqlite3_exec(db, sql, nil, nil, &err) != SQLITE_OK {
             let msg = err.map { String(cString: $0) } ?? "unknown"
@@ -523,17 +527,12 @@ final class DatabaseManager {
     }
 
     func rawBodyEncForTesting(id: String) -> Data? {
-        guard let stmt = try? prepare("SELECT body_enc FROM entries WHERE id = ?;") else { return nil }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: id)
-        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
-        return blobAt(stmt, index: 0)
+        queryFirst("SELECT body_enc FROM entries WHERE id = ?;", recordFailure: false,
+                   bind: { self.bindText($0, index: 1, value: id) }) { $0.blob(0) } ?? nil
     }
 
     func scalarIntForTesting(_ sql: String) -> Int {
-        guard let stmt = try? prepare(sql) else { return -1 }
-        defer { sqlite3_finalize(stmt) }
-        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : -1
+        scalarInt(sql, recordFailure: false).map(Int.init) ?? -1
     }
 
     func setSchemaVersionForTesting(_ v: Int) { _ = setSchemaVersion(v) }

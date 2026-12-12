@@ -7,16 +7,17 @@ extension DatabaseManager {
     // MARK: - Trash
 
     /// Permanently removes trashed entries older than `trashRetentionDays`.
-    func purgeExpiredTrash() {
+    /// Each entry is its own transaction (one bad row never blocks the rest).
+    /// Returns false when Trash couldn't be read or any delete failed.
+    @discardableResult
+    func purgeExpiredTrash() -> Bool {
         let cutoff = Date().addingTimeInterval(-Double(Self.trashRetentionDays) * 86_400).timeIntervalSince1970
-        guard let stmt = try? prepare("SELECT id FROM entries WHERE deleted_at IS NOT NULL AND deleted_at < ?;") else { return }
-        var ids: [String] = []
-        sqlite3_bind_double(stmt, 1, cutoff)
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            ids.append(String(cString: sqlite3_column_text(stmt, 0)))
-        }
-        sqlite3_finalize(stmt)
-        for id in ids { hardDeleteEntry(id: id) }
+        guard let ids = query("SELECT id FROM entries WHERE deleted_at IS NOT NULL AND deleted_at < ?;", context: "purgeExpiredTrash",
+                              bind: { sqlite3_bind_double($0, 1, cutoff) }, row: { $0.optionalText(0) })
+        else { return false }
+        var ok = true
+        for id in ids where !hardDeleteEntry(id: id) { ok = false }
+        return ok
     }
 
     // MARK: - CRUD (parameterized queries throughout)
@@ -111,12 +112,9 @@ extension DatabaseManager {
         // ("ournal" in "Journal") is never dropped for lacking a body match.
         var ftsIDs = Set<String>()
         if let ftsQuery = sanitizeFTSQuery(search),
-           let stmt = prepareRead("SELECT f.entry_id FROM entries_fts f WHERE entries_fts MATCH ?;") {
-            defer { sqlite3_finalize(stmt) }
-            bindText(stmt, index: 1, value: ftsQuery)
-            while sqlite3_step(stmt) == SQLITE_ROW {
-                ftsIDs.insert(String(cString: sqlite3_column_text(stmt, 0)))
-            }
+           let hits = query("SELECT f.entry_id FROM entries_fts f WHERE entries_fts MATCH ?;", context: "fetchAllEntries(search:)",
+                            bind: { self.bindText($0, index: 1, value: ftsQuery) }, row: { $0.optionalText(0) }) {
+            ftsIDs = Set(hits)
         }
         let allSQL = "SELECT \(Self.entryColumns) FROM entries e WHERE \(scopeSQL) \(orderBy);"
         guard let allStmt = prepareRead(allSQL) else { return [] }
@@ -709,10 +707,10 @@ extension DatabaseManager {
         beginTransaction()
         var changed = 0
         for id in ids {
-            guard let stmt = try? prepare("SELECT title FROM entries WHERE id = ?;") else { flagTransactionFailure(); continue }
-            bindText(stmt, index: 1, value: id)
-            let title: String? = sqlite3_step(stmt) == SQLITE_ROW ? String(cString: sqlite3_column_text(stmt, 0)) : nil
-            sqlite3_finalize(stmt)
+            let readsBefore = readFailureCount
+            let title = queryFirst("SELECT title FROM entries WHERE id = ?;", context: "bulkAddTag",
+                                   bind: { self.bindText($0, index: 1, value: id) }) { $0.text(0) }
+            guard readFailureCount == readsBefore else { flagTransactionFailure(); continue }
             guard let title else { continue }
             var tags = fetchTagsForEntry(id) ?? []
             if tags.contains(where: { $0.caseInsensitiveCompare(trimmed) == .orderedSame }) { continue }
@@ -747,16 +745,19 @@ extension DatabaseManager {
         return endTransaction()
     }
 
-    func emptyTrash() {
+    /// Permanently deletes everything in Trash in one transaction. Returns
+    /// false when Trash couldn't be read (nothing deleted) or the delete
+    /// rolled back.
+    @discardableResult
+    func emptyTrash() -> Bool {
         // Ids only — decrypting every trashed body just to delete it is
         // wasteful and would be blocked by unreadable rows.
-        guard let stmt = try? prepare("SELECT id FROM entries WHERE deleted_at IS NOT NULL;") else { return }
-        var ids: [String] = []
-        while sqlite3_step(stmt) == SQLITE_ROW { ids.append(String(cString: sqlite3_column_text(stmt, 0))) }
-        sqlite3_finalize(stmt)
+        guard let ids = query("SELECT id FROM entries WHERE deleted_at IS NOT NULL;", context: "emptyTrash",
+                              row: { $0.optionalText(0) })
+        else { return false }
         beginTransaction()
-        defer { endTransaction() }
         for id in ids { hardDeleteEntry(id: id) }
+        return endTransaction()
     }
 
     func entryCount(scope: EntryScope = .active, journalId: String? = nil) -> Int {

@@ -145,16 +145,7 @@ extension DatabaseManager {
         }
     }
 
-    /// Column names of `table` (empty when it doesn't exist).
-    func columnNames(_ table: String) -> [String] {
-        guard let stmt = try? prepare("PRAGMA table_info(\(table));") else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var names: [String] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if let c = sqlite3_column_text(stmt, 1) { names.append(String(cString: c)) }
-        }
-        return names
-    }
+    // `columnNames(_:)` lives with the query helpers (DatabaseManager+Query).
 
     /// Inserts the archive's table rows and settings that are not already
     /// here. Never overwrites a local row or setting, so importing the same

@@ -121,10 +121,10 @@ extension DatabaseManager {
             var attachments: [Attachment] = []
             forEachRow(stmt, context: "fetchAttachments") {
                 attachments.append(Attachment(
-                    id: String(cString: sqlite3_column_text(stmt, 0)),
-                    entryId: String(cString: sqlite3_column_text(stmt, 1)),
-                    filename: String(cString: sqlite3_column_text(stmt, 2)),
-                    mimeType: String(cString: sqlite3_column_text(stmt, 3)),
+                    id: SQLRow(stmt: stmt).text(0),
+                    entryId: SQLRow(stmt: stmt).text(1),
+                    filename: SQLRow(stmt: stmt).text(2),
+                    mimeType: SQLRow(stmt: stmt).text(3),
                     createdAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4))
                 ))
             }
@@ -154,10 +154,10 @@ extension DatabaseManager {
         var map: [String: [Attachment]] = [:]
         forEachRow(stmt, context: "allAttachmentsByEntry") {
             let a = Attachment(
-                id: String(cString: sqlite3_column_text(stmt, 0)),
-                entryId: String(cString: sqlite3_column_text(stmt, 1)),
-                filename: String(cString: sqlite3_column_text(stmt, 2)),
-                mimeType: String(cString: sqlite3_column_text(stmt, 3)),
+                id: SQLRow(stmt: stmt).text(0),
+                entryId: SQLRow(stmt: stmt).text(1),
+                filename: SQLRow(stmt: stmt).text(2),
+                mimeType: SQLRow(stmt: stmt).text(3),
                 createdAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 4))
             )
             map[a.entryId, default: []].append(a)

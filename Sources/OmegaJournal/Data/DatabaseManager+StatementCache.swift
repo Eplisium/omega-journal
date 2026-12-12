@@ -79,6 +79,7 @@ extension DatabaseManager {
     @discardableResult
     func closeConnection(requireCheckpoint: Bool = false) -> Bool {
         finalizeCachedStatements()
+        schemaFacts.removeAll()
         guard let handle = db else { return true }
         // A read-only (query_only) journal must still be restorable.
         if requireCheckpoint { _ = sqlite3_exec(handle, "PRAGMA query_only=OFF;", nil, nil, nil) }

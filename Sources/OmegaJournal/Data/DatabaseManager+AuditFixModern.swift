@@ -30,16 +30,11 @@ extension DatabaseManager {
     /// Every entry the widget counts, from stored columns only.
     func widgetEntryRows() -> [WidgetEntryRow] {
         let sql = "SELECT e.id, e.created_at, e.word_count FROM entries e WHERE \(widgetEntriesClause);"
-        guard let stmt = prepareRead(sql) else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var rows: [WidgetEntryRow] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            guard let id = sqlite3_column_text(stmt, 0) else { continue }
-            rows.append(WidgetEntryRow(id: String(cString: id),
-                                       createdAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1)),
-                                       wordCount: Int(sqlite3_column_int(stmt, 2))))
-        }
-        return rows
+        return query(sql, context: "widgetEntryRows") { row in
+            row.optionalText(0).map {
+                WidgetEntryRow(id: $0, createdAt: Date(timeIntervalSince1970: row.double(1)), wordCount: Int(row.int32(2)))
+            }
+        } ?? []
     }
 
     func widgetStorageStamp() -> WidgetStorageStamp {

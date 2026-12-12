@@ -6,15 +6,6 @@ import OmegaJournalCore
 extension DatabaseManager {
     // MARK: - Migrations
 
-    func columnExists(_ table: String, _ column: String) -> Bool {
-        guard let stmt = try? prepare("PRAGMA table_info(\(table));") else { return false }
-        defer { sqlite3_finalize(stmt) }
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if let c = sqlite3_column_text(stmt, 1), String(cString: c) == column { return true }
-        }
-        return false
-    }
-
     /// Idempotent ADD COLUMN: SQLite has no IF NOT EXISTS for it, and a
     /// failing exec would (rightly) poison the surrounding transaction.
     func addColumnIfMissing(_ table: String, _ column: String, _ definition: String) -> Bool {
@@ -181,26 +172,17 @@ extension DatabaseManager {
         return done
     }
 
-    func tableExists(_ name: String) -> Bool {
-        guard let stmt = try? prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?;") else { return false }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: name)
-        return sqlite3_step(stmt) == SQLITE_ROW
-    }
+    // `tableExists` / `columnExists` live with the query helpers (DatabaseManager+Query).
 
+    /// Probes used before and during migrations: a missing table is expected
+    /// there, so a failed probe is not a read failure.
     func entryRowCountIfAny() -> Int {
-        guard tableExists("entries"), let stmt = try? prepare("SELECT COUNT(*) FROM entries;") else { return 0 }
-        defer { sqlite3_finalize(stmt) }
-        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : 0
+        guard tableExists("entries") else { return 0 }
+        return Int(scalarInt("SELECT COUNT(*) FROM entries;", recordFailure: false) ?? 0)
     }
 
     func getSchemaVersion() -> Int {
-        guard let stmt = try? prepare("SELECT version FROM schema_version WHERE id = 1;") else { return 0 }
-        defer { sqlite3_finalize(stmt) }
-        if sqlite3_step(stmt) == SQLITE_ROW {
-            return Int(sqlite3_column_int(stmt, 0))
-        }
-        return 0
+        scalarInt("SELECT version FROM schema_version WHERE id = 1;", recordFailure: false).map { Int(Int32(truncatingIfNeeded: $0)) } ?? 0
     }
 
     /// Records the version. A silent failure would leave schema_version stale,

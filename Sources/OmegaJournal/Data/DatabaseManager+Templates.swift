@@ -16,21 +16,16 @@ extension DatabaseManager {
 
     func templates() -> [EntryTemplate] {
         let sql = "SELECT id, name, body, tags, icon, sort_order FROM templates ORDER BY sort_order, name;"
-        guard let stmt = prepareRead(sql) else { return [] }
-        defer { sqlite3_finalize(stmt) }
-        var result: [EntryTemplate] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            let tagsStr = String(cString: sqlite3_column_text(stmt, 3))
-            result.append(EntryTemplate(
-                id: String(cString: sqlite3_column_text(stmt, 0)),
-                name: String(cString: sqlite3_column_text(stmt, 1)),
-                body: String(cString: sqlite3_column_text(stmt, 2)),
-                tags: tagsStr.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
-                icon: String(cString: sqlite3_column_text(stmt, 4)),
-                sortOrder: Int(sqlite3_column_int(stmt, 5))
-            ))
-        }
-        return result
+        return query(sql, context: "templates") { row in
+            EntryTemplate(
+                id: row.text(0),
+                name: row.text(1),
+                body: row.text(2),
+                tags: row.text(3).split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
+                icon: row.text(4),
+                sortOrder: Int(row.int32(5))
+            )
+        } ?? []
     }
 
     @discardableResult
@@ -63,12 +58,8 @@ extension DatabaseManager {
     // MARK: - Settings
 
     func getSetting(_ key: String, defaultValue: String = "") -> String {
-        let sql = "SELECT value FROM settings WHERE key = ?;"
-        guard let stmt = prepareRead(sql) else { return defaultValue }
-        defer { sqlite3_finalize(stmt) }
-        bindText(stmt, index: 1, value: key)
-        if sqlite3_step(stmt) == SQLITE_ROW { return String(cString: sqlite3_column_text(stmt, 0)) }
-        return defaultValue
+        scalarText("SELECT value FROM settings WHERE key = ?;", context: "getSetting",
+                   bind: { self.bindText($0, index: 1, value: key) }) ?? defaultValue
     }
 
     /// Stores a setting. Returns whether the write landed (callers may ignore).
