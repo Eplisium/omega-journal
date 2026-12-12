@@ -92,7 +92,7 @@ struct EditorPreviewPaneTests {
             tv.insertText(String(ch), replacementRange: tv.selectedRange())
             pump(window, hosting)   // well inside the 250 ms debounce
         }
-        #expect(EditorView.bodyEvaluations - editorBefore >= 5)
+        #expect(EditorView.bodyEvaluations - editorBefore < 5)   // EditorTextModel: not per keystroke
         #expect(EditorPreviewPane.evaluations - before <= 1, "preview re-rendered \(EditorPreviewPane.evaluations - before)× while typing")
         // After the debounce the preview catches up once.
         // A nested run loop inside a main-actor test never drains main-actor

@@ -51,8 +51,8 @@ struct EditorChromeIsolationTests {
         }
         #expect(tv.string.hasSuffix(" more text"))
         #expect(vm.entry(id: entry.id)?.body.hasSuffix(" more text") == true, "edits still reach the model")
-        // The editor itself re-renders per keystroke (the old inline chrome ran with it every time)…
-        #expect(EditorView.bodyEvaluations - editorBefore >= 10)
+        // Since EditorTextModel the editor body no longer re-renders per keystroke either…
+        #expect(EditorView.bodyEvaluations - editorBefore < 10)
         // …the chrome does not.
         #expect(EditorChrome.evaluations == before, "chrome re-rendered \(EditorChrome.evaluations - before)× for 10 keystrokes")
 
