@@ -40,10 +40,9 @@ struct AppSettingsTests {
         db.setBool(SettingKey.reminderEnabled, true)
         db.setInt(SettingKey.reminderHour, 9)
         let n = NotificationManager(db: db)
-        #expect(n.reminderHour == 9)
         // W2 shell: the legacy daily reminder (no UI switch) is retired on
         // load and folded into the weekly review reminder at the same time.
-        #expect(!n.reminderEnabled)
+        #expect(!db.bool(SettingKey.reminderEnabled))
         #expect(n.reviewSchedule.weeklyEnabled)
         #expect(n.reviewSchedule.hour == 9)
     }

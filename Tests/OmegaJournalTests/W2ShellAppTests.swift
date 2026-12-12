@@ -409,7 +409,6 @@ struct W2ShellAppTests {
         NotificationManager.pendingMigrationNotice = nil
         #expect(NotificationManager.migrateLegacyReminder(db: db) == .nothing)
         let n = NotificationManager(db: db)
-        #expect(!n.reminderEnabled)
         #expect(n.reviewSchedule.weeklyEnabled && n.reviewSchedule.hour == 7 && n.reviewSchedule.minute == 30)
     }
 

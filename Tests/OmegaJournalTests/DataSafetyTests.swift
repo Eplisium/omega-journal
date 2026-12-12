@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import UserNotifications
 import SQLite3
 @testable import OmegaJournal
 
@@ -371,26 +370,6 @@ struct DataSafetyTests {
         #expect(!fired)
         try await Task.sleep(nanoseconds: 2_000_000_000)
         #expect(fired)
-    }
-
-    // MARK: #23 notifications
-
-    @Test("reminders are a rolling set of one-shot requests with varied prompts")
-    func reminderRequests() throws {
-        var n = 0
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let reqs = NotificationManager.buildReminderRequests(after: now, hour: 20, minute: 0, prompt: { n += 1; return "prompt \(n)" })
-        #expect(reqs.count == NotificationManager.upcomingReminderCount)
-        #expect(Set(reqs.map(\.identifier)).count == reqs.count)
-        #expect(Set(reqs.map(\.content.body)).count == reqs.count)
-        for r in reqs {
-            let t = try #require(r.trigger as? UNCalendarNotificationTrigger)
-            #expect(t.repeats == false)
-        }
-        let comps = NotificationManager.upcomingReminderComponents(after: now, hour: 20, minute: 0)
-        #expect(comps.count == NotificationManager.upcomingReminderCount)
-        let first = try #require(Calendar.current.date(from: comps[0]))
-        #expect(first > now)
     }
 
     // MARK: W2 data — snapshot routes (touch the JournalCrypto temp dir, so they live here)
