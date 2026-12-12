@@ -27,7 +27,7 @@ struct OmegaSectionHeader<Trailing: View>: View {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(OmegaTheme.font(.caption, .semibold))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .accessibilityHidden(true)
                 }
                 titles
@@ -41,12 +41,12 @@ struct OmegaSectionHeader<Trailing: View>: View {
         VStack(alignment: .leading, spacing: style == .serif ? 3 : 2) {
             Text(title)
                 .font(style == .serif ? OmegaTheme.font(.heading, .semibold, design: .serif) : OmegaTheme.headingFont)
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
                     .font(style == .serif ? OmegaTheme.font(.caption) : OmegaTheme.metaFont)
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
         }
     }

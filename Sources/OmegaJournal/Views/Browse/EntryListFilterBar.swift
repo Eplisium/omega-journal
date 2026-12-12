@@ -24,7 +24,7 @@ struct FilterBar: View {
                         .accessibilityLabel("Clear all filters")
                         .buttonStyle(.plain)
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                 }
             }
 
@@ -80,13 +80,13 @@ struct FilterBar: View {
             HStack(spacing: 5) {
                 Text("Minimum words")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                 Stepper("Minimum words", value: $vm.filter.minWords, in: 0...2000, step: 50)
                     .labelsHidden()
                     .accessibilityValue("\(vm.filter.minWords) words")
                 Text("\(vm.filter.minWords)")
                     .font(OmegaTheme.font(.meta, design: .rounded))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                     .monospacedDigit()
                     .fixedSize()
                 Spacer(minLength: 0)
@@ -106,7 +106,7 @@ struct FilterBar: View {
                             } label: {
                                 Text("#\(tag)")
                                     .font(OmegaTheme.font(.meta, on ? .semibold : .regular))
-                                    .foregroundColor(on ? theme.accentColor : theme.secondaryTextColor)
+                                    .foregroundStyle(on ? theme.accentColor : theme.secondaryTextColor)
                                     .padding(.horizontal, OmegaTheme.Spacing.sm)
                                     .padding(.vertical, OmegaTheme.Spacing.xxs)
                                     .background(
@@ -135,7 +135,7 @@ struct FilterBar: View {
                     .lineLimit(1)
             }
             .fixedSize()
-            .foregroundColor(binding.wrappedValue ? theme.accentColor : theme.secondaryTextColor)
+            .foregroundStyle(binding.wrappedValue ? theme.accentColor : theme.secondaryTextColor)
             .padding(.horizontal, OmegaTheme.Spacing.sm)
             .padding(.vertical, OmegaTheme.Spacing.xs)
             .background(

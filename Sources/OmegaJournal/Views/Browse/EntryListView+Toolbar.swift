@@ -9,11 +9,11 @@ extension EntryListView {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                 TextField("Search entries…", text: $vm.searchText)
                     .textFieldStyle(.plain)
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .focused($searchFocused)
                     .onChange(of: vm.searchText) { _, _ in vm.searchTextChanged() }
                 if !vm.searchText.isEmpty {
@@ -22,7 +22,7 @@ extension EntryListView {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
@@ -168,7 +168,7 @@ extension EntryListView {
                                 Image(systemName: "xmark").font(OmegaTheme.font(.meta, .bold))
                             }
                             .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .padding(.horizontal, OmegaTheme.Spacing.s)
                             .padding(.vertical, OmegaTheme.Spacing.xs)
                             .background(Capsule().fill(theme.accentColor.opacity(0.16)))
@@ -181,7 +181,7 @@ extension EntryListView {
                     Button("Clear all") { perform(isSearchingCurrentCollection ? .clearAll : .clearFilters) }
                         .buttonStyle(.plain)
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .accessibilityLabel(ShellListConstraints.clearAllLabel(
                             hasSearch: isSearchingCurrentCollection, filterCount: vm.filter.activeCount))
                 }
@@ -198,19 +198,19 @@ extension EntryListView {
             HStack(spacing: 8) {
                 Text("\(vm.bulkSelection.count) selected")
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
 
                 Button("All") {
                     vm.bulkSelection = Set(displayed.map(\.id))
                 }
                 .buttonStyle(.plain)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
 
                 Button("None") { vm.bulkSelection.removeAll() }
                     .buttonStyle(.plain)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .keyboardShortcut(.escape, modifiers: [])
 
                 if bulkStorage == .library && vm.journals.count > 1 {
@@ -244,7 +244,7 @@ extension EntryListView {
                     TextField("Tag name…", text: $bulkTagText)
                         .textFieldStyle(.plain)
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .onSubmit {
                             vm.bulkAddTag(bulkTagText)
                             bulkTagText = ""
@@ -257,7 +257,7 @@ extension EntryListView {
                     }
                     .buttonStyle(.plain)
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                 }
                 .padding(.horizontal, OmegaTheme.Spacing.s)
                 .padding(.vertical, OmegaTheme.Spacing.sm)
@@ -295,7 +295,7 @@ extension EntryListView {
         Button(action: action) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(destructive ? theme.dangerColor : theme.accentColor)
+                .foregroundStyle(destructive ? theme.dangerColor : theme.accentColor)
                 .frame(width: OmegaTheme.scaled(22), height: OmegaTheme.scaled(22))
         }
         .buttonStyle(.plain)
@@ -314,9 +314,9 @@ extension EntryListView {
             Button("Empty Trash") { showEmptyTrashConfirmation = true }
                 .buttonStyle(.plain)
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.dangerColor)
+                .foregroundStyle(theme.dangerColor)
         }
-        .foregroundColor(theme.secondaryTextColor)
+        .foregroundStyle(theme.secondaryTextColor)
         .padding(.horizontal, OmegaTheme.Spacing.m)
         .padding(.vertical, OmegaTheme.Spacing.s)
         .background(theme.dangerColor.opacity(0.08))

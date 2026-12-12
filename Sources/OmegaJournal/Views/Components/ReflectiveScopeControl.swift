@@ -80,11 +80,11 @@ struct ReflectionScopeBar: View {
         HStack(spacing: 8) {
             Image(systemName: visibility == .includePrivate ? "eye" : "lock.fill")
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .accessibilityHidden(true)
             Text(ReflectionScopeCopy.line(visibility: visibility, excludedCount: excludedCount, scopeNoun: scopeNoun))
                 .font(OmegaTheme.font(.meta, .medium))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 8)
@@ -93,13 +93,13 @@ struct ReflectionScopeBar: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                     .accessibilityLabel("Include private entries in \(surfaceName)")
             } else {
                 Button(action: onUnlock) {
                     Label("Unlock to include", systemImage: "lock.open")
                         .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                 }
                 .buttonStyle(.plain)
                 .omegaTooltip("Authenticate before including private entries")

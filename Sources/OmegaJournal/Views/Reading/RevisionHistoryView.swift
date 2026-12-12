@@ -44,16 +44,16 @@ struct RevisionHistoryView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Version history")
                         .font(OmegaTheme.font(.bodyLarge, .semibold))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                     Text("Snapshots are taken when you finish editing. Restoring keeps the current text as a version too.")
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(OmegaTheme.font(.bodyLarge))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close version history")
@@ -73,10 +73,10 @@ struct RevisionHistoryView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.createdAt.formatted(date: .abbreviated, time: .shortened))
                                 .font(OmegaTheme.font(.caption, .medium))
-                                .foregroundColor(theme.titleTextColor)
+                                .foregroundStyle(theme.titleTextColor)
                             Text("\(r.wordCount) words" + (r.isAuto ? "" : " · kept"))
                                 .font(OmegaTheme.font(.meta))
-                                .foregroundColor(theme.secondaryTextColor)
+                                .foregroundStyle(theme.secondaryTextColor)
                         }
                         .tag(r.id)
                         .accessibilityElement(children: .combine)
@@ -107,7 +107,7 @@ struct RevisionHistoryView: View {
             HStack {
                 Text(diffSummary)
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer()
@@ -123,10 +123,10 @@ struct RevisionHistoryView: View {
                     ForEach(Array(diff.enumerated()), id: \.offset) { _, line in
                         HStack(alignment: .top, spacing: 6) {
                             Text(line.kind == .added ? "+" : line.kind == .removed ? "−" : " ")
-                                .foregroundColor(color(line.kind))
+                                .foregroundStyle(color(line.kind))
                                 .frame(width: 12)
                             Text(line.text.isEmpty ? " " : line.text)
-                                .foregroundColor(line.kind == .same ? theme.secondaryTextColor : theme.bodyTextColor)
+                                .foregroundStyle(line.kind == .same ? theme.secondaryTextColor : theme.bodyTextColor)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .font(OmegaTheme.font(.caption, design: .monospaced))

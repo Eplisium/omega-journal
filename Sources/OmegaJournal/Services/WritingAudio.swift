@@ -205,7 +205,7 @@ struct AudioRecorderPopover: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Voice memo")
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
 
             WaveformBars(bars: WaveformMath.bars(samples: Array(recorder.levels.suffix(48)), count: 48),
                          tint: theme.accentColor)
@@ -216,15 +216,15 @@ struct AudioRecorderPopover: View {
             switch recorder.state {
             case .denied:
                 Text("Microphone access is off. Enable it for Omega Journal in System Settings → Privacy & Security → Microphone.")
-                    .font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                    .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
             case .failed(let msg):
-                Text(msg).font(OmegaTheme.font(.meta)).foregroundColor(.red)
+                Text(msg).font(OmegaTheme.font(.meta)).foregroundStyle(.red)
             default: EmptyView()
             }
 
             HStack {
                 Text(WritingSessionMath.clock(recorder.elapsed)).monospacedDigit()
-                    .font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+                    .font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
                 Spacer()
                 if recorder.state == .recording {
                     Button("Cancel") { recorder.cancel() }.buttonStyle(.borderless)
@@ -542,28 +542,28 @@ struct MemoTranscriptPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Image(systemName: "waveform").foregroundColor(theme.accentColor).accessibilityHidden(true)
-                Text("Transcript").font(OmegaTheme.font(.caption, .semibold)).foregroundColor(theme.titleTextColor)
+                Image(systemName: "waveform").foregroundStyle(theme.accentColor).accessibilityHidden(true)
+                Text("Transcript").font(OmegaTheme.font(.caption, .semibold)).foregroundStyle(theme.titleTextColor)
                 Spacer()
-                Text("On this Mac").font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                Text("On this Mac").font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
             }
 
             switch model.state {
             case .idle, .working:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Transcribing…").font(OmegaTheme.font(.caption)).foregroundColor(theme.secondaryTextColor)
+                    Text("Transcribing…").font(OmegaTheme.font(.caption)).foregroundStyle(theme.secondaryTextColor)
                 }
                 .accessibilityElement(children: .combine)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
             case .failed(let message):
-                Text(message).font(OmegaTheme.font(.caption)).foregroundColor(theme.dangerColor)
+                Text(message).font(OmegaTheme.font(.caption)).foregroundStyle(theme.dangerColor)
                     .fixedSize(horizontal: false, vertical: true)
             case .done(let text):
                 ScrollView {
                     Text(text)
                         .font(OmegaTheme.font(.body))
-                        .foregroundColor(theme.bodyTextColor)
+                        .foregroundStyle(theme.bodyTextColor)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -615,7 +615,7 @@ struct AudioMemoRow: View {
             Button { player.toggle() } label: {
                 Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                     .font(OmegaTheme.font(.title))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
             }
             .buttonStyle(.plain)
             .disabled(player.failed)
@@ -628,13 +628,13 @@ struct AudioMemoRow: View {
 
             Text(player.failed ? "Unreadable" : WritingSessionMath.clock(player.duration))
                 .font(OmegaTheme.font(.meta)).monospacedDigit()
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
 
             if MemoTranscription.availability.isAvailable && !player.failed {
                 Button { showTranscript = true } label: {
                     Label("Transcribe", systemImage: "text.bubble").labelStyle(.iconOnly)
                         .font(OmegaTheme.font(.caption, .medium))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }

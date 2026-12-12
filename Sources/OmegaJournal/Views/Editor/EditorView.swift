@@ -439,7 +439,7 @@ struct EditorView: View {
             .accessibilityLabel("Split pane")
             Text("Widen to see both")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
@@ -458,7 +458,7 @@ struct EditorView: View {
                     } label: {
                         Image(systemName: "arrow.down.right.and.arrow.up.left")
                             .font(OmegaTheme.font(.caption))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                     }
                     .buttonStyle(.plain)
                     .omegaTooltip("Exit Zen Mode")
@@ -471,7 +471,7 @@ struct EditorView: View {
             TextField("Title", text: $title)
                 .textFieldStyle(.plain)
                 .font(OmegaTheme.font(.title, .bold, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .focused($titleFocused)
                 .disabled(!paneLayout.showsSource)
                 .accessibilityLabel("Entry title")
@@ -515,7 +515,7 @@ struct EditorView: View {
                 EditorPlaceholder(model: textModel) {
                     Text("Write something…")
                         .font(Font(editorNSFont))
-                        .foregroundColor(theme.secondaryTextColor.opacity(0.6))
+                        .foregroundStyle(theme.secondaryTextColor.opacity(0.6))
                         .padding(.horizontal, vm.isZenMode ? 13 : CGFloat(W2EditTextColumn.edgeInset))
                         .frame(maxWidth: vm.isZenMode ? .infinity : CGFloat(textColumnWidth + 2 * W2EditTextColumn.edgeInset),
                                alignment: .leading)

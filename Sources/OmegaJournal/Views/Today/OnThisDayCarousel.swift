@@ -50,21 +50,21 @@ struct OnThisDayCarousel: View {
         Button { onOpenEntry(entry) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(label).font(OmegaTheme.font(.meta, .semibold)).foregroundColor(theme.accentColor)
+                    Text(label).font(OmegaTheme.font(.meta, .semibold)).foregroundStyle(theme.accentColor)
                     Spacer()
-                    Text(String(year)).font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
+                    Text(String(year)).font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
                 }
                 Text(entry.displayTitle)
                     .font(OmegaTheme.serifTitleFont)
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .lineLimit(2)
                 Text(entry.isHidden ? "Hidden entry" : entry.preview)
                     .font(OmegaTheme.captionFont)
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .lineLimit(4)
                 Spacer(minLength: 0)
                 Text("\(entry.mood.face) \(entry.mood.label)")
-                    .font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
+                    .font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
             }
             .padding(OmegaTheme.Spacing.m)
             .frame(width: OmegaTheme.scaled(230), height: OmegaTheme.scaled(150), alignment: .topLeading)

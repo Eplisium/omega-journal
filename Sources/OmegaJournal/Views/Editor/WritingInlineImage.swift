@@ -56,7 +56,7 @@ struct InlineAttachmentImage: View {
                     Text(attachment == nil ? "Image not attached" : "Image unavailable")
                 }
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .padding(8)
                 .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip).fill(theme.cardColor.opacity(0.5)))
             }

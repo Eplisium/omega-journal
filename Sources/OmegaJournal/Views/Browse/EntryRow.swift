@@ -56,7 +56,7 @@ struct EntryRow: View {
                 if isBulkSelecting {
                     Image(systemName: isBulkSelected ? "checkmark.circle.fill" : "circle")
                         .font(OmegaTheme.font(.bodyLarge))
-                        .foregroundColor(isBulkSelected ? theme.accentColor : theme.secondaryTextColor.opacity(0.5))
+                        .foregroundStyle(isBulkSelected ? theme.accentColor : theme.secondaryTextColor.opacity(0.5))
                 }
 
                 VStack(alignment: .leading, spacing: density == .compact ? 1 : 3) {
@@ -143,35 +143,35 @@ struct EntryRow: View {
             if vm.hasUnsavedChanges(entryId: entry.id) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.dangerColor)
+                    .foregroundStyle(theme.dangerColor)
                     .omegaTooltip("Not saved")
                     .accessibilityLabel(SaveUnsavedPresentation.countLabel(1) ?? "Not saved")
             }
             if entry.isPinned {
-                Image(systemName: "pin.fill").font(OmegaTheme.font(.meta)).foregroundColor(theme.accentColor)
+                Image(systemName: "pin.fill").font(OmegaTheme.font(.meta)).foregroundStyle(theme.accentColor)
             }
             if entry.isHidden {
                 Image(systemName: isContentLocked ? "lock.fill" : "lock.open")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.accentColor.opacity(isContentLocked ? 0.9 : 0.7))
+                    .foregroundStyle(theme.accentColor.opacity(isContentLocked ? 0.9 : 0.7))
             }
             Text(entry.displayTitle)
                 .font(OmegaTheme.font(.body, .semibold, design: .serif))
-                .foregroundColor(theme.titleTextColor.opacity(isContentLocked ? 0.72 : 1))
+                .foregroundStyle(theme.titleTextColor.opacity(isContentLocked ? 0.72 : 1))
                 .lineLimit(1)
             Spacer(minLength: 2)
             if density == .compact {
                 Text(UIRowMetaFormat.dateText(for: entry.createdAt))
-                    .font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor.opacity(0.8))
+                    .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor.opacity(0.8))
                     // The title truncates instead; the date never wraps.
                     .lineLimit(1).fixedSize()
             }
             if entry.isFavorite {
-                Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundColor(theme.favoriteColor)
+                Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundStyle(theme.favoriteColor)
             }
             // Attachment presence is body-derived: hidden while locked.
             if !entry.attachments.isEmpty && canShowContent {
-                Image(systemName: "paperclip").font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                Image(systemName: "paperclip").font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
             }
         }
     }
@@ -181,7 +181,7 @@ struct EntryRow: View {
         if isContentLocked {
             Text("Hidden · unlock to read")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor.opacity(0.55))
+                .foregroundStyle(theme.secondaryTextColor.opacity(0.55))
                 .lineLimit(1)
         } else if let snippet = vm.searchSnippet(for: entry) {
             Text(Self.highlighted(snippet, accent: theme.accentColor, base: theme.secondaryTextColor))
@@ -191,7 +191,7 @@ struct EntryRow: View {
         } else {
             Text(entry.preview)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .lineLimit(density == .cards ? 4 : 2)
                 .multilineTextAlignment(.leading)
         }
@@ -218,13 +218,13 @@ struct EntryRow: View {
             Text(entry.mood.face).font(OmegaTheme.font(.meta)).fixedSize()
             Text(metaDateText(candidate.dateStyle))
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor.opacity(0.8))
+                .foregroundStyle(theme.secondaryTextColor.opacity(0.8))
                 .lineLimit(1)
                 .fixedSize()
             if candidate.showsWordCount {
                 Text("· \(UIRowMetaFormat.wordCountText(entry.wordCount))")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor.opacity(0.6))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.6))
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -254,7 +254,7 @@ struct EntryRow: View {
             Circle().fill(c).frame(width: 6, height: 6)
             Text(TagPath.leaf(of: tag))
                 .font(OmegaTheme.font(.meta, .medium))
-                .foregroundColor(theme.bodyTextColor.opacity(0.85))
+                .foregroundStyle(theme.bodyTextColor.opacity(0.85))
                 .lineLimit(1)
         }
         .fixedSize()
@@ -268,7 +268,7 @@ struct EntryRow: View {
                                                               canShowContent: canShowContent)
         return Text(RowsMetaLayout.overflowText(hidden.count))
             .font(OmegaTheme.font(.meta, .medium))
-            .foregroundColor(theme.secondaryTextColor.opacity(0.85))
+            .foregroundStyle(theme.secondaryTextColor.opacity(0.85))
             .lineLimit(1)
             .fixedSize()
             .accessibilityLabel(label ?? "")
@@ -291,7 +291,7 @@ struct EntryRow: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta, .medium))
-                .foregroundColor(theme.bodyTextColor)
+                .foregroundStyle(theme.bodyTextColor)
                 .frame(width: OmegaTheme.scaled(22), height: OmegaTheme.scaled(22))
                 .contentShape(Rectangle())
         }

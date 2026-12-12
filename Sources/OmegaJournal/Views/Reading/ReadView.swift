@@ -63,7 +63,7 @@ struct ReadView: View {
                     } else if entry.body.isEmpty {
                         Text("This entry has no content yet.")
                             .font(OmegaTheme.font(.body))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                             .italic()
                     } else {
                         let link = W2EditReaderCache.linkableTitles(vm)
@@ -186,7 +186,7 @@ struct ReadView: View {
     private func outlineList(_ proxy: ScrollViewProxy) -> some View {
         let lines = W2EditReaderCache.outline(of: entry.body).lines
         return VStack(alignment: .leading, spacing: 2) {
-            Text("CONTENTS").font(OmegaTheme.font(.meta, .semibold)).tracking(0.7).foregroundColor(theme.secondaryTextColor)
+            Text("CONTENTS").font(OmegaTheme.font(.meta, .semibold)).tracking(0.7).foregroundStyle(theme.secondaryTextColor)
                 .accessibilityAddTraits(.isHeader)
             ForEach(outline) { h in
                 Button {
@@ -197,7 +197,7 @@ struct ReadView: View {
                 } label: {
                     Text(h.title)
                         .font(OmegaTheme.font(.caption, h.level == 1 ? .semibold : .regular))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .padding(.leading, CGFloat(max(0, h.level - 1)) * 12)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -289,7 +289,7 @@ struct UnsavedEntryBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(OmegaTheme.font(.caption, .medium))
-            .foregroundColor(theme.dangerColor)
+            .foregroundStyle(theme.dangerColor)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(SaveUnsavedPresentation.bannerAccessibilityLabel(reason))
             .accessibilityIdentifier("reader-unsaved-banner")
@@ -298,7 +298,7 @@ struct UnsavedEntryBanner: View {
             Button(SaveStatusPresentation.retryLabel, action: onRetry)
                 .buttonStyle(.plain)
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .padding(.horizontal, 8).padding(.vertical, 2)
                 .background(Capsule().fill(theme.accentColor.opacity(0.14)))
                 .accessibilityLabel(SaveStatusPresentation.retryAccessibilityLabel)

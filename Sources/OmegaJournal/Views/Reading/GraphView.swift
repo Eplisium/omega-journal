@@ -131,8 +131,8 @@ struct GraphView: View {
         VStack(spacing: 0) {
             HStack(spacing: OmegaTheme.Spacing.m) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Graph").font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundColor(theme.titleTextColor)
-                    Text(summary).font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                    Text("Graph").font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundStyle(theme.titleTextColor)
+                    Text(summary).font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
                 }
                 Spacer()
                 Toggle("Show unlinked notes", isOn: $includeIsolated)
@@ -191,7 +191,7 @@ struct GraphView: View {
                 if selected { ctx.stroke(Path(ellipseIn: rect.insetBy(dx: -3, dy: -3)), with: .color(theme.titleTextColor), lineWidth: 1.5) }
                 if n.id == focus || n.degree >= 3 || sim.graph.nodes.count <= 14 {
                     let label = Text(n.title).font(OmegaTheme.font(.meta, n.id == focus ? .semibold : .regular))
-                        .foregroundColor(theme.titleTextColor.opacity(dim ? 0.3 : 1))
+                        .foregroundStyle(theme.titleTextColor.opacity(dim ? 0.3 : 1))
                     ctx.draw(label, at: CGPoint(x: p.x, y: p.y + r + 9), anchor: .center)
                 }
             }

@@ -24,15 +24,15 @@ struct CalendarAgendaCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Agenda")
                         .font(OmegaTheme.font(.bodyLarge, .semibold))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                     Text("Writing days in \(monthTitle).")
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 Spacer()
                 Text("\(days.count) \(days.count == 1 ? "day" : "days")")
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
 
             if days.isEmpty {
@@ -53,13 +53,13 @@ struct CalendarAgendaCard: View {
         VStack(spacing: 8) {
             Image(systemName: "calendar.badge.exclamationmark")
                 .font(OmegaTheme.font(.title, .light))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
             Text("No writing days in \(monthTitle).")
                 .font(OmegaTheme.font(.caption, .medium))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
             Text("Pick a day and use New Entry in the inspector to start one.")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, OmegaTheme.Spacing.xxl)
@@ -74,18 +74,18 @@ struct CalendarAgendaCard: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(day.formatted(.dateTime.weekday(.wide)))
                             .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                         Text(day.formatted(.dateTime.month(.abbreviated).day().year()))
                             .font(OmegaTheme.font(.bodyLarge, .semibold))
-                            .foregroundColor(theme.titleTextColor)
+                            .foregroundStyle(theme.titleTextColor)
                     }
                     Spacer()
                     Text("\(entries.count) \(entryWord(for: entries.count))")
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(isSelected ? theme.accentColor : theme.secondaryTextColor)
+                        .foregroundStyle(isSelected ? theme.accentColor : theme.secondaryTextColor)
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "chevron.right")
                         .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(isSelected ? theme.accentColor : theme.secondaryTextColor)
+                        .foregroundStyle(isSelected ? theme.accentColor : theme.secondaryTextColor)
                 }
                 .padding(.horizontal, OmegaTheme.Spacing.m)
                 .padding(.vertical, OmegaTheme.Spacing.ms)
@@ -138,7 +138,7 @@ struct CalendarDayInspector: View {
                     OmegaEyebrow(verbatim: heading.caption, tracking: 0.8)
                     Text(heading.title)
                         .font(OmegaTheme.font(.heading, .bold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .accessibilityLabel(dateTitle)
@@ -150,7 +150,7 @@ struct CalendarDayInspector: View {
                 Button(action: onCreate) {
                     Label("New Entry", systemImage: "square.and.pencil")
                         .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(theme.onAccentColor)
+                        .foregroundStyle(theme.onAccentColor)
                         .ojAccentCapsule(theme.accentColor, horizontal: 10, vertical: 7)
                 }
                 .ojGlassButtonStyle(prominent: true, height: 30)
@@ -169,7 +169,7 @@ struct CalendarDayInspector: View {
                     }
                     Text(metrics)
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                 }
@@ -182,7 +182,7 @@ struct CalendarDayInspector: View {
             if entries.isEmpty {
                 Text("Nothing written on this day yet.")
                     .font(OmegaTheme.font(.caption, .medium))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .padding(.vertical, OmegaTheme.Spacing.xxs)
             } else {
                 VStack(spacing: 7) {

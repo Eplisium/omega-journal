@@ -75,7 +75,7 @@ struct CustomTooltip: View {
         OmegaHoverCard(accent: color) {
             Text(text)
                 .font(OmegaTheme.font(.meta, .semibold, design: .rounded))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .frame(width: textWidth)

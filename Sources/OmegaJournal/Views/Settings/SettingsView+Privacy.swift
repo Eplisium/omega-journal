@@ -10,12 +10,12 @@ extension SettingsView {
             SettingsRow(
                 title: "Encrypted on disk",
                 subtitle: "Entry text, attachments, and automatic backups (AES-256-GCM; the key lives in your Keychain)."
-            ) { Image(systemName: "checkmark.shield.fill").foregroundColor(theme.successColor).accessibilityHidden(true) }
+            ) { Image(systemName: "checkmark.shield.fill").foregroundStyle(theme.successColor).accessibilityHidden(true) }
             SettingsRowDivider()
             SettingsRow(
                 title: "Stored as plain metadata",
                 subtitle: "Titles, tags, moods, dates, word counts, check-ins and habits — so search and filters stay fast. Anyone signed in to your Mac account could read these."
-            ) { Image(systemName: "info.circle").foregroundColor(theme.secondaryTextColor).accessibilityHidden(true) }
+            ) { Image(systemName: "info.circle").foregroundStyle(theme.secondaryTextColor).accessibilityHidden(true) }
         }
     }
 

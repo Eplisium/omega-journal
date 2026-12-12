@@ -68,8 +68,8 @@ struct YearReviewPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.xl) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your \(String(review.year))").font(OmegaTheme.displayFont).foregroundColor(text)
-                Text("A year of writing, in one page").font(OmegaTheme.bodyLargeFont).foregroundColor(secondary)
+                Text("Your \(String(review.year))").font(OmegaTheme.displayFont).foregroundStyle(text)
+                Text("A year of writing, in one page").font(OmegaTheme.bodyLargeFont).foregroundStyle(secondary)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
                 stat("\(review.entryCount)", "entries")
@@ -78,7 +78,7 @@ struct YearReviewPage: View {
                 stat("\(review.longestStreak)", "day best streak")
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Entries per month").font(OmegaTheme.headingFont).foregroundColor(text)
+                Text("Entries per month").font(OmegaTheme.headingFont).foregroundStyle(text)
                 Chart(0..<12, id: \.self) { m in
                     BarMark(x: .value("Month", months[m]), y: .value("Entries", review.monthlyEntries[m]))
                         .foregroundStyle(accent.gradient).cornerRadius(3)
@@ -87,26 +87,26 @@ struct YearReviewPage: View {
             }
             if let avg = review.averageMood {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Mood").font(OmegaTheme.headingFont).foregroundColor(text)
+                    Text("Mood").font(OmegaTheme.headingFont).foregroundStyle(text)
                     Text(String(format: "Average %.1f of 5", avg) + (review.bestMonth.map { " · brightest month: \(Calendar.current.monthSymbols[$0 - 1])" } ?? ""))
-                        .font(OmegaTheme.bodyFont).foregroundColor(secondary)
+                        .font(OmegaTheme.bodyFont).foregroundStyle(secondary)
                 }
             }
             if !review.topTags.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Top tags").font(OmegaTheme.headingFont).foregroundColor(text)
+                    Text("Top tags").font(OmegaTheme.headingFont).foregroundStyle(text)
                     Text(review.topTags.map { "#\($0.tag) (\($0.count))" }.joined(separator: "  ·  "))
-                        .font(OmegaTheme.bodyFont).foregroundColor(secondary)
+                        .font(OmegaTheme.bodyFont).foregroundStyle(secondary)
                 }
             }
             if let title = review.longestEntryTitle {
                 Text("Longest entry: “\(title)” — \(review.longestEntryWords.formatted()) words")
-                    .font(OmegaTheme.bodyFont).foregroundColor(secondary)
+                    .font(OmegaTheme.bodyFont).foregroundStyle(secondary)
             }
             if !review.favoriteTitles.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Favorites").font(OmegaTheme.headingFont).foregroundColor(text)
-                    ForEach(Array(review.favoriteTitles.enumerated()), id: \.offset) { Text("★ \($0.element)").font(OmegaTheme.bodyFont).foregroundColor(secondary) }
+                    Text("Favorites").font(OmegaTheme.headingFont).foregroundStyle(text)
+                    ForEach(Array(review.favoriteTitles.enumerated()), id: \.offset) { Text("★ \($0.element)").font(OmegaTheme.bodyFont).foregroundStyle(secondary) }
                 }
             }
         }
@@ -115,8 +115,8 @@ struct YearReviewPage: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(OmegaTheme.font(.title, .bold, design: .rounded)).foregroundColor(accent)
-            Text(label).font(OmegaTheme.metaFont).foregroundColor(secondary)
+            Text(value).font(OmegaTheme.font(.title, .bold, design: .rounded)).foregroundStyle(accent)
+            Text(label).font(OmegaTheme.metaFont).foregroundStyle(secondary)
         }
         .padding(OmegaTheme.Spacing.m)
         .frame(maxWidth: .infinity, alignment: .leading)

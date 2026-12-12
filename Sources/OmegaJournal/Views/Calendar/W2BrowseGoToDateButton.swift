@@ -22,7 +22,7 @@ struct W2BrowseGoToDateButton: View {
             Label("Go to date…", systemImage: "calendar")
                 .labelStyle(.titleAndIcon)
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, OmegaTheme.Spacing.ml)

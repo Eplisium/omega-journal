@@ -21,11 +21,11 @@ struct MoodDistributionRow: View {
                         HStack {
                             Text(item.mood.label)
                                 .font(OmegaTheme.font(.meta, .medium))
-                                .foregroundColor(theme.secondaryTextColor)
+                                .foregroundStyle(theme.secondaryTextColor)
                             Spacer()
                             Text("\(item.count)")
                                 .font(OmegaTheme.font(.meta, .bold, design: .rounded))
-                                .foregroundColor(theme.titleTextColor)
+                                .foregroundStyle(theme.titleTextColor)
                                 .monospacedDigit()
                         }
                         GeometryReader { geo in
@@ -49,7 +49,7 @@ struct MoodDistributionRow: View {
                     Label("Average \(average.face) \(average.label)",
                           systemImage: "line.diagonal")
                         .font(OmegaTheme.font(.meta, .semibold))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .padding(.horizontal, OmegaTheme.Spacing.ms)
                         .padding(.vertical, OmegaTheme.Spacing.xs)
                         .background(Capsule().fill(theme.accentColor.opacity(0.13)))

@@ -157,7 +157,7 @@ struct EditorChrome: View, Equatable {
                 Image(systemName: "number").font(OmegaTheme.font(.meta))
                 Text(tags.isEmpty ? "Tags" : "Tags \(tags.count)").font(OmegaTheme.font(.meta, .medium))
             }
-            .foregroundColor(theme.accentColor)
+            .foregroundStyle(theme.accentColor)
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
             .background(Capsule().fill(theme.accentColor.opacity(0.14)))
@@ -193,7 +193,7 @@ struct EditorChrome: View, Equatable {
                 Image(systemName: "chevron.left").font(OmegaTheme.font(.meta, .semibold))
                 Text("Done").font(OmegaTheme.font(.caption, .medium))
             }
-            .foregroundColor(theme.accentColor)
+            .foregroundStyle(theme.accentColor)
             .fixedSize()
         }
         .ojGlassButtonStyle(prominent: false)
@@ -419,7 +419,7 @@ struct EditorChrome: View, Equatable {
             Label("More editor tools", systemImage: "ellipsis.circle")
                 .labelStyle(.iconOnly)
                 .font(OmegaTheme.font(.bodyLarge, .medium))
-                .foregroundColor(.secondary)
+                .foregroundStyle(Color.secondary)
                 .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
@@ -470,7 +470,7 @@ struct EditorChrome: View, Equatable {
                         Image(systemName: "number").font(OmegaTheme.font(.meta))
                         Text("Tags").font(OmegaTheme.font(.meta, .medium))
                     }
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 4)
                     .background(Capsule().fill(theme.accentColor.opacity(0.14)))
@@ -502,7 +502,7 @@ struct EditorChrome: View, Equatable {
                 .accessibilityLabel("Remove tag \(tag)")
             }
             .accessibilityElement(children: .contain)
-            .foregroundColor(theme.accentColor)
+            .foregroundStyle(theme.accentColor)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
             .background(Capsule().fill(theme.accentColor.opacity(0.12)))
@@ -516,7 +516,7 @@ struct EditorChrome: View, Equatable {
             .textFieldStyle(.plain)
             .font(OmegaTheme.font(.meta))
             .frame(width: 70)
-            .foregroundColor(theme.titleTextColor)
+            .foregroundStyle(theme.titleTextColor)
             .focused(focus)
             .accessibilityLabel("New tag")
             .onSubmit { commitTag() }
@@ -524,7 +524,7 @@ struct EditorChrome: View, Equatable {
         ForEach(tagSuggestions, id: \.self) { s in
             Button { tagInput = s; commitTag() } label: {
                 Text("#\(s)").font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .padding(.horizontal, 6).padding(.vertical, 3)
                     .background(Capsule().strokeBorder(theme.secondaryTextColor.opacity(0.4), lineWidth: 1))
             }
@@ -561,7 +561,7 @@ struct EditorChrome: View, Equatable {
                 Image(systemName: "chevron.down").font(OmegaTheme.font(.meta))
                     .accessibilityHidden(true)
             }
-            .foregroundColor(theme.bodyTextColor)
+            .foregroundStyle(theme.bodyTextColor)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Format")
         }
@@ -579,7 +579,7 @@ struct EditorChrome: View, Equatable {
             Button { controller.apply(cmd) } label: {
                 Image(systemName: cmd.icon)
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                     .frame(width: 24, height: 22)
                     .contentShape(Rectangle())
             }

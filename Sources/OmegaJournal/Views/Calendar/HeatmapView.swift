@@ -288,10 +288,10 @@ struct HeatmapView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "hand.point.up.left.fill")
                             .font(OmegaTheme.font(.caption))
-                            .foregroundColor(Color.white.opacity(0.45))
+                            .foregroundStyle(Color.white.opacity(0.45))
                         Text("Hover a day to see entries, moods, and titles")
                             .font(OmegaTheme.font(.caption, .medium, design: .rounded))
-                            .foregroundColor(Color.white.opacity(0.62))
+                            .foregroundStyle(Color.white.opacity(0.62))
                         Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -315,11 +315,11 @@ struct HeatmapView: View {
                 HStack(spacing: 6) {
                     Text(dateStr)
                         .font(OmegaTheme.font(.body, .semibold, design: .rounded))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                     if isToday {
                         Text("Today")
                             .font(OmegaTheme.font(.meta, .bold, design: .rounded))
-                            .foregroundColor(detailAccent)
+                            .foregroundStyle(detailAccent)
                             .padding(.horizontal, OmegaTheme.Spacing.sm)
                             .padding(.vertical, OmegaTheme.Spacing.xxs)
                             .background(Capsule().fill(detailAccent.opacity(0.18)))
@@ -329,14 +329,14 @@ struct HeatmapView: View {
                 if count == 0 {
                     Text("No entries")
                         .font(OmegaTheme.font(.caption))
-                        .foregroundColor(Color.white.opacity(0.55))
+                        .foregroundStyle(Color.white.opacity(0.55))
                 } else {
                     HStack(spacing: 6) {
                         Text("\(count) \(count == 1 ? "entry" : "entries")")
                             .font(OmegaTheme.font(.caption, .semibold, design: .rounded))
-                            .foregroundColor(detailAccent)
+                            .foregroundStyle(detailAccent)
                         if let moods = info?.moods, !moods.isEmpty {
-                            Text("·").foregroundColor(Color.white.opacity(0.35))
+                            Text("·").foregroundStyle(Color.white.opacity(0.35))
                             HStack(spacing: 2) {
                                 ForEach(Array(moods.prefix(6).enumerated()), id: \.offset) { _, mood in
                                     Text(mood.face).font(OmegaTheme.font(.caption))
@@ -362,14 +362,14 @@ struct HeatmapView: View {
                                 .padding(.top, OmegaTheme.Spacing.xs)
                             Text(title)
                                 .font(OmegaTheme.font(.meta))
-                                .foregroundColor(Color.white.opacity(0.8))
+                                .foregroundStyle(Color.white.opacity(0.8))
                                 .lineLimit(1)
                         }
                     }
                     if count > titles.count {
                         Text("+ \(count - titles.count) more…")
                             .font(OmegaTheme.font(.meta, .medium))
-                            .foregroundColor(Color.white.opacity(0.45))
+                            .foregroundStyle(Color.white.opacity(0.45))
                             .padding(.leading, OmegaTheme.Spacing.ms)
                     }
                 }
@@ -403,7 +403,7 @@ struct HeatmapView: View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(tint)
+                .foregroundStyle(tint)
                 .frame(width: OmegaTheme.scaled(22), height: OmegaTheme.scaled(22))
                 .background(
                     RoundedRectangle(cornerRadius: OmegaTheme.Radius.chip, style: .continuous)
@@ -413,10 +413,10 @@ struct HeatmapView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(value)
                     .font(OmegaTheme.font(.body, .bold, design: .rounded))
-                    .foregroundColor(.primary)
+                    .foregroundStyle(Color.primary)
                 Text(label)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
         }
         .padding(.horizontal, OmegaTheme.Spacing.ms)
@@ -453,11 +453,11 @@ struct HeatmapView: View {
                     HStack(spacing: 4) {
                         Text(label.name)
                             .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(Color.secondary)
                         if label.showYear {
                             Text(label.year.description)
                                 .font(OmegaTheme.font(.meta, .medium, design: .rounded))
-                                .foregroundColor(.secondary.opacity(0.55))
+                                .foregroundStyle(Color.secondary.opacity(0.55))
                                 .padding(.horizontal, OmegaTheme.Spacing.sm)
                                 .padding(.vertical, 1)
                                 .background(Capsule().fill(Color.secondary.opacity(0.12)))
@@ -474,7 +474,7 @@ struct HeatmapView: View {
             ForEach(0..<7, id: \.self) { di in
                 Text(di % 2 == 1 ? dayLabels[di] : "")
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(.secondary.opacity(0.7))
+                    .foregroundStyle(Color.secondary.opacity(0.7))
                     .frame(width: dayLabelWidth, height: cellSize, alignment: .trailing)
                     .padding(.trailing, OmegaTheme.Spacing.s)
             }
@@ -541,7 +541,7 @@ struct HeatmapView: View {
         HStack(spacing: 8) {
             Text("Less")
                 .font(OmegaTheme.font(.meta, .medium))
-                .foregroundColor(.secondary)
+                .foregroundStyle(Color.secondary)
 
             HStack(spacing: 3) {
                 ForEach(0..<5, id: \.self) { i in
@@ -562,7 +562,7 @@ struct HeatmapView: View {
 
             Text("More")
                 .font(OmegaTheme.font(.meta, .medium))
-                .foregroundColor(.secondary)
+                .foregroundStyle(Color.secondary)
 
             Spacer()
 
@@ -572,7 +572,7 @@ struct HeatmapView: View {
                     .frame(width: OmegaTheme.scaled(12), height: OmegaTheme.scaled(12))
                 Text("Today")
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             .padding(.horizontal, OmegaTheme.Spacing.s)
             .padding(.vertical, OmegaTheme.Spacing.xs)

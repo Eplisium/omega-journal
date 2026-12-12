@@ -74,11 +74,11 @@ struct SettingsWindowRoot: View {
         VStack(spacing: OmegaTheme.Spacing.m) {
             Image(systemName: "book.closed")
                 .font(OmegaTheme.font(.title, .light))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .accessibilityHidden(true)
             Text("Open a journal window to change settings.")
                 .font(OmegaTheme.font(.body))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
         .frame(width: SettingsWindowSizing.idealWidth, height: 240)
         .background(theme.backgroundColor)

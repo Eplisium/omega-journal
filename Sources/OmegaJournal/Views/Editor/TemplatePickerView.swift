@@ -69,16 +69,16 @@ struct TemplatePickerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Start from a Template")
                     .font(OmegaTheme.font(.bodyLarge, .semibold))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                 Text("Choose one to preview it. Nothing is created until you start writing.")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             Spacer()
             Button { dismiss() } label: {
                 Image(systemName: "xmark.circle.fill")
                     .font(OmegaTheme.font(.bodyLarge))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
@@ -158,18 +158,18 @@ struct TemplatePickerView: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: template.icon)
                     .font(OmegaTheme.font(.body))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .frame(width: 20)
                     .padding(.top, 1)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(info.displayName)
                         .font(OmegaTheme.font(.caption, .semibold))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .lineLimit(1)
                     Text(info.purpose)
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -227,13 +227,13 @@ struct TemplatePickerView: View {
                     .font(OmegaTheme.font(.caption, .medium))
                 Spacer(minLength: 0)
             }
-            .foregroundColor(theme.secondaryTextColor)
+            .foregroundStyle(theme.secondaryTextColor)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .foregroundColor(theme.secondaryTextColor.opacity(0.3))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.3))
             )
             .contentShape(Rectangle())
         }
@@ -260,25 +260,25 @@ struct TemplatePickerView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
                         Image(systemName: template.icon)
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .accessibilityHidden(true)
                         Text(info.displayName)
                             .font(OmegaTheme.font(.body, .semibold))
-                            .foregroundColor(theme.titleTextColor)
+                            .foregroundStyle(theme.titleTextColor)
                     }
                     Text(info.purpose)
                         .font(OmegaTheme.font(.caption))
-                        .foregroundColor(theme.bodyTextColor)
+                        .foregroundStyle(theme.bodyTextColor)
                         .fixedSize(horizontal: false, vertical: true)
                     if !info.tags.isEmpty {
                         HStack(spacing: 4) {
                             Text("Adds tags")
                                 .font(OmegaTheme.font(.meta))
-                                .foregroundColor(theme.secondaryTextColor)
+                                .foregroundStyle(theme.secondaryTextColor)
                             ForEach(info.tags, id: \.self) { tag in
                                 Text("#\(tag)")
                                     .font(OmegaTheme.font(.meta))
-                                    .foregroundColor(theme.accentColor)
+                                    .foregroundStyle(theme.accentColor)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1)
                                     .background(Capsule().fill(theme.accentColor.opacity(0.12)))
@@ -290,7 +290,7 @@ struct TemplatePickerView: View {
                     Text("PREVIEW · FILLED IN FOR TODAY")
                         .font(OmegaTheme.font(.meta, .semibold))
                         .tracking(0.5)
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .padding(.top, 4)
                     renderedPage(info)
                 }
@@ -303,10 +303,10 @@ struct TemplatePickerView: View {
             VStack(spacing: 8) {
                 Image(systemName: "doc.text.magnifyingglass")
                     .font(OmegaTheme.font(.title, .light))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                 Text("No templates yet. Create one to get started.")
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -317,11 +317,11 @@ struct TemplatePickerView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(info.entryTitle.isEmpty ? "Untitled" : info.entryTitle)
                 .font(OmegaTheme.font(.heading, .bold, design: .serif))
-                .foregroundColor(info.entryTitle.isEmpty ? theme.secondaryTextColor : theme.titleTextColor)
+                .foregroundStyle(info.entryTitle.isEmpty ? theme.secondaryTextColor : theme.titleTextColor)
             if info.isBlank {
                 Text("An empty page, ready for whatever is on your mind.")
                     .font(OmegaTheme.font(.body))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             } else {
                 MarkdownBodyView(markdown: info.filledBody, textColor: theme.bodyTextColor)
             }
@@ -372,7 +372,7 @@ struct TemplateEditorView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(isNew ? "New Template" : "Edit Template")
                 .font(OmegaTheme.font(.bodyLarge, .semibold))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
 
             HStack {
                 TextField("Name (also the entry title — variables allowed)", text: $name)
@@ -392,13 +392,13 @@ struct TemplateEditorView: View {
             HStack {
                 Text("Body · Markdown; variables fill in when an entry starts")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                 Spacer()
                 ForEach(TemplateExpander.variableNames, id: \.self) { v in
                     Button("{{\(v)}}") { bodyText += (bodyText.isEmpty || bodyText.hasSuffix("\n") || bodyText.hasSuffix(" ") ? "" : " ") + "{{\(v)}}" }
                         .buttonStyle(.plain)
                         .font(OmegaTheme.font(.meta, design: .monospaced))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                         .accessibilityLabel("Insert \(v) variable")
                 }
             }
@@ -412,9 +412,9 @@ struct TemplateEditorView: View {
 
             if !TemplateExpander.variables(in: bodyText + name).isEmpty {
                 Text("Preview today")
-                    .font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                    .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
                 ScrollView {
-                    Text(preview).font(OmegaTheme.font(.meta)).foregroundColor(theme.bodyTextColor)
+                    Text(preview).font(OmegaTheme.font(.meta)).foregroundStyle(theme.bodyTextColor)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: 60)

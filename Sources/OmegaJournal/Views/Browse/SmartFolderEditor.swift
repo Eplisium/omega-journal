@@ -32,7 +32,7 @@ struct SmartFolderEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.l) {
             Text(isNew ? "New Smart Folder" : "Edit Smart Folder")
-                .font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundColor(theme.titleTextColor)
+                .font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundStyle(theme.titleTextColor)
                 .accessibilityAddTraits(.isHeader)
             TextField("Name", text: $folder.name).textFieldStyle(.roundedBorder)
             TextField("Search (optional) — e.g. tag:work has:image budget", text: $folder.query).textFieldStyle(.roundedBorder)
@@ -60,7 +60,7 @@ struct SmartFolderEditor: View {
                             .accessibilityLabel(A11yDescriptions.filterChipLabel(kind: "tag", name: tag))
                             .accessibilityValue(A11yDescriptions.filterChipValue(isOn: on))
                         }
-                        if vm.allTags.isEmpty && folder.tags.isEmpty { Text("No tags yet").font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor) }
+                        if vm.allTags.isEmpty && folder.tags.isEmpty { Text("No tags yet").font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor) }
                     }.padding(OmegaTheme.Spacing.sm)
                 }
             }
@@ -76,7 +76,7 @@ struct SmartFolderEditor: View {
 
             HStack {
                 Text("\(previewCount) matching \(previewCount == 1 ? "entry" : "entries")")
-                    .font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                    .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
                 Spacer()
                 Button("Cancel") { dismiss(); onDone(nil) }
                 Button("Save") {
@@ -110,7 +110,7 @@ struct NotebookEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.l) {
             Text(journal == nil ? "New Notebook" : "Edit Notebook")
-                .font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundColor(theme.titleTextColor)
+                .font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundStyle(theme.titleTextColor)
                 .accessibilityAddTraits(.isHeader)
             TextField("Name (e.g. Work, Dreams)", text: $name).textFieldStyle(.roundedBorder)
             ColorSwatchRow(selectedHex: $colorHex, allowsNone: false)
@@ -142,7 +142,7 @@ struct ColorSwatchRow: View {
             if allowsNone {
                 Button { selectedHex = "" } label: {
                     Image(systemName: selectedHex.isEmpty ? "circle.slash.fill" : "circle.slash")
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 .buttonStyle(.plain).accessibilityLabel("No color")
             }
@@ -173,13 +173,13 @@ struct TagManagerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OmegaTheme.Spacing.m) {
             HStack {
-                Text("Tags").font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundColor(theme.titleTextColor)
+                Text("Tags").font(OmegaTheme.font(.heading, .semibold, design: .serif)).foregroundStyle(theme.titleTextColor)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
             Text("Use a/b names to nest tags. Renaming a tag renames its children too; merge folds one tag into another.")
-                .font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+                .font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
 
             if vm.tagTree.isEmpty {
                 OmegaEmptyState(systemImage: "number", title: "No tags yet", message: "Add tags while writing and they'll show up here.")
@@ -211,8 +211,8 @@ struct TagManagerView: View {
         return HStack(spacing: 8) {
             Spacer().frame(width: CGFloat(node.depth) * 14)
             Circle().fill(color).frame(width: 9, height: 9).accessibilityHidden(true)
-            Text(node.name).font(OmegaTheme.font(.body)).foregroundColor(theme.titleTextColor)
-            Text("\(node.totalCount)").font(OmegaTheme.font(.meta)).foregroundColor(theme.secondaryTextColor)
+            Text(node.name).font(OmegaTheme.font(.body)).foregroundStyle(theme.titleTextColor)
+            Text("\(node.totalCount)").font(OmegaTheme.font(.meta)).foregroundStyle(theme.secondaryTextColor)
             Spacer()
             Menu {
                 ForEach(TagColors.palette, id: \.self) { hex in
@@ -230,7 +230,7 @@ struct TagManagerView: View {
             } label: { Image(systemName: "arrow.triangle.merge") }
                 .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Merge \(node.path) into another tag")
             Button { deleting = node.path } label: { Image(systemName: "trash") }
-                .buttonStyle(.plain).foregroundColor(theme.dangerColor).accessibilityLabel("Delete \(node.path)")
+                .buttonStyle(.plain).foregroundStyle(theme.dangerColor).accessibilityLabel("Delete \(node.path)")
         }
     }
 }

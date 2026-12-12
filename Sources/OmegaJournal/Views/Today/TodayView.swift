@@ -91,17 +91,17 @@ struct TodayView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text(UITodayCopy.dateLine(dateText: dateText, streak: streak, unit: unit))
                 .font(OmegaTheme.font(.caption, .medium))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
                 .accessibilityLabel(UITodayCopy.dateLineAccessibility(dateText: dateText, streak: streak, unit: unit))
 
             Text(Self.greeting(at: now))
                 .font(OmegaTheme.font(.display, .semibold, design: .serif))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .accessibilityAddTraits(.isHeader)
 
             Text(StreakCopy.welcomeBack(daysAway: vm.entries.isEmpty ? nil : vm.streakSummary.daysSinceLastEntry))
                 .font(OmegaTheme.font(.body))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
     }
 
@@ -114,7 +114,7 @@ struct TodayView: View {
         return VStack(alignment: .leading, spacing: 14) {
             Text(UITodayCopy.promptHeading)
                 .font(OmegaTheme.font(.meta, .semibold))
-                .foregroundColor(theme.accentColor)
+                .foregroundStyle(theme.accentColor)
 
             Button {
                 openJournal()
@@ -122,7 +122,7 @@ struct TodayView: View {
             } label: {
                 Text(prompt)
                     .font(OmegaTheme.font(.title, .regular, design: .serif))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,7 +139,7 @@ struct TodayView: View {
                 } label: {
                     Label("Write", systemImage: "square.and.pencil")
                         .font(OmegaTheme.font(.body, .semibold))
-                        .foregroundColor(theme.onAccentColor)
+                        .foregroundStyle(theme.onAccentColor)
                         .ojAccentCapsule(theme.accentColor, horizontal: 18, vertical: 9)
                 }
                 .ojGlassButtonStyle(prominent: true, height: 38)
@@ -151,7 +151,7 @@ struct TodayView: View {
                 } label: {
                     Text("Blank entry")
                         .font(OmegaTheme.font(.body, .medium))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Write a new blank entry")
@@ -161,7 +161,7 @@ struct TodayView: View {
                 } label: {
                     Text("Template…")
                         .font(OmegaTheme.font(.body, .medium))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Start an entry from a template")
@@ -175,7 +175,7 @@ struct TodayView: View {
                     } label: {
                         Label("Ask…", systemImage: "sparkles")
                             .font(OmegaTheme.font(.body, .medium))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                     }
                     .buttonStyle(.plain)
                     .help("Ask your journal (⌥⌘A)")
@@ -216,22 +216,22 @@ struct TodayView: View {
                     HStack(spacing: 6) {
                         Text(UITodayCopy.entryHeading)
                             .font(OmegaTheme.font(.meta, .semibold))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                         Text("· \(entry.mood.face) \(UIRowMetaFormat.dateText(for: entry.createdAt))")
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                         Spacer()
                     }
 
                     Text(entry.displayTitle)
                         .font(OmegaTheme.font(.title, .semibold, design: .serif))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
 
                     Text(hero.preview)
                         .font(OmegaTheme.font(.body))
-                        .foregroundColor(theme.bodyTextColor)
+                        .foregroundStyle(theme.bodyTextColor)
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                 }
@@ -245,7 +245,7 @@ struct TodayView: View {
                 Button { openEntry(entry); vm.startEditing(entry) } label: {
                     Label("Continue writing", systemImage: "pencil.line")
                         .font(OmegaTheme.font(.body, .semibold))
-                        .foregroundColor(theme.onAccentColor)
+                        .foregroundStyle(theme.onAccentColor)
                         .ojAccentCapsule(theme.accentColor, horizontal: 16, vertical: 8)
                 }
                 .ojGlassButtonStyle(prominent: true, height: 36)
@@ -253,13 +253,13 @@ struct TodayView: View {
                 if let words = hero.wordCountText {
                     Text(words)
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 Spacer()
                 ForEach(hero.tags.prefix(2), id: \.self) { tag in
                     Text("#\(TagPath.leaf(of: tag))")
                         .font(OmegaTheme.font(.meta, .medium))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
             }
 
@@ -304,13 +304,13 @@ struct TodayView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Recently")
                     .font(OmegaTheme.font(.caption, .semibold))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("See all") { openJournal() }
                     .buttonStyle(.plain)
                     .font(OmegaTheme.font(.caption, .medium))
-                    .foregroundColor(theme.accentColor)
+                    .foregroundStyle(theme.accentColor)
                     .accessibilityLabel("See all entries")
             }
             VStack(spacing: 0) {
@@ -402,27 +402,27 @@ private struct TodayQuietRow: View {
                     else if let systemImage {
                         Image(systemName: systemImage)
                             .font(OmegaTheme.font(.body, .medium))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                     }
                 }
                 .frame(width: OmegaTheme.scaled(22))
                 .accessibilityHidden(true)
                 Text(title)
                     .font(OmegaTheme.font(.body, .medium, design: .serif))
-                    .foregroundColor(theme.titleTextColor)
+                    .foregroundStyle(theme.titleTextColor)
                     .lineLimit(1)
                 if isFavorite {
-                    Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundColor(theme.favoriteColor)
+                    Image(systemName: "star.fill").font(OmegaTheme.font(.meta)).foregroundStyle(theme.favoriteColor)
                         .accessibilityHidden(true)
                 }
                 Spacer(minLength: 8)
                 Text(trailing)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .lineLimit(1).fixedSize()
                 Image(systemName: "chevron.right")
                     .font(OmegaTheme.font(.meta, .semibold))
-                    .foregroundColor(theme.secondaryTextColor.opacity(hover ? 0.9 : 0.4))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(hover ? 0.9 : 0.4))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, OmegaTheme.Spacing.ml)
@@ -447,15 +447,15 @@ private struct TodayGoalRow: View {
             HStack(spacing: 6) {
                 Image(systemName: goal.isComplete ? "checkmark.circle.fill" : goal.type.icon)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(goal.isComplete ? theme.successColor : theme.accentColor)
+                    .foregroundStyle(goal.isComplete ? theme.successColor : theme.accentColor)
                     .accessibilityHidden(true)
                 Text(goal.type.rawValue)
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.bodyTextColor)
+                    .foregroundStyle(theme.bodyTextColor)
                 Spacer()
                 Text(goal.displayProgress)
                     .font(OmegaTheme.font(.meta, design: .rounded))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
             }
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {

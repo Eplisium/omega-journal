@@ -83,25 +83,25 @@ struct SearchTipsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Search tips")
                 .font(OmegaTheme.font(.caption, .semibold))
-                .foregroundColor(theme.titleTextColor)
+                .foregroundStyle(theme.titleTextColor)
                 .accessibilityAddTraits(.isHeader)
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                 ForEach(Self.tips, id: \.syntax) { tip in
                     GridRow {
                         Text(tip.syntax)
                             .font(OmegaTheme.font(.meta, design: .monospaced))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                             .textSelection(.enabled)
                         Text(tip.meaning)
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.bodyTextColor)
+                            .foregroundStyle(theme.bodyTextColor)
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
             Text("Hidden entries match on their title only while they're locked.")
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
         .padding(OmegaTheme.Spacing.ml)
         .frame(width: OmegaTheme.scaled(420), alignment: .leading)

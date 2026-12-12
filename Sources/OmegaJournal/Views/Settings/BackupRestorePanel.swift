@@ -75,9 +75,9 @@ struct BackupPanel: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folderCopy.title).font(OmegaTheme.font(.caption, .medium))
-                        .foregroundColor(folderCopy.isWarning ? theme.warningColor : theme.titleTextColor)
+                        .foregroundStyle(folderCopy.isWarning ? theme.warningColor : theme.titleTextColor)
                     Text(folderCopy.detail)
-                        .font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
+                        .font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
                         .lineLimit(folderCopy.isWarning ? 3 : 1).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: folderCopy.isWarning)
                 }
@@ -97,23 +97,23 @@ struct BackupPanel: View {
             .disabled(work.isBusy)
             if let status {
                 Text(status).font(OmegaTheme.captionFont)
-                    .foregroundColor(statusIsError ? theme.dangerColor : theme.successColor)
+                    .foregroundStyle(statusIsError ? theme.dangerColor : theme.successColor)
                     .fixedSize(horizontal: false, vertical: true)
             }
             SettingsRowDivider()
             W2DataPortableBackupSection(vm: vm, report: { report($0, error: $1) }, didRestore: refresh)
             SettingsRowDivider()
             if backups.isEmpty {
-                Text("No backups yet.").font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
+                Text("No backups yet.").font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
             } else {
                 VStack(spacing: 6) {
                     ForEach(backups.prefix(8)) { b in
                         HStack {
-                            Image(systemName: b.isExternal ? "externaldrive" : "internaldrive").foregroundColor(theme.accentColor).accessibilityHidden(true)
+                            Image(systemName: b.isExternal ? "externaldrive" : "internaldrive").foregroundStyle(theme.accentColor).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(b.date.formatted(date: .abbreviated, time: .shortened)).font(OmegaTheme.font(.caption, .medium)).foregroundColor(theme.titleTextColor)
+                                Text(b.date.formatted(date: .abbreviated, time: .shortened)).font(OmegaTheme.font(.caption, .medium)).foregroundStyle(theme.titleTextColor)
                                 Text("\(b.kind) · \(ByteCountFormatter.string(fromByteCount: b.bytes, countStyle: .file))\(b.isExternal ? " · extra folder" : "")")
-                                    .font(OmegaTheme.metaFont).foregroundColor(theme.secondaryTextColor)
+                                    .font(OmegaTheme.metaFont).foregroundStyle(theme.secondaryTextColor)
                             }
                             Spacer()
                             Button("Verify") { verify(b) }.disabled(work.isBusy)
@@ -267,9 +267,9 @@ struct EncryptedExportPanel: View {
                     .disabled(passphrase.isEmpty)
                 Spacer()
                 if !passphrase.isEmpty && passphrase.count < 8 {
-                    Text("Use at least 8 characters").font(OmegaTheme.metaFont).foregroundColor(theme.warningColor)
+                    Text("Use at least 8 characters").font(OmegaTheme.metaFont).foregroundStyle(theme.warningColor)
                 } else if passphrase.count >= 8 && !confirm.isEmpty && passphrase != confirm {
-                    Text("Passwords don't match").font(OmegaTheme.metaFont).foregroundColor(theme.warningColor)
+                    Text("Passwords don't match").font(OmegaTheme.metaFont).foregroundStyle(theme.warningColor)
                 }
             }
         }

@@ -333,7 +333,7 @@ struct CommandPaletteView: View {
                 HStack(spacing: 9) {
                     Image(systemName: "command")
                         .font(OmegaTheme.font(.body, .medium))
-                        .foregroundColor(theme.accentColor)
+                        .foregroundStyle(theme.accentColor)
                     // Placeholder drawn by SwiftUI: on glass AppKit's placeholder
                     // color fell to near-invisible against the dark wash.
                     TextField("", text: $query, prompt: Text(""))
@@ -342,20 +342,20 @@ struct CommandPaletteView: View {
                             if query.isEmpty {
                                 Text("Type a command or search entries…")
                                     .font(OmegaTheme.font(.bodyLarge))
-                                    .foregroundColor(theme.secondaryTextColor)
+                                    .foregroundStyle(theme.secondaryTextColor)
                                     .allowsHitTesting(false)
                                     .accessibilityHidden(true)
                             }
                         }
                         .textFieldStyle(.plain)
                         .font(OmegaTheme.font(.bodyLarge))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                         .focused($focused)
                         .onSubmit { runHighlighted() }
                         .onChange(of: query) { _, _ in highlighted = 0 }
                     Text("esc")
                         .font(OmegaTheme.font(.meta, design: .rounded))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                         .padding(.horizontal, OmegaTheme.Spacing.sm)
                         .padding(.vertical, OmegaTheme.Spacing.xxs)
                         .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.xs).fill(theme.secondaryTextColor.opacity(0.15)))
@@ -375,7 +375,7 @@ struct CommandPaletteView: View {
                             if rows.isEmpty {
                                 Text("No matching commands")
                                     .font(OmegaTheme.font(.caption))
-                                    .foregroundColor(theme.secondaryTextColor)
+                                    .foregroundStyle(theme.secondaryTextColor)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, OmegaTheme.Spacing.xl)
                             }
@@ -403,7 +403,7 @@ struct CommandPaletteView: View {
                     Spacer()
                     Text(A11yDescriptions.paletteResultCount(rows.count))
                         .font(OmegaTheme.font(.meta))
-                        .foregroundColor(theme.secondaryTextColor)
+                        .foregroundStyle(theme.secondaryTextColor)
                 }
                 .padding(.horizontal, OmegaTheme.Spacing.ml)
                 .padding(.vertical, OmegaTheme.Spacing.s)
@@ -478,7 +478,7 @@ struct CommandPaletteView: View {
             HStack(spacing: 10) {
                 Image(systemName: cmd.icon)
                     .font(OmegaTheme.font(.caption))
-                    .foregroundColor(isOn ? theme.accentColor : theme.secondaryTextColor)
+                    .foregroundStyle(isOn ? theme.accentColor : theme.secondaryTextColor)
                     .frame(width: OmegaTheme.scaled(18))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Self.highlightedTitle(cmd.title, ranges: cmd.titleRanges,
@@ -492,14 +492,14 @@ struct CommandPaletteView: View {
                     } else {
                         Text(cmd.subtitle)
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(theme.secondaryTextColor)
+                            .foregroundStyle(theme.secondaryTextColor)
                             .lineLimit(1)
                     }
                 }
                 Spacer()
                 Text(cmd.group)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor.opacity(0.7))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.7))
                     .padding(.horizontal, OmegaTheme.Spacing.sm)
                     .padding(.vertical, 1.5)
                     .background(Capsule().fill(theme.secondaryTextColor.opacity(0.1)))
@@ -524,13 +524,13 @@ struct CommandPaletteView: View {
         HStack(spacing: 3) {
             Text(key)
                 .font(OmegaTheme.font(.meta, design: .rounded))
-                .foregroundColor(theme.bodyTextColor)
+                .foregroundStyle(theme.bodyTextColor)
                 .padding(.horizontal, OmegaTheme.Spacing.xs)
                 .padding(.vertical, 1)
                 .background(RoundedRectangle(cornerRadius: OmegaTheme.Radius.xs).fill(theme.secondaryTextColor.opacity(0.15)))
             Text(label)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
     }
 

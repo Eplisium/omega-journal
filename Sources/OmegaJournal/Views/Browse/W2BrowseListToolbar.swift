@@ -24,7 +24,7 @@ struct W2BrowseToolbarLabel: View {
             }
         }
         .font(OmegaTheme.font(.meta, .medium))
-        .foregroundColor(isActive ? theme.accentColor : theme.secondaryTextColor)
+        .foregroundStyle(isActive ? theme.accentColor : theme.secondaryTextColor)
         .padding(.horizontal, labeled ? OmegaTheme.Spacing.s : OmegaTheme.Spacing.xs + 2)
         .frame(minWidth: OmegaTheme.scaled(OmegaTheme.Control.compactHeight),
                minHeight: OmegaTheme.scaled(OmegaTheme.Control.compactHeight))

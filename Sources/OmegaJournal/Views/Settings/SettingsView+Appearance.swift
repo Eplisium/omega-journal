@@ -177,11 +177,11 @@ extension SettingsView {
                 SettingsRowDivider()
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(theme.warningColor)
+                        .foregroundStyle(theme.warningColor)
                         .accessibilityHidden(true)
                     Text("Low contrast: body text on these colors is \(String(format: "%.1f", customContrast)):1 (WCAG recommends at least 4.5:1). Try a darker or lighter background.")
                         .font(OmegaTheme.metaFont)
-                        .foregroundColor(theme.warningColor)
+                        .foregroundStyle(theme.warningColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -261,17 +261,17 @@ extension SettingsView {
                 HStack(spacing: 6) {
                     Text(preset.name)
                         .font(OmegaTheme.font(.caption, isSelected ? .semibold : .medium))
-                        .foregroundColor(theme.titleTextColor)
+                        .foregroundStyle(theme.titleTextColor)
                     Spacer(minLength: 0)
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
                             .font(OmegaTheme.font(.caption))
-                            .foregroundColor(theme.accentColor)
+                            .foregroundStyle(theme.accentColor)
                     }
                 }
                 Text(preset.blurb)
                     .font(OmegaTheme.metaFont)
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .lineLimit(1)
             }
             .padding(8)

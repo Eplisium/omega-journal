@@ -154,7 +154,7 @@ struct MoodCheckInChart: View {
             swatch()
             Text(title)
                 .font(OmegaTheme.font(.meta))
-                .foregroundColor(theme.secondaryTextColor)
+                .foregroundStyle(theme.secondaryTextColor)
         }
     }
 
@@ -170,15 +170,15 @@ struct MoodCheckInChart: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(point.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                             .font(OmegaTheme.font(.caption, .semibold, design: .rounded))
-                            .foregroundColor(.white)
+                            .foregroundStyle(.white)
                         Text(hoverTitleProvider(point))
                             .font(OmegaTheme.font(.meta))
-                            .foregroundColor(.white.opacity(0.78))
+                            .foregroundStyle(.white.opacity(0.78))
                             .lineLimit(2)
                         if onOpenDay != nil {
                             Text("Click to open this day")
                                 .font(OmegaTheme.font(.meta, .medium))
-                                .foregroundColor(.white.opacity(0.5))
+                                .foregroundStyle(.white.opacity(0.5))
                         }
                     }
                     Spacer(minLength: 0)
@@ -191,10 +191,10 @@ struct MoodCheckInChart: View {
             HStack(spacing: 8) {
                 Image(systemName: "hand.point.up.left.fill")
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor.opacity(0.6))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.6))
                 Text("Hover a point to see that day's entries")
                     .font(OmegaTheme.font(.meta, .medium))
-                    .foregroundColor(theme.secondaryTextColor.opacity(0.75))
+                    .foregroundStyle(theme.secondaryTextColor.opacity(0.75))
                 Spacer(minLength: 0)
             }
             .frame(minHeight: OmegaTheme.scaled(40))

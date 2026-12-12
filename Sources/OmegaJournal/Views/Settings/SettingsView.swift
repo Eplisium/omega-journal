@@ -125,7 +125,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(pane.subtitle)
                     .font(OmegaTheme.font(.meta))
-                    .foregroundColor(theme.secondaryTextColor)
+                    .foregroundStyle(theme.secondaryTextColor)
                     .padding(.horizontal, 4)
                 if pane == .about { aboutHeader }
                 ForEach(SettingsCatalog.cards(in: pane.group)) { card in
