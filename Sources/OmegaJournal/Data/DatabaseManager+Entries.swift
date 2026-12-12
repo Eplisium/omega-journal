@@ -31,10 +31,10 @@ extension DatabaseManager {
         case hidden     // hidden entries only (sidebar filter)
     }
 
-    // Column 2 is `body_enc` (the AES-GCM blob) since V8 — rowToEntry
-    // decrypts it. The legacy `body` text column is always empty on disk.
-    static let entryColumns =
-        "e.id, e.title, e.body_enc, e.mood, e.tags, e.created_at, e.updated_at, e.is_pinned, e.is_favorite, e.deleted_at, e.is_archived, e.word_count, e.is_hidden, e.body, e.journal_id"
+    // Generated from `EntryColumn` (positions = raw values). `body_enc` is the
+    // AES-GCM blob since V8 — rowToEntry decrypts it. The legacy `body` text
+    // column is always empty on disk except in unconverted rows.
+    static let entryColumns = EntryColumn.selectList
 
     func scopeClause(_ scope: EntryScope, journalId: String? = nil) -> String {
         let base: String
@@ -192,7 +192,7 @@ extension DatabaseManager {
         var ids: [String] = []
         while true {
             switch sqlite3_step(stmt) {
-            case SQLITE_ROW: ids.append(String(cString: sqlite3_column_text(stmt, 0)))
+            case SQLITE_ROW: if let id = SQLRow(stmt: stmt).optionalText(0) { ids.append(id) }
             case SQLITE_DONE: return ids
             default:
                 noteReadFailure(#function)
@@ -316,51 +316,46 @@ extension DatabaseManager {
     /// Every column except the encrypted body, plus that body's ciphertext
     /// (nil for a legacy plaintext row, whose text is already in `body`).
     /// `resolveBodies` turns the ciphertext into text.
+    ///
+    /// `word_count` is selected (the column list is one table with the
+    /// upserts) but deliberately NOT read: the in-memory count comes from the
+    /// decrypted body (`JournalEntry.wordCount`, memoized), so a stale stored
+    /// count can never disagree with the text on screen. The stored column
+    /// serves the SQL aggregates (goals, widget) only.
     func rowFields(_ stmt: OpaquePointer?) -> (entry: JournalEntry, sealed: Data?) {
-        let id = String(cString: sqlite3_column_text(stmt, 0))
-        let title = String(cString: sqlite3_column_text(stmt, 1))
-        // V8: the body is the AES-GCM blob in column 2 (`body_enc`). When it is
-        // NULL (a row the encryption migration hasn't converted) fall back to
-        // the legacy plaintext `body` (column 13) so text is never hidden.
-        // A failed decryption yields an empty body AND marks the entry
-        // unreadable: saveEntry then refuses to overwrite the ciphertext.
-        let sealed = blobAt(stmt, index: 2)
+        let row = SQLRow(stmt: stmt)
+        let id = row.text(.id)
+        // V8: the body is the AES-GCM blob (`body_enc`). When it is NULL (a
+        // row the encryption migration hasn't converted) fall back to the
+        // legacy plaintext `body` so text is never hidden. A failed
+        // decryption yields an empty body AND marks the entry unreadable:
+        // saveEntry then refuses to overwrite the ciphertext.
+        let sealed = row.blob(.bodyEnc)
         let body: String
         if sealed == nil {
             unreadableEntryIds.remove(id)
-            body = sqlite3_column_text(stmt, 13).map { String(cString: $0) } ?? ""
+            body = row.text(.body)
         } else {
             body = ""
         }
-        let mood = sqlite3_column_int(stmt, 3)
-        let tagsStr = String(cString: sqlite3_column_text(stmt, 4))
-        let createdAt = sqlite3_column_double(stmt, 5)
-        let updatedAt = sqlite3_column_double(stmt, 6)
-        let isPinned = sqlite3_column_int(stmt, 7) != 0
-        let isFavorite = sqlite3_column_int(stmt, 8) != 0
-        let deletedAt: Date? = sqlite3_column_type(stmt, 9) == SQLITE_NULL
-            ? nil
-            : Date(timeIntervalSince1970: sqlite3_column_double(stmt, 9))
-        let isArchived = sqlite3_column_int(stmt, 10) != 0
+        let deletedAt: Date? = row.isNull(.deletedAt) ? nil : Date(timeIntervalSince1970: row.double(.deletedAt))
 
         // In list context `collectEntries` overwrites this with the junction-table
         // result from `allTagsByEntry()`. For single-entry fetches (`fetchEntry`),
         // `fetchTagsForEntry` is called explicitly below. This text-column fallback
         // covers the rare case where the junction table has no rows yet.
-        let tags = tagsStr.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-
-        let isHidden = sqlite3_column_int(stmt, 12) != 0
-        let journalId = sqlite3_column_text(stmt, 14).map { String(cString: $0) } ?? JournalDefaults.defaultJournalId
+        let tags = row.text(.tags).split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let journalId = row.optionalText(.journalId) ?? JournalDefaults.defaultJournalId
 
         var entry = JournalEntry(
-            id: id, title: title, body: body,
-            mood: Mood(rawValue: Int(mood)) ?? .neutral,
+            id: id, title: row.text(.title), body: body,
+            mood: Mood(rawValue: Int(row.int32(.mood))) ?? .neutral,
             tags: tags,
-            createdAt: Date(timeIntervalSince1970: createdAt),
-            updatedAt: Date(timeIntervalSince1970: updatedAt),
-            isPinned: isPinned, isFavorite: isFavorite,
-            isArchived: isArchived, deletedAt: deletedAt,
-            isHidden: isHidden,
+            createdAt: Date(timeIntervalSince1970: row.double(.createdAt)),
+            updatedAt: Date(timeIntervalSince1970: row.double(.updatedAt)),
+            isPinned: row.bool(.isPinned), isFavorite: row.bool(.isFavorite),
+            isArchived: row.bool(.isArchived), deletedAt: deletedAt,
+            isHidden: row.bool(.isHidden),
             attachments: []
         )
         entry.journalId = journalId.isEmpty ? JournalDefaults.defaultJournalId : journalId
@@ -530,25 +525,7 @@ extension DatabaseManager {
                 reportError("This entry's stored text can't be decrypted, so the new text was NOT saved (the original is preserved). Restore the encryption key or a backup.")
             }
         }
-        let sql = preserveBody ? """
-        INSERT INTO entries (id, title, body_enc, mood, tags, created_at, updated_at, is_pinned, is_favorite, is_archived, deleted_at, word_count, is_hidden, journal_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-            title=excluded.title, mood=excluded.mood,
-            tags=excluded.tags, updated_at=excluded.updated_at,
-            is_pinned=excluded.is_pinned, is_favorite=excluded.is_favorite,
-            is_archived=excluded.is_archived, deleted_at=excluded.deleted_at,
-            is_hidden=excluded.is_hidden, journal_id=excluded.journal_id;
-        """ : """
-        INSERT INTO entries (id, title, body_enc, mood, tags, created_at, updated_at, is_pinned, is_favorite, is_archived, deleted_at, word_count, is_hidden, journal_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-            title=excluded.title, body='', body_enc=excluded.body_enc, mood=excluded.mood,
-            tags=excluded.tags, updated_at=excluded.updated_at,
-            is_pinned=excluded.is_pinned, is_favorite=excluded.is_favorite,
-            is_archived=excluded.is_archived, deleted_at=excluded.deleted_at,
-            word_count=excluded.word_count, is_hidden=excluded.is_hidden, journal_id=excluded.journal_id;
-        """
+        let sql = preserveBody ? EntryColumn.upsertPreservingBodySQL : EntryColumn.upsertReplacingBodySQL
         let sealedBody: Data
         do {
             sealedBody = try JournalCrypto.encryptString(entry.body)
@@ -583,29 +560,34 @@ extension DatabaseManager {
         updateFTS(entry)
     }
 
-    /// Binds one `entries` upsert row (placeholders 1…14, column order).
+    /// Binds one `entries` upsert row (placeholders from `EntryColumn.upsertOrder`).
     private func bindEntryRow(_ stmt: OpaquePointer, _ entry: JournalEntry, sealedBody: Data, wordCount: Int) {
-        // Placeholders follow column order: id, title, body_enc, mood, tags,
-        // created_at, updated_at, is_pinned, is_favorite, is_archived,
-        // deleted_at, word_count, is_hidden, journal_id (1…14).
-        bindText(stmt, index: 1, value: entry.id)
-        bindText(stmt, index: 2, value: entry.title)
-        bindBlob(stmt, index: 3, value: sealedBody)
-        sqlite3_bind_int(stmt, 4, Int32(entry.mood.rawValue))
-        bindText(stmt, index: 5, value: entry.tags.joined(separator: ","))
-        sqlite3_bind_double(stmt, 6, entry.createdAt.timeIntervalSince1970)
-        sqlite3_bind_double(stmt, 7, entry.updatedAt.timeIntervalSince1970)
-        sqlite3_bind_int(stmt, 8, entry.isPinned ? 1 : 0)
-        sqlite3_bind_int(stmt, 9, entry.isFavorite ? 1 : 0)
-        sqlite3_bind_int(stmt, 10, entry.isArchived ? 1 : 0)
-        if let deletedAt = entry.deletedAt {
-            sqlite3_bind_double(stmt, 11, deletedAt.timeIntervalSince1970)
-        } else {
-            sqlite3_bind_null(stmt, 11)
+        for column in EntryColumn.upsertOrder {
+            guard let index = column.bindIndex else { continue }
+            switch column {
+            case .id: bindText(stmt, index: index, value: entry.id)
+            case .title: bindText(stmt, index: index, value: entry.title)
+            case .bodyEnc: bindBlob(stmt, index: index, value: sealedBody)
+            case .mood: sqlite3_bind_int(stmt, index, Int32(entry.mood.rawValue))
+            case .tags: bindText(stmt, index: index, value: entry.tags.joined(separator: ","))
+            case .createdAt: sqlite3_bind_double(stmt, index, entry.createdAt.timeIntervalSince1970)
+            case .updatedAt: sqlite3_bind_double(stmt, index, entry.updatedAt.timeIntervalSince1970)
+            case .isPinned: sqlite3_bind_int(stmt, index, entry.isPinned ? 1 : 0)
+            case .isFavorite: sqlite3_bind_int(stmt, index, entry.isFavorite ? 1 : 0)
+            case .isArchived: sqlite3_bind_int(stmt, index, entry.isArchived ? 1 : 0)
+            case .deletedAt:
+                if let deletedAt = entry.deletedAt {
+                    sqlite3_bind_double(stmt, index, deletedAt.timeIntervalSince1970)
+                } else {
+                    sqlite3_bind_null(stmt, index)
+                }
+            case .wordCount: sqlite3_bind_int(stmt, index, Int32(wordCount))
+            case .isHidden: sqlite3_bind_int(stmt, index, entry.isHidden ? 1 : 0)
+            case .journalId:
+                bindText(stmt, index: index, value: entry.journalId.isEmpty ? JournalDefaults.defaultJournalId : entry.journalId)
+            case .body: continue   // never written (legacy fallback column)
+            }
         }
-        sqlite3_bind_int(stmt, 12, Int32(wordCount))
-        sqlite3_bind_int(stmt, 13, entry.isHidden ? 1 : 0)
-        bindText(stmt, index: 14, value: entry.journalId.isEmpty ? JournalDefaults.defaultJournalId : entry.journalId)
     }
 
     /// Moves an entry to the trash. Recoverable for `trashRetentionDays`.
