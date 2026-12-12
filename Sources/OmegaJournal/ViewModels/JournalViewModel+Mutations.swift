@@ -166,7 +166,7 @@ extension JournalViewModel {
         if privacyReindex { spotlight.schedulePrivacyReindex(db: db) }
         let changed = Set(ids)
         if clearsSelection, let selected = selectedEntryId, changed.contains(selected) { selectedEntryId = nil }
-        if closesEditor, let editing = editingEntryId, changed.contains(editing) { editingEntryId = nil }
+        if closesEditor, let editing = editingEntryId, changed.contains(editing) { editor.close(.libraryChange) }
         if let undo = undo() { registerLibraryUndo(undo.name) { undo.inverse($0) } }
         if endsBulkSelection { clearBulkSelection() }
         relocateEntries(ids)
@@ -217,7 +217,7 @@ extension JournalViewModel {
         trashedEntries.removeAll { $0.id == entry.id }
         hiddenEntries.removeAll { $0.id == entry.id }
         if selectedEntryId == entry.id { selectedEntryId = nil }
-        if editingEntryId == entry.id { editingEntryId = nil }
+        if editingEntryId == entry.id { editor.close(.deleted) }
         refreshTagCounts()
         notifyPeers(changed: [entry.id])
         showToast("Deleted permanently", isError: true)

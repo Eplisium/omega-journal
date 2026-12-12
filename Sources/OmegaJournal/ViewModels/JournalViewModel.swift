@@ -50,21 +50,11 @@ final class JournalViewModel {
 
     // Selection & editing
     var selectedEntryId: String?
-    /// Every path that closes the editor (Done, trash, hide, bulk trash, a
-    /// move out of scope, a restore) also leaves Zen and settles the save
-    /// indicator here, so the next editor never opens straight into
-    /// full-window Zen with a stale "Saved"/"Saving…" footer.
-    var editingEntryId: String? {
-        didSet {
-            // The blank-draft marker belongs to one editor session only.
-            if newDraftId != nil, newDraftId != editingEntryId { newDraftId = nil }
-            if autoContextDraft != nil, autoContextDraft?.id != newDraftId { autoContextDraft = nil }
-            guard editingEntryId == nil, oldValue != nil else { return }
-            if isZenMode { isZenMode = false }
-            let settled = currentFailureState ?? .idle
-            if saveState != settled { saveState = settled }
-        }
-    }
+    /// The open editor (entry id, draft markers, Zen, mode, save indicator);
+    /// `editingEntryId`, `newDraftId`, `isZenMode`, `editorMode` and
+    /// `saveState` forward to it (`JournalViewModel+Editor`). Every path that
+    /// closes the editor goes through `editor.close(_:)`.
+    @ObservationIgnored let editor: EditorSession
 
     // Search & filtering
     var searchText: String = ""
@@ -138,8 +128,6 @@ final class JournalViewModel {
     @ObservationIgnored var insightsThemeCache = InsightsThemeCache()
 
     // UI state
-    var editorMode: EditorMode = .write
-    var isZenMode = false
     var showCommandPalette = false
     var toast: Toast?
 
@@ -153,10 +141,7 @@ final class JournalViewModel {
     /// snapshots, write path). The members below forward to it under their
     /// historical names so callers and tests are unchanged.
     @ObservationIgnored let saveQueue: SaveQueue
-    /// Editor save indicator: `.pending` while a debounced autosave is queued,
-    /// `.failed(reason)` while any snapshot in `unsavedSnapshots` is unsaved.
     typealias SaveState = SaveStatus
-    var saveState: SaveState = .idle
     /// Last tag rename/delete, applied to unsaved snapshots and published so an
     /// open editor rewrites its own tag list the same way.
     private(set) var lastTagRewrite: SaveTagRewrite?
@@ -180,33 +165,11 @@ final class JournalViewModel {
     /// False until `init` finishes, so loading saved view state never
     /// re-persists it (the Combine sinks this replaces used `dropFirst`).
     @ObservationIgnored var persistsViewState = false
-    /// The blank entry the open editor session created (⌘N, a Calendar day),
-    /// until it is given any content. Only this draft may be discarded
-    /// outright; any other entry that ends up empty goes to Trash instead.
-    @ObservationIgnored var newDraftId: String? {
-        didSet { if newDraftId == nil { autoContextDraft = nil } }
-    }
-    /// The automatic context (place / weather / events) the editor added to
-    /// the new draft by itself, as the full body it produced. A draft holding
-    /// only that is still discarded on Done (`isDiscardableDraftContent`).
-    @ObservationIgnored var autoContextDraft: (id: String, body: String)?
     /// Distinct writing days, cached against a cheap fingerprint so keystroke-driven
     /// `entries` updates don't redo calendar math (see `writingDays`).
     @ObservationIgnored var writingDaysCache: (key: [Double], days: Set<Date>)?
 
-    enum EditorMode: String, CaseIterable, Identifiable {
-        case write = "Write"
-        case split = "Split"
-        case preview = "Preview"
-        var id: String { rawValue }
-        var icon: String {
-            switch self {
-            case .write: "pencil"
-            case .split: "rectangle.split.2x1"
-            case .preview: "eye"
-            }
-        }
-    }
+    typealias EditorMode = EditorSession.EditorMode
 
     /// A transient banner message shown at the top of the detail pane.
     struct Toast: Identifiable, Equatable {
@@ -223,6 +186,7 @@ final class JournalViewModel {
     init(database: DatabaseManager = .shared) {
         db = database
         saveQueue = SaveQueue(db: database)
+        editor = EditorSession(db: database, saveQueue: saveQueue)
         // Surface database write failures that used to be swallowed. The
         // reporter is installed before reload() so launch-time failures
         // (migration, reconciliation) still reach the user.
@@ -368,7 +332,7 @@ final class JournalViewModel {
     /// autosave was already persisted at the top of `reload()`.
     func dropDanglingSelectionAndEditor() {
         if let selected = selectedEntryId, entry(id: selected) == nil { selectedEntryId = nil }
-        if let editing = editingEntryId, entry(id: editing) == nil { editingEntryId = nil }
+        if let editing = editingEntryId, entry(id: editing) == nil { editor.close(.leftScope) }
     }
 
     func loadTemplates() {
@@ -697,8 +661,7 @@ final class JournalViewModel {
         updateSaveStateAfterWrite()
         insertCreated(entry)
         selectedEntryId = entry.id
-        editingEntryId = entry.id
-        if Self.isBlank(entry) { newDraftId = entry.id }
+        editor.open(entry.id, asNewDraft: Self.isBlank(entry))
         refreshTagCounts()
         return entry
     }
@@ -732,8 +695,7 @@ final class JournalViewModel {
         updateSaveStateAfterWrite()
         insertCreated(entry)
         selectedEntryId = entry.id
-        editingEntryId = entry.id
-        newDraftId = entry.id
+        editor.open(entry.id, asNewDraft: true)
         refreshTagCounts()
     }
 
@@ -820,7 +782,7 @@ final class JournalViewModel {
                 GoalManager.shared.loadGoals()
             }
         }
-        editingEntryId = id
+        editor.open(id)
     }
 
     func stopEditing() {
@@ -836,10 +798,9 @@ final class JournalViewModel {
             // it goes to Trash (recoverable, with Undo) like any other delete.
             deleteEntry(e, toast: "Empty entry moved to Trash")
         }
-        editingEntryId = nil
-        // A failed save stays visible (and retryable) after the editor closes.
-        saveState = currentFailureState ?? .idle
-        isZenMode = false
+        // Leaves Zen and settles the indicator; a failed save stays visible
+        // (and retryable) after the editor closes.
+        editor.close(.done)
         refreshTagCounts()
         GoalManager.shared.loadGoals()
     }
@@ -924,7 +885,7 @@ final class JournalViewModel {
         flushPendingSave()
         // The open editor is resumed below, so the captures' createEntry must
         // not treat it as an abandoned blank draft and discard it.
-        editingEntryId = nil
+        editor.close(.leftScope)
         var created: [JournalEntry] = []
         for item in items {
             guard let body = QuickCapture.normalized(item.body) else { continue }
@@ -933,7 +894,7 @@ final class JournalViewModel {
                                     mood: item.mood)
             // createEntry opened an editor on the capture; close it without
             // touching the resumed entry's state.
-            editingEntryId = nil
+            editor.close(.leftScope)
             created.append(entry)
         }
         saveState = currentFailureState ?? .idle
