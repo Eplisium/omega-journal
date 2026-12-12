@@ -22,14 +22,14 @@ extension DatabaseManager {
     /// Plain path of the extra backup folder. Always written (older builds and the
     /// unsandboxed fallback read it; the UI shows it).
     static let backupFolderKey = "backupFolderPath"
-    /// Bookmark for the same folder (`MASSandboxBackupFolder.StoredBookmark.encoded`).
+    /// Bookmark for the same folder (`SandboxBackupFolder.StoredBookmark.encoded`).
     /// Security-scoped in sandboxed builds, so access survives a relaunch.
     static let backupFolderBookmarkKey = "backupFolderBookmark"
 
     /// Resolves the stored folder settings and persists any refreshed bookmark/path.
-    func backupFolderState(environment env: MASSandboxBackupFolder.Environment = MASSandboxBackupFolder.environment)
-        -> MASSandboxBackupFolder.State {
-        let r = MASSandboxBackupFolder.resolve(path: getSetting(Self.backupFolderKey, defaultValue: ""),
+    func backupFolderState(environment env: SandboxBackupFolder.Environment = SandboxBackupFolder.environment)
+        -> SandboxBackupFolder.State {
+        let r = SandboxBackupFolder.resolve(path: getSetting(Self.backupFolderKey, defaultValue: ""),
                                                bookmark: getSetting(Self.backupFolderBookmarkKey, defaultValue: ""),
                                                environment: env)
         // Refreshing is opportunistic: a read-only journal just resolves again next time.
@@ -48,14 +48,14 @@ extension DatabaseManager {
     /// sandbox, a folder that can't be remembered across launches.
     @discardableResult
     func setChosenBackupFolder(_ url: URL?,
-                               environment env: MASSandboxBackupFolder.Environment = MASSandboxBackupFolder.environment) -> Bool {
+                               environment env: SandboxBackupFolder.Environment = SandboxBackupFolder.environment) -> Bool {
         guard let url else {
             _ = setSetting(Self.backupFolderKey, value: "")
             _ = setSetting(Self.backupFolderBookmarkKey, value: "")
             return true
         }
         if Self.samePath(url, backupsDirectory) { return false }
-        let bookmark = MASSandboxBackupFolder.bookmarkForNewFolder(url, environment: env)
+        let bookmark = SandboxBackupFolder.bookmarkForNewFolder(url, environment: env)
         if env.isSandboxed && bookmark == nil { return false }
         _ = setSetting(Self.backupFolderKey, value: url.path)
         _ = setSetting(Self.backupFolderBookmarkKey, value: bookmark?.encoded ?? "")
@@ -64,31 +64,31 @@ extension DatabaseManager {
 
     /// Runs `body` with (security-scoped) access to the chosen folder; nil when no
     /// usable folder is set. Access is always released, also when `body` throws.
-    func withChosenBackupFolder<T>(environment env: MASSandboxBackupFolder.Environment = MASSandboxBackupFolder.environment,
+    func withChosenBackupFolder<T>(environment env: SandboxBackupFolder.Environment = SandboxBackupFolder.environment,
                                    _ body: (URL) throws -> T) rethrows -> T? {
-        try MASSandboxBackupFolder.withAccess(to: backupFolderState(environment: env), environment: env, body)
+        try SandboxBackupFolder.withAccess(to: backupFolderState(environment: env), environment: env, body)
     }
 
     /// Reads a backup file, opening the chosen folder's security scope when the file
     /// lives there (restore / verify of an "extra folder" backup in the sandbox).
     func readBackupFile(at url: URL,
-                        environment env: MASSandboxBackupFolder.Environment = MASSandboxBackupFolder.environment) throws -> Data {
+                        environment env: SandboxBackupFolder.Environment = SandboxBackupFolder.environment) throws -> Data {
         let state = backupFolderState(environment: env)
-        if let folder = state.url, MASSandboxBackupFolder.isInside(url, folder: folder),
-           let data = try MASSandboxBackupFolder.withAccess(to: state, environment: env, { _ in try Data(contentsOf: url) }) {
+        if let folder = state.url, SandboxBackupFolder.isInside(url, folder: folder),
+           let data = try SandboxBackupFolder.withAccess(to: state, environment: env, { _ in try Data(contentsOf: url) }) {
             return data
         }
         return try Data(contentsOf: url)
     }
 
     /// Path equality after standardizing and resolving symlinks (`/var` vs `/private/var`, trailing `/`).
-    static func samePath(_ a: URL, _ b: URL) -> Bool { MASSandboxBackupFolder.samePath(a, b) }
+    static func samePath(_ a: URL, _ b: URL) -> Bool { SandboxBackupFolder.samePath(a, b) }
 
     /// Copies a freshly written daily or manual backup into the chosen folder and prunes old
     /// copies of the same kind there (automatic: tiered retention; manual: newest 10).
     /// Failure never fails the local backup — it is reported and the local copy stands.
     func mirrorBackupToChosenFolder(_ source: URL,
-                                    environment env: MASSandboxBackupFolder.Environment = MASSandboxBackupFolder.environment) {
+                                    environment env: SandboxBackupFolder.Environment = SandboxBackupFolder.environment) {
         let state = backupFolderState(environment: env)
         if state.needsRepick {
             reportError("The extra backup copy was skipped: choose your backup folder again in Settings › Data. Backups are still saved on this Mac.")
@@ -97,7 +97,7 @@ extension DatabaseManager {
         guard let name = state.url?.lastPathComponent else { return }
         let fm = FileManager.default
         do {
-            let done: Void? = try MASSandboxBackupFolder.withAccess(to: state, environment: env) { folder in
+            let done: Void? = try SandboxBackupFolder.withAccess(to: state, environment: env) { folder in
                 try fm.createDirectory(at: folder, withIntermediateDirectories: true)
                 let dest = folder.appendingPathComponent(source.lastPathComponent)
                 // The chosen folder may BE the local backups folder: removing `dest`

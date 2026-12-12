@@ -36,7 +36,7 @@ privacy manifest are templates in `packaging/`.
 - `Views/`: Browse, Calendar, Editor, Insights, Reading, Settings, Today and shared components.
 - `Services/`: hidden-entry lock (`BiometricAuth`), App Lock, notifications, Spotlight,
   global hotkey, on-device AI (`SmartAssist`), writing goals and audio, the direct-channel
-  update check (`W2EngUpdateChecker`) and local diagnostics (`W2EngDiagnostics`,
+  update check (`UpdateChecker`) and local diagnostics (`MetricDiagnostics`,
   `OJSignpost`).
 - `Intents/`: App Intents (Siri and Shortcuts), the command inbox and the widget snapshot
   publisher.

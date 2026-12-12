@@ -149,13 +149,13 @@ struct W2EngUpdateCheckerTests {
 
     final class Recorder {
         var requests: [URLRequest] = []
-        var presented: [W2EngUpdateChecker.Presentation] = []
+        var presented: [UpdateChecker.Presentation] = []
         var opened: [URL] = []
-        var choice: W2EngUpdateChecker.Choice = .later
+        var choice: UpdateChecker.Choice = .later
     }
 
     static func fetcher(status: Int = 200, data: Data = W2EngUpdatePolicyTests.releaseJSON(),
-                        log: @escaping @Sendable (URLRequest) -> Void = { _ in }) -> W2EngUpdateChecker.Fetcher {
+                        log: @escaping @Sendable (URLRequest) -> Void = { _ in }) -> UpdateChecker.Fetcher {
         { request in
             log(request)
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
@@ -165,9 +165,9 @@ struct W2EngUpdateCheckerTests {
 
     static func make(channel: AppEnvironment.Channel = .direct, current: String? = "1.2.0",
                      environment: [String: String] = [:], defaults: UserDefaults = freshDefaults(),
-                     fetcher: @escaping W2EngUpdateChecker.Fetcher = fetcher(),
-                     now: Date = Date(timeIntervalSince1970: 1_800_000_000), recorder: Recorder) -> W2EngUpdateChecker {
-        W2EngUpdateChecker(defaults: defaults, channel: channel, currentVersion: current, environment: environment,
+                     fetcher: @escaping UpdateChecker.Fetcher = fetcher(),
+                     now: Date = Date(timeIntervalSince1970: 1_800_000_000), recorder: Recorder) -> UpdateChecker {
+        UpdateChecker(defaults: defaults, channel: channel, currentVersion: current, environment: environment,
                            fetcher: fetcher, now: { now },
                            presenter: { recorder.presented.append($0); return recorder.choice },
                            openURL: { recorder.opened.append($0) })
@@ -180,7 +180,7 @@ struct W2EngUpdateCheckerTests {
         let checker = Self.make(defaults: defaults, recorder: rec)
         #expect(!checker.automaticChecks)
         checker.automaticChecks = true
-        #expect(defaults.bool(forKey: W2EngUpdateChecker.automaticChecksKey))
+        #expect(defaults.bool(forKey: UpdateChecker.automaticChecksKey))
         #expect(Self.make(defaults: defaults, recorder: rec).automaticChecks)
     }
 
@@ -266,7 +266,7 @@ struct W2EngUpdateCheckerTests {
         #expect(await limited.check(trigger: .automatic) == nil)
         #expect(rec.presented.isEmpty)
         _ = await limited.check(trigger: .user)
-        #expect(rec.presented == [.failed(W2EngUpdateChecker.message(forStatus: 403))])
+        #expect(rec.presented == [.failed(UpdateChecker.message(forStatus: 403))])
         if case .failed = limited.state {} else { Issue.record("state should be failed") }
 
         rec.presented.removeAll()
@@ -282,9 +282,9 @@ struct W2EngUpdateCheckerTests {
 
     @Test("status messages never echo server text")
     func statusMessages() {
-        #expect(W2EngUpdateChecker.message(forStatus: 404).contains("No release"))
-        #expect(W2EngUpdateChecker.message(forStatus: 429).contains("limiting"))
-        #expect(W2EngUpdateChecker.message(forStatus: 500).contains("HTTP 500"))
+        #expect(UpdateChecker.message(forStatus: 404).contains("No release"))
+        #expect(UpdateChecker.message(forStatus: 429).contains("limiting"))
+        #expect(UpdateChecker.message(forStatus: 500).contains("HTTP 500"))
     }
 
     @Test("menu item and settings row render nothing in the App Store channel")
@@ -294,8 +294,8 @@ struct W2EngUpdateCheckerTests {
         let store = Self.make(channel: .appStore, recorder: rec)
         let direct = Self.make(channel: .direct, recorder: rec)
         // The views read `isSupported`; render both to make sure they build.
-        _ = W2EngUpdateMenuItems(checker: store).body
-        _ = W2EngUpdateSettingsRow(checker: direct).body
+        _ = UpdateMenuItems(checker: store).body
+        _ = UpdateSettingsRow(checker: direct).body
         #expect(!store.isSupported && direct.isSupported)
     }
 }

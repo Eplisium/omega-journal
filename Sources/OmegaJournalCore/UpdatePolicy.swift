@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Update checks for the direct (DMG) channel (wave 2, eng)
 //
-// Pure logic behind `W2EngUpdateChecker` (app target): parsing the GitHub
+// Pure logic behind `UpdateChecker` (app target): parsing the GitHub
 // Releases API answer, comparing versions, deciding when a check is due and
 // which links are safe to open. No networking here, so every rule is unit
 // tested without a network (`W2EngUpdatePolicyTests`).

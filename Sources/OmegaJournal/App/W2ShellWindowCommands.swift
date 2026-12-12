@@ -346,7 +346,7 @@ struct W2ShellMenuCommands: Commands {
 
         CommandGroup(replacing: .help) {
             // App Store: support page + privacy policy, no GitHub. Direct: GitHub help/issues + privacy policy.
-            ForEach(MASSandboxHelpMenu.items(for: AppEnvironment.channel)) { item in
+            ForEach(HelpMenuLinks.items(for: AppEnvironment.channel)) { item in
                 Button(item.title) {
                     switch item.action {
                     case .open(let url): NSWorkspace.shared.open(url)
@@ -355,9 +355,9 @@ struct W2ShellMenuCommands: Commands {
                 }
             }
             Divider()
-            Button("Reveal Diagnostics") { W2EngDiagnostics.revealInFinder() }
+            Button("Reveal Diagnostics") { MetricDiagnostics.revealInFinder() }
             // "Check for Updates…" — empty in the App Store build.
-            W2EngUpdateMenuItems()
+            UpdateMenuItems()
         }
     }
 

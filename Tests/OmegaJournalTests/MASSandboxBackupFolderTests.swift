@@ -4,7 +4,7 @@ import Testing
 
 /// Bookmark coder that stores the path as the "bookmark" and can simulate
 /// stale / unresolvable bookmarks and creation failures.
-private final class FakeBookmarkCoder: MASSandboxBookmarkCoding, @unchecked Sendable {
+private final class FakeBookmarkCoder: BookmarkCoding, @unchecked Sendable {
     var makeFails = false
     var resolveFails = false
     var stale = false
@@ -27,7 +27,7 @@ private final class FakeBookmarkCoder: MASSandboxBookmarkCoding, @unchecked Send
 }
 
 /// Accessor that counts start/stop calls so tests can prove they are balanced.
-private final class CountingAccessor: MASSandboxScopeAccessing, @unchecked Sendable {
+private final class CountingAccessor: SecurityScopeAccessing, @unchecked Sendable {
     var grants = true
     private(set) var starts = 0
     private(set) var stops = 0
@@ -48,23 +48,23 @@ private struct BodyError: Error {}
 @MainActor
 struct MASSandboxBackupFolderTests {
     private func env(sandboxed: Bool, coder: FakeBookmarkCoder = FakeBookmarkCoder(),
-                     accessor: CountingAccessor = CountingAccessor()) -> MASSandboxBackupFolder.Environment {
-        MASSandboxBackupFolder.Environment(isSandboxed: sandboxed, coder: coder, accessor: accessor)
+                     accessor: CountingAccessor = CountingAccessor()) -> SandboxBackupFolder.Environment {
+        SandboxBackupFolder.Environment(isSandboxed: sandboxed, coder: coder, accessor: accessor)
     }
 
     private func scopedBookmark(_ path: String) -> String {
-        MASSandboxBackupFolder.StoredBookmark(data: Data(path.utf8), securityScoped: true).encoded
+        SandboxBackupFolder.StoredBookmark(data: Data(path.utf8), securityScoped: true).encoded
     }
 
     private func plainBookmark(_ path: String) -> String {
-        MASSandboxBackupFolder.StoredBookmark(data: Data(path.utf8), securityScoped: false).encoded
+        SandboxBackupFolder.StoredBookmark(data: Data(path.utf8), securityScoped: false).encoded
     }
 
     // MARK: Pure resolution
 
     @Test("nothing stored means no extra folder")
     func notSet() {
-        let r = MASSandboxBackupFolder.resolve(path: "", bookmark: "", environment: env(sandboxed: true))
+        let r = SandboxBackupFolder.resolve(path: "", bookmark: "", environment: env(sandboxed: true))
         #expect(r.state == .notSet)
         #expect(r.updatedBookmark == nil)
     }
@@ -72,7 +72,7 @@ struct MASSandboxBackupFolderTests {
     @Test("legacy path only, unsandboxed: keeps using the path and upgrades to a plain bookmark")
     func legacyPathUnsandboxed() {
         let coder = FakeBookmarkCoder()
-        let r = MASSandboxBackupFolder.resolve(path: "/Volumes/Backup/Omega", bookmark: "",
+        let r = SandboxBackupFolder.resolve(path: "/Volumes/Backup/Omega", bookmark: "",
                                                environment: env(sandboxed: false, coder: coder))
         #expect(r.state == .ready(URL(fileURLWithPath: "/Volumes/Backup/Omega", isDirectory: true), securityScoped: false))
         #expect(r.updatedBookmark?.securityScoped == false)
@@ -83,7 +83,7 @@ struct MASSandboxBackupFolderTests {
     func legacyPathUnsandboxedBookmarkFails() {
         let coder = FakeBookmarkCoder()
         coder.makeFails = true
-        let r = MASSandboxBackupFolder.resolve(path: "/Volumes/Backup/Omega", bookmark: "",
+        let r = SandboxBackupFolder.resolve(path: "/Volumes/Backup/Omega", bookmark: "",
                                                environment: env(sandboxed: false, coder: coder))
         #expect(r.state.url?.path == "/Volumes/Backup/Omega")
         #expect(r.updatedBookmark == nil)
@@ -92,7 +92,7 @@ struct MASSandboxBackupFolderTests {
     @Test("legacy path only, sandboxed: the user must choose the folder again")
     func legacyPathSandboxed() {
         let coder = FakeBookmarkCoder()
-        let r = MASSandboxBackupFolder.resolve(path: "/Volumes/Backup/Omega", bookmark: "",
+        let r = SandboxBackupFolder.resolve(path: "/Volumes/Backup/Omega", bookmark: "",
                                                environment: env(sandboxed: true, coder: coder))
         #expect(r.state == .needsRepick(lastKnownPath: "/Volumes/Backup/Omega"))
         #expect(coder.made.isEmpty)
@@ -101,7 +101,7 @@ struct MASSandboxBackupFolderTests {
     @Test("security-scoped bookmark resolves in the sandbox; the access probe is balanced")
     func scopedBookmarkResolves() {
         let accessor = CountingAccessor()
-        let r = MASSandboxBackupFolder.resolve(path: "/Users/x/iCloud/OJ", bookmark: scopedBookmark("/Users/x/iCloud/OJ"),
+        let r = SandboxBackupFolder.resolve(path: "/Users/x/iCloud/OJ", bookmark: scopedBookmark("/Users/x/iCloud/OJ"),
                                                environment: env(sandboxed: true, accessor: accessor))
         #expect(r.state == .ready(URL(fileURLWithPath: "/Users/x/iCloud/OJ", isDirectory: true), securityScoped: true))
         #expect(r.updatedBookmark == nil && r.updatedPath == nil)
@@ -112,7 +112,7 @@ struct MASSandboxBackupFolderTests {
     func staleBookmarkRefreshed() {
         let coder = FakeBookmarkCoder(); coder.stale = true
         let accessor = CountingAccessor()
-        let r = MASSandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
+        let r = SandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
                                                environment: env(sandboxed: true, coder: coder, accessor: accessor))
         #expect(r.state.url != nil)
         #expect(r.updatedBookmark?.securityScoped == true)
@@ -123,7 +123,7 @@ struct MASSandboxBackupFolderTests {
     @Test("a moved folder is followed and its new path remembered")
     func movedFolderFollowed() {
         let coder = FakeBookmarkCoder(); coder.movedTo = URL(fileURLWithPath: "/Users/x/Renamed", isDirectory: true)
-        let r = MASSandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: plainBookmark("/Users/x/OJ"),
+        let r = SandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: plainBookmark("/Users/x/OJ"),
                                                environment: env(sandboxed: false, coder: coder))
         #expect(r.state.url?.path == "/Users/x/Renamed")
         #expect(r.updatedPath == "/Users/x/Renamed")
@@ -132,20 +132,20 @@ struct MASSandboxBackupFolderTests {
     @Test("unresolvable bookmark: needs re-pick in the sandbox, path fallback outside it")
     func unresolvable() {
         let coder = FakeBookmarkCoder(); coder.resolveFails = true
-        let sandboxed = MASSandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
+        let sandboxed = SandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
                                                        environment: env(sandboxed: true, coder: coder))
         #expect(sandboxed.state == .needsRepick(lastKnownPath: "/Users/x/OJ"))
-        let direct = MASSandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
+        let direct = SandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
                                                     environment: env(sandboxed: false, coder: coder))
         #expect(direct.state == .ready(URL(fileURLWithPath: "/Users/x/OJ", isDirectory: true), securityScoped: false))
         // Undecodable bookmark text with no path still counts as "chosen, needs re-pick".
-        let junk = MASSandboxBackupFolder.resolve(path: "", bookmark: "scoped:@@@", environment: env(sandboxed: true))
+        let junk = SandboxBackupFolder.resolve(path: "", bookmark: "scoped:@@@", environment: env(sandboxed: true))
         #expect(junk.state.needsRepick)
     }
 
     @Test("a plain (unsandboxed) bookmark grants nothing inside the sandbox")
     func plainBookmarkInSandbox() {
-        let r = MASSandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: plainBookmark("/Users/x/OJ"),
+        let r = SandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: plainBookmark("/Users/x/OJ"),
                                                environment: env(sandboxed: true))
         #expect(r.state.needsRepick)
     }
@@ -153,7 +153,7 @@ struct MASSandboxBackupFolderTests {
     @Test("bookmark resolves but the sandbox refuses access: needs re-pick, nothing left open")
     func accessRefused() {
         let accessor = CountingAccessor(); accessor.grants = false
-        let r = MASSandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
+        let r = SandboxBackupFolder.resolve(path: "/Users/x/OJ", bookmark: scopedBookmark("/Users/x/OJ"),
                                                environment: env(sandboxed: true, accessor: accessor))
         #expect(r.state.needsRepick)
         #expect(accessor.stops == 0)
@@ -162,20 +162,20 @@ struct MASSandboxBackupFolderTests {
     @Test("new folder: scoped bookmark when sandboxed, plain when not, nil when creation fails")
     func newFolderBookmark() {
         let url = URL(fileURLWithPath: "/Users/x/OJ", isDirectory: true)
-        #expect(MASSandboxBackupFolder.bookmarkForNewFolder(url, environment: env(sandboxed: true))?.securityScoped == true)
-        #expect(MASSandboxBackupFolder.bookmarkForNewFolder(url, environment: env(sandboxed: false))?.securityScoped == false)
+        #expect(SandboxBackupFolder.bookmarkForNewFolder(url, environment: env(sandboxed: true))?.securityScoped == true)
+        #expect(SandboxBackupFolder.bookmarkForNewFolder(url, environment: env(sandboxed: false))?.securityScoped == false)
         let failing = FakeBookmarkCoder(); failing.makeFails = true
-        #expect(MASSandboxBackupFolder.bookmarkForNewFolder(url, environment: env(sandboxed: true, coder: failing)) == nil)
+        #expect(SandboxBackupFolder.bookmarkForNewFolder(url, environment: env(sandboxed: true, coder: failing)) == nil)
     }
 
     @Test("stored bookmark text round-trips; junk is rejected")
     func storedBookmarkEncoding() {
-        let b = MASSandboxBackupFolder.StoredBookmark(data: Data([1, 2, 3]), securityScoped: true)
-        #expect(MASSandboxBackupFolder.StoredBookmark(encoded: b.encoded) == b)
+        let b = SandboxBackupFolder.StoredBookmark(data: Data([1, 2, 3]), securityScoped: true)
+        #expect(SandboxBackupFolder.StoredBookmark(encoded: b.encoded) == b)
         #expect(b.encoded.hasPrefix("scoped:"))
-        #expect(MASSandboxBackupFolder.StoredBookmark(encoded: "") == nil)
-        #expect(MASSandboxBackupFolder.StoredBookmark(encoded: "other:AQID") == nil)
-        #expect(MASSandboxBackupFolder.StoredBookmark(encoded: "plain:not base64!") == nil)
+        #expect(SandboxBackupFolder.StoredBookmark(encoded: "") == nil)
+        #expect(SandboxBackupFolder.StoredBookmark(encoded: "other:AQID") == nil)
+        #expect(SandboxBackupFolder.StoredBookmark(encoded: "plain:not base64!") == nil)
     }
 
     // MARK: Access wrapper
@@ -184,16 +184,16 @@ struct MASSandboxBackupFolderTests {
     func withAccessBalanced() throws {
         let accessor = CountingAccessor()
         let e = env(sandboxed: true, accessor: accessor)
-        let state = MASSandboxBackupFolder.State.ready(URL(fileURLWithPath: "/x", isDirectory: true), securityScoped: true)
-        let value = MASSandboxBackupFolder.withAccess(to: state, environment: e) { _ in 42 }
+        let state = SandboxBackupFolder.State.ready(URL(fileURLWithPath: "/x", isDirectory: true), securityScoped: true)
+        let value = SandboxBackupFolder.withAccess(to: state, environment: e) { _ in 42 }
         #expect(value == 42 && accessor.starts == 1 && accessor.open == 0)
         #expect(throws: BodyError.self) {
-            try MASSandboxBackupFolder.withAccess(to: state, environment: e) { _ -> Int in throw BodyError() }
+            try SandboxBackupFolder.withAccess(to: state, environment: e) { _ -> Int in throw BodyError() }
         }
         #expect(accessor.starts == 2 && accessor.open == 0)
         // Unscoped (unsandboxed) folders never touch the accessor.
-        let plain = MASSandboxBackupFolder.State.ready(URL(fileURLWithPath: "/x", isDirectory: true), securityScoped: false)
-        #expect(MASSandboxBackupFolder.withAccess(to: plain, environment: e) { _ in 1 } == 1)
+        let plain = SandboxBackupFolder.State.ready(URL(fileURLWithPath: "/x", isDirectory: true), securityScoped: false)
+        #expect(SandboxBackupFolder.withAccess(to: plain, environment: e) { _ in 1 } == 1)
         #expect(accessor.starts == 2)
     }
 
@@ -201,10 +201,10 @@ struct MASSandboxBackupFolderTests {
     func withAccessRefused() {
         let accessor = CountingAccessor()
         var calls = 0
-        _ = MASSandboxBackupFolder.withAccess(to: .needsRepick(lastKnownPath: "/x"), environment: env(sandboxed: true, accessor: accessor)) { _ in calls += 1 }
-        _ = MASSandboxBackupFolder.withAccess(to: .notSet, environment: env(sandboxed: true, accessor: accessor)) { _ in calls += 1 }
+        _ = SandboxBackupFolder.withAccess(to: .needsRepick(lastKnownPath: "/x"), environment: env(sandboxed: true, accessor: accessor)) { _ in calls += 1 }
+        _ = SandboxBackupFolder.withAccess(to: .notSet, environment: env(sandboxed: true, accessor: accessor)) { _ in calls += 1 }
         accessor.grants = false
-        let r: Int? = MASSandboxBackupFolder.withAccess(
+        let r: Int? = SandboxBackupFolder.withAccess(
             to: .ready(URL(fileURLWithPath: "/x"), securityScoped: true), environment: env(sandboxed: true, accessor: accessor)) { _ in calls += 1; return 1 }
         #expect(r == nil && calls == 0 && accessor.stops == 0)
     }
@@ -213,13 +213,13 @@ struct MASSandboxBackupFolderTests {
 
     @Test("panel copy: re-pick state asks clearly and reassures that local backups continue")
     func panelCopy() {
-        let repick = MASSandboxBackupFolderCopy(state: .needsRepick(lastKnownPath: "/Volumes/Disk/OJ Backups"))
+        let repick = SandboxBackupFolderCopy(state: .needsRepick(lastKnownPath: "/Volumes/Disk/OJ Backups"))
         #expect(repick.title == "Choose your backup folder again")
         #expect(repick.detail.contains("“OJ Backups”") && repick.detail.contains("still saved on this Mac"))
         #expect(repick.isWarning && repick.chooseLabel == "Choose Again…")
-        let ready = MASSandboxBackupFolderCopy(state: .ready(URL(fileURLWithPath: "/Volumes/Disk/OJ"), securityScoped: true))
+        let ready = SandboxBackupFolderCopy(state: .ready(URL(fileURLWithPath: "/Volumes/Disk/OJ"), securityScoped: true))
         #expect(!ready.isWarning && ready.detail == "/Volumes/Disk/OJ")
-        #expect(MASSandboxBackupFolderCopy(state: .notSet).detail.contains("Not set"))
+        #expect(SandboxBackupFolderCopy(state: .notSet).detail.contains("Not set"))
     }
 
     // MARK: Database integration (private temp database)
@@ -240,12 +240,12 @@ struct MASSandboxBackupFolderTests {
         _ = db.setSetting(DatabaseManager.backupFolderKey, value: extra.path)
         let e = env(sandboxed: true)
         #expect(db.backupFolderState(environment: e) == .needsRepick(lastKnownPath: extra.path))
-        let local = MASSandboxBackupFolder.$environmentOverride.withValue(e) { db.backupNow() }
+        let local = SandboxBackupFolder.$environmentOverride.withValue(e) { db.backupNow() }
         let file = try #require(local)
         #expect(FileManager.default.fileExists(atPath: file.path))
         #expect(!FileManager.default.fileExists(atPath: extra.appendingPathComponent(file.lastPathComponent).path))
         #expect(db.lastErrorMessage?.contains("choose your backup folder again") == true)
-        let infos = MASSandboxBackupFolder.$environmentOverride.withValue(e) { db.backupInfos() }
+        let infos = SandboxBackupFolder.$environmentOverride.withValue(e) { db.backupInfos() }
         #expect(infos.allSatisfy { !$0.isExternal } && !infos.isEmpty)
     }
 
@@ -261,7 +261,7 @@ struct MASSandboxBackupFolderTests {
         #expect(db.getSetting(DatabaseManager.backupFolderBookmarkKey).hasPrefix("scoped:"))
         #expect(db.getSetting(DatabaseManager.backupFolderKey) == extra.path)
 
-        try MASSandboxBackupFolder.$environmentOverride.withValue(e) {
+        try SandboxBackupFolder.$environmentOverride.withValue(e) {
             let local = try #require(db.backupNow())
             let mirrored = extra.appendingPathComponent(local.lastPathComponent)
             #expect(FileManager.default.fileExists(atPath: mirrored.path))
@@ -284,8 +284,8 @@ struct MASSandboxBackupFolderTests {
     func realBookmarksUnsandboxed() throws {
         let (db, root) = Self.makeDB()
         defer { try? FileManager.default.removeItem(at: root) }
-        let real = MASSandboxBackupFolder.Environment(isSandboxed: false, coder: MASSandboxSystemBookmarkCoder(),
-                                                     accessor: MASSandboxSystemScopeAccessor())
+        let real = SandboxBackupFolder.Environment(isSandboxed: false, coder: SystemBookmarkCoder(),
+                                                     accessor: SystemSecurityScopeAccessor())
         let extra = root.appendingPathComponent("extra", isDirectory: true)
         try FileManager.default.createDirectory(at: extra, withIntermediateDirectories: true)
         _ = db.setSetting(DatabaseManager.backupFolderKey, value: extra.path)

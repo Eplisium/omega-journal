@@ -50,7 +50,7 @@ extension SettingsView {
 
     func updatesCard(_ card: SettingsCardID) -> some View {
         SettingsCard(title: card.title, icon: card.icon) {
-            W2EngUpdateSettingsRow()
+            UpdateSettingsRow()
         }
     }
 

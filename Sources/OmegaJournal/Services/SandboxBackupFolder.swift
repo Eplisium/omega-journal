@@ -16,25 +16,25 @@ import Foundation
 
 /// Starts/stops access to a security-scoped URL. Injectable so tests can check
 /// that every start is balanced by a stop.
-protocol MASSandboxScopeAccessing {
+protocol SecurityScopeAccessing {
     func startAccessing(_ url: URL) -> Bool
     func stopAccessing(_ url: URL)
 }
 
 /// Creates and resolves bookmark data. Injectable so tests can simulate stale or
 /// unresolvable bookmarks.
-protocol MASSandboxBookmarkCoding {
+protocol BookmarkCoding {
     func makeBookmark(for url: URL, securityScoped: Bool) throws -> Data
     /// Returns the resolved URL and whether the bookmark is stale (should be re-created).
     func resolveBookmark(_ data: Data, securityScoped: Bool) throws -> (url: URL, isStale: Bool)
 }
 
-struct MASSandboxSystemScopeAccessor: MASSandboxScopeAccessing {
+struct SystemSecurityScopeAccessor: SecurityScopeAccessing {
     func startAccessing(_ url: URL) -> Bool { url.startAccessingSecurityScopedResource() }
     func stopAccessing(_ url: URL) { url.stopAccessingSecurityScopedResource() }
 }
 
-struct MASSandboxSystemBookmarkCoder: MASSandboxBookmarkCoding {
+struct SystemBookmarkCoder: BookmarkCoding {
     func makeBookmark(for url: URL, securityScoped: Bool) throws -> Data {
         try url.bookmarkData(options: securityScoped ? [.withSecurityScope] : [],
                              includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -49,17 +49,17 @@ struct MASSandboxSystemBookmarkCoder: MASSandboxBookmarkCoding {
     }
 }
 
-enum MASSandboxBackupFolder {
+enum SandboxBackupFolder {
     /// Everything that differs between the real app and a test.
     struct Environment {
         var isSandboxed: Bool
-        var coder: MASSandboxBookmarkCoding
-        var accessor: MASSandboxScopeAccessing
+        var coder: BookmarkCoding
+        var accessor: SecurityScopeAccessing
 
         static var system: Environment {
             Environment(isSandboxed: AppEnvironment.isSandboxed,
-                        coder: MASSandboxSystemBookmarkCoder(),
-                        accessor: MASSandboxSystemScopeAccessor())
+                        coder: SystemBookmarkCoder(),
+                        accessor: SystemSecurityScopeAccessor())
         }
     }
 
@@ -219,13 +219,13 @@ enum MASSandboxBackupFolder {
 }
 
 /// Wording for the "Extra backup folder" row in Settings › Data, per state.
-struct MASSandboxBackupFolderCopy: Equatable {
+struct SandboxBackupFolderCopy: Equatable {
     let title: String
     let detail: String
     let chooseLabel: String
     let isWarning: Bool
 
-    init(state: MASSandboxBackupFolder.State) {
+    init(state: SandboxBackupFolder.State) {
         switch state {
         case .notSet:
             title = "Extra backup folder"

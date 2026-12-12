@@ -109,7 +109,7 @@ The place name and coordinates are saved inside the encrypted entry. Calendar ev
 photos are read on your Mac and are never uploaded.
 
 Code: [`ContextService.swift`](../Sources/OmegaJournal/Services/ContextService.swift),
-[`W2EngUpdateChecker.swift`](../Sources/OmegaJournal/Services/W2EngUpdateChecker.swift).
+[`UpdateChecker.swift`](../Sources/OmegaJournal/Services/UpdateChecker.swift).
 
 ## Files that leave the journal
 

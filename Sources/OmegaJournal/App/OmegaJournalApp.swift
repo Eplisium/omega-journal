@@ -71,9 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         GlobalHotkey.shared.syncRegistration()
         // MetricKit payloads + crash reports into the local diagnostics folder.
-        W2EngDiagnostics.shared.start()
+        MetricDiagnostics.shared.start()
         // Direct (DMG) build only; a no-op in the App Store build.
-        W2EngUpdateChecker.shared.startAutomaticChecks()
+        UpdateChecker.shared.startAutomaticChecks()
     }
 
     /// Dock right-click menu.
@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // adopted the key. Quitting at the gate (or from the menu bar item
         // before unlocking) must not open, migrate or prompt for the journal.
         MainActor.assumeIsolated {
-            W2EngUpdateChecker.shared.stopAutomaticChecks()
+            UpdateChecker.shared.stopAutomaticChecks()
             _ = W2ShellQuitWork.run()
         }
     }

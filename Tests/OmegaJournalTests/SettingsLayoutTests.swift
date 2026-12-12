@@ -53,7 +53,7 @@ struct SettingsCatalogTests {
             // assist, idle App Lock, tips switch, update checks.
             ReadingPreferences.textFamilyKey, ReadingPreferences.lineWidthKey,
             AssistPrivacy.includeHiddenKey, AppLockIdle.settingKey,
-            TipsPolicy.showTipsKey, W2EngUpdateChecker.automaticChecksKey,
+            TipsPolicy.showTipsKey, UpdateChecker.automaticChecksKey,
         ]
         for key in appKeys {
             let owners = SettingsCardID.allCases.filter { $0.storageKeys.contains(key) }

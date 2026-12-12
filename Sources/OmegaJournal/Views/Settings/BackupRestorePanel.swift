@@ -60,7 +60,7 @@ struct AppLockPanel: View {
 struct BackupPanel: View {
     var vm: JournalViewModel
     private let theme = ThemeManager.shared
-    @State private var folderState: MASSandboxBackupFolder.State = .notSet
+    @State private var folderState: SandboxBackupFolder.State = .notSet
     @State private var backups: [BackupInfo] = []
     @State private var status: String?
     @State private var statusIsError = false
@@ -133,7 +133,7 @@ struct BackupPanel: View {
         }
     }
 
-    private var folderCopy: MASSandboxBackupFolderCopy { MASSandboxBackupFolderCopy(state: folderState) }
+    private var folderCopy: SandboxBackupFolderCopy { SandboxBackupFolderCopy(state: folderState) }
 
     private func refresh() {
         (folderState, backups) = vm.backupPanelState()

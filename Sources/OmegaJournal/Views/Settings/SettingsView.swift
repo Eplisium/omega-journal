@@ -171,7 +171,7 @@ struct SettingsView: View {
         case .dangerZone: if !vm.trashedEntries.isEmpty { emptyTrashCard(card) }
         case .shortcuts: shortcutsCard(card)
         // Direct (DMG) build only; the App Store updates the app itself.
-        case .updates: if W2EngUpdateChecker.shared.isSupported { updatesCard(card) }
+        case .updates: if UpdateChecker.shared.isSupported { updatesCard(card) }
         }
     }
 }

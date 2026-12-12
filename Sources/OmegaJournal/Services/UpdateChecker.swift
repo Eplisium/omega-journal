@@ -19,7 +19,7 @@ import SwiftUI
 /// remembers state in UserDefaults (not the journal database, so a check
 /// never waits for the encryption key) and shows the result.
 @Observable
-final class W2EngUpdateChecker {
+final class UpdateChecker {
     enum State: Equatable {
         case idle
         case checking
@@ -48,7 +48,7 @@ final class W2EngUpdateChecker {
     static let lastCheckKey = "updates.lastCheck"
     static let skippedVersionKey = "updates.skippedVersion"
 
-    static let shared = W2EngUpdateChecker()
+    static let shared = UpdateChecker()
 
     private(set) var state: State = .idle
     /// Mirrors UserDefaults so SwiftUI toggles observe it. Off by default:
@@ -76,7 +76,7 @@ final class W2EngUpdateChecker {
          channel: AppEnvironment.Channel = AppEnvironment.channel,
          currentVersion: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
          environment: [String: String] = ProcessInfo.processInfo.environment,
-         fetcher: @escaping Fetcher = W2EngUpdateChecker.liveFetch,
+         fetcher: @escaping Fetcher = UpdateChecker.liveFetch,
          now: @escaping () -> Date = Date.init,
          presenter: ((Presentation) -> Choice)? = nil,
          openURL: ((URL) -> Void)? = nil) {
@@ -86,7 +86,7 @@ final class W2EngUpdateChecker {
         self.environment = environment
         self.fetcher = fetcher
         self.now = now
-        self.presenter = presenter ?? W2EngUpdateChecker.alertPresenter
+        self.presenter = presenter ?? UpdateChecker.alertPresenter
         self.openURL = openURL ?? { NSWorkspace.shared.open($0) }
         automaticChecks = defaults.bool(forKey: Self.automaticChecksKey)
     }
@@ -272,9 +272,9 @@ final class W2EngUpdateChecker {
 
 /// Help-menu item. Shows nothing in the App Store build.
 ///
-///     CommandGroup(replacing: .help) { …existing items…; W2EngUpdateMenuItems() }
-struct W2EngUpdateMenuItems: View {
-    var checker: W2EngUpdateChecker = .shared
+///     CommandGroup(replacing: .help) { …existing items…; UpdateMenuItems() }
+struct UpdateMenuItems: View {
+    var checker: UpdateChecker = .shared
 
     var body: some View {
         if checker.isSupported {
@@ -289,8 +289,8 @@ struct W2EngUpdateMenuItems: View {
 
 /// Settings row: automatic daily check toggle + "Check Now". Empty in the
 /// App Store build.
-struct W2EngUpdateSettingsRow: View {
-    @Bindable var checker: W2EngUpdateChecker = .shared
+struct UpdateSettingsRow: View {
+    @Bindable var checker: UpdateChecker = .shared
 
     var body: some View {
         if checker.isSupported {

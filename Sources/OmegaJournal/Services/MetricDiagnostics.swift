@@ -9,7 +9,7 @@ import os
 // Two tools for finding hangs and slow paths in shipped builds, neither of
 // which sends anything anywhere:
 //
-// 1. `W2EngDiagnostics`: a MetricKit subscriber. macOS hands the app a
+// 1. `MetricDiagnostics`: a MetricKit subscriber. macOS hands the app a
 //    payload about once a day (hangs, crashes, CPU and disk exceptions, launch
 //    and responsiveness metrics from earlier sessions). Each payload is saved
 //    as JSON in `Application Support/OmegaJournal/Diagnostics` (0700 folder,
@@ -25,7 +25,7 @@ import os
 // macOS 26 SDK, so the new API waits until the toolchain floor moves.
 
 /// Where diagnostic payloads are written and how many are kept.
-nonisolated struct W2EngDiagnosticsStore: Sendable {
+nonisolated struct DiagnosticsStore: Sendable {
     static let maxFiles = 30
     static let folderName = "Diagnostics"
 
@@ -96,15 +96,15 @@ nonisolated struct W2EngDiagnosticsStore: Sendable {
 /// MetricKit subscriber. Register once at launch with `start()`; callbacks
 /// arrive on a background queue, so this type is nonisolated and only does
 /// file I/O.
-nonisolated final class W2EngDiagnostics: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
-    static let shared = W2EngDiagnostics()
+nonisolated final class MetricDiagnostics: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
+    static let shared = MetricDiagnostics()
     static let log = Logger(subsystem: OmegaLog.subsystem, category: "diagnostics")
 
-    let store: W2EngDiagnosticsStore
+    let store: DiagnosticsStore
     private let lock = NSLock()
     private var started = false   // guarded by `lock`
 
-    init(store: W2EngDiagnosticsStore = W2EngDiagnosticsStore(directory: W2EngDiagnosticsStore.defaultDirectory())) {
+    init(store: DiagnosticsStore = DiagnosticsStore(directory: DiagnosticsStore.defaultDirectory())) {
         self.store = store
         super.init()
     }
@@ -156,7 +156,7 @@ nonisolated final class W2EngDiagnostics: NSObject, MXMetricManagerSubscriber, @
 
     /// Opens the Diagnostics folder in Finder (creating it if needed), for Help ▸ Reveal Diagnostics.
     @MainActor
-    static func revealInFinder(store: W2EngDiagnosticsStore = shared.store) {
+    static func revealInFinder(store: DiagnosticsStore = shared.store) {
         try? FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o700])
         if let newest = store.files().first {

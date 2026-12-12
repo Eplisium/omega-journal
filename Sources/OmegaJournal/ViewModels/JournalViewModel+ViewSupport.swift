@@ -47,7 +47,7 @@ extension JournalViewModel {
     // (`BackupWork` serialises them).
 
     /// Re-reads the backup folder state and the backup list.
-    func backupPanelState() -> (folder: MASSandboxBackupFolder.State, backups: [BackupInfo]) {
+    func backupPanelState() -> (folder: SandboxBackupFolder.State, backups: [BackupInfo]) {
         (db.backupFolderState(), db.backupInfos())
     }
 

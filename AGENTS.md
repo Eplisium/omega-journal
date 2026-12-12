@@ -174,5 +174,5 @@ Rules:
   line). `.foregroundColor(` is banned by a custom rule: use `.foregroundStyle(` with `Color.primary` /
   `Color.secondary` spelled out. Every script must pass
   `shellcheck -x`. `scripts/check_deployment_target.sh` keeps all macOS 14 declarations in step.
-- `W2EngUpdateChecker` (direct channel only, off by default) is the only networking code the app owns.
-  `W2EngDiagnostics` stores MetricKit payloads locally; `OJSignpost.interval("name") { }` marks Instruments intervals.
+- `UpdateChecker` (direct channel only, off by default) is the only networking code the app owns.
+  `MetricDiagnostics` stores MetricKit payloads locally; `OJSignpost.interval("name") { }` marks Instruments intervals.

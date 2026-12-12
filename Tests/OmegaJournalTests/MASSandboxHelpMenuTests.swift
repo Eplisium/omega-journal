@@ -6,7 +6,7 @@ import Testing
 struct MASSandboxHelpMenuTests {
     @Test("App Store Help menu: support + privacy, nothing on GitHub")
     func helpMenuAppStore() {
-        let items = MASSandboxHelpMenu.items(for: .appStore)
+        let items = HelpMenuLinks.items(for: .appStore)
         #expect(items.map(\.title) == ["Omega Journal Support", "Keyboard Shortcuts", "Privacy Policy"])
         #expect(items[0].action == .open(AppLinks.support))
         #expect(items[2].action == .open(AppLinks.privacyPolicy))
@@ -17,7 +17,7 @@ struct MASSandboxHelpMenuTests {
 
     @Test("direct Help menu keeps GitHub help/issues and adds the privacy policy")
     func helpMenuDirect() {
-        let items = MASSandboxHelpMenu.items(for: .direct)
+        let items = HelpMenuLinks.items(for: .direct)
         #expect(items.map(\.title) == ["Omega Journal Help", "Keyboard Shortcuts", "Report an Issue…", "Privacy Policy"])
         #expect(items[0].action == .open(AppLinks.sourceCode))
         #expect(items[1].action == .showShortcuts)

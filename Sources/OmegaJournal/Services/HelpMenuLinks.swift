@@ -5,7 +5,7 @@ import Foundation
 /// The App Store build must not send people to GitHub (the repo advertises the free
 /// DMG), so it links to the support page instead. Both builds link the privacy
 /// policy, which App Review (guideline 5.1.1) wants reachable from inside the app.
-enum MASSandboxHelpMenu {
+enum HelpMenuLinks {
     enum Action: Equatable {
         case open(URL)
         case showShortcuts

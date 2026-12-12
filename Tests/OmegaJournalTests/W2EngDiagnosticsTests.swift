@@ -5,8 +5,8 @@ import Testing
 @Suite("Local diagnostics: MetricKit payload store and signposts")
 @MainActor
 struct W2EngDiagnosticsTests {
-    static func tempStore() -> W2EngDiagnosticsStore {
-        W2EngDiagnosticsStore(directory: TestJournal.temporaryURL("w2eng-diag", isDirectory: true)
+    static func tempStore() -> DiagnosticsStore {
+        DiagnosticsStore(directory: TestJournal.temporaryURL("w2eng-diag", isDirectory: true)
             .appendingPathComponent("Diagnostics", isDirectory: true))
     }
 
@@ -56,9 +56,9 @@ struct W2EngDiagnosticsTests {
 
     @Test("test and QA runs write next to the temp journal, never to Application Support")
     func defaultDirectory() {
-        let qa = W2EngDiagnosticsStore.defaultDirectory(environment: ["OMEGA_JOURNAL_TEST_DATABASE_PATH": "/tmp/oj-qa/omega_journal.sqlite3"])
+        let qa = DiagnosticsStore.defaultDirectory(environment: ["OMEGA_JOURNAL_TEST_DATABASE_PATH": "/tmp/oj-qa/omega_journal.sqlite3"])
         #expect(qa.path == "/tmp/oj-qa/Diagnostics")
-        let real = W2EngDiagnosticsStore.defaultDirectory(environment: [:])
+        let real = DiagnosticsStore.defaultDirectory(environment: [:])
         #expect(real.path.hasSuffix("/OmegaJournal/Diagnostics"))
         #expect(real.path.contains("Application Support"))
     }
@@ -67,7 +67,7 @@ struct W2EngDiagnosticsTests {
     func recordAndStart() throws {
         let store = Self.tempStore()
         defer { try? FileManager.default.removeItem(at: store.directory.deletingLastPathComponent()) }
-        let diagnostics = W2EngDiagnostics(store: store)
+        let diagnostics = MetricDiagnostics(store: store)
         diagnostics.record(Data(#"{"crash":true}"#.utf8), kind: "crash")
         #expect(store.files().count == 1)
         diagnostics.start()
@@ -78,7 +78,7 @@ struct W2EngDiagnosticsTests {
         try FileManager.default.createDirectory(at: blocked.directory.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: blocked.directory)
         defer { try? FileManager.default.removeItem(at: blocked.directory.deletingLastPathComponent()) }
-        W2EngDiagnostics(store: blocked).record(Data("{}".utf8), kind: "metrics")
+        MetricDiagnostics(store: blocked).record(Data("{}".utf8), kind: "metrics")
     }
 
     @Test("signpost intervals return their body's value (sync, async, throwing)")

@@ -45,7 +45,7 @@ struct TestModeHomeTests {
     @Test("diagnostics and the update checker treat a temp journal as isolated")
     func guardsUseTheHelper() {
         let env = [key: "/tmp/oj-qa/omega_journal.sqlite3"]
-        let dir = W2EngDiagnosticsStore.defaultDirectory(environment: env)
+        let dir = DiagnosticsStore.defaultDirectory(environment: env)
         #expect(dir.path.hasPrefix("/tmp/oj-qa/"))
         #expect(OmegaLog.subsystem == "com.eplisium.omega-journal")
     }
