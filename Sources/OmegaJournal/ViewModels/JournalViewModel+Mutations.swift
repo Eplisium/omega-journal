@@ -116,6 +116,62 @@ extension JournalViewModel {
         dropDanglingSelectionAndEditor()
     }
 
+    // MARK: - Library changes
+
+    /// Undo registration for a library change (`registerLibraryUndo`).
+    struct LibraryUndo {
+        let name: String
+        let inverse: @MainActor (JournalViewModel) -> Void
+    }
+
+    /// A toast a library change shows when it went through.
+    struct LibraryToast {
+        let message: String
+        var actionLabel: String?
+        var isError = false
+    }
+
+    /// The one tail every trash / archive / hide / favorite / tag change
+    /// shares, so none can forget a step: persist the pending autosave first
+    /// (`flushBeforeImmediateMutation`; a stale snapshot written later would
+    /// undo the change), run the write and check it, drop the selection or
+    /// close the editor on the changed rows, re-read exactly those rows here
+    /// and in the other windows, then register the inverse with Edit ▸ Undo
+    /// and show the toast. `undo` and `toast` are evaluated after the write,
+    /// so they can use what it counted. Returns whether the write succeeded.
+    @discardableResult
+    func applyLibraryChange(
+        _ ids: [String],
+        clearsSelection: Bool = false,
+        closesEditor: Bool = false,
+        endsBulkSelection: Bool = false,
+        privacyReindex: Bool = false,
+        failureToast: String? = nil,
+        reloadOnFailure: Bool = false,
+        write: () -> Bool,
+        undo: @autoclosure () -> LibraryUndo? = nil,
+        toast: @autoclosure () -> LibraryToast? = nil
+    ) -> Bool {
+        flushBeforeImmediateMutation()
+        guard write() else {
+            if let failureToast { showToast(failureToast, isError: true) }
+            if reloadOnFailure { reload() }
+            return false
+        }
+        if privacyReindex { spotlight.schedulePrivacyReindex(db: db) }
+        let changed = Set(ids)
+        if clearsSelection, let selected = selectedEntryId, changed.contains(selected) { selectedEntryId = nil }
+        if closesEditor, let editing = editingEntryId, changed.contains(editing) { editingEntryId = nil }
+        if let undo = undo() { registerLibraryUndo(undo.name) { undo.inverse($0) } }
+        if endsBulkSelection { clearBulkSelection() }
+        relocateEntries(ids)
+        notifyPeers(changed: ids)
+        if let toast = toast() { showToast(toast.message, actionLabel: toast.actionLabel, isError: toast.isError) }
+        return true
+    }
+
+    static func entriesNoun(_ count: Int) -> String { count == 1 ? "entry" : "entries" }
+
     // MARK: - Trash & archive
 
     /// Moves an entry to the trash (recoverable for 30 days).
@@ -126,28 +182,21 @@ extension JournalViewModel {
         guard !entry.isTrashed, self.entry(id: entry.id)?.isTrashed != true else { return }
         // A pending autosave captured the pre-trash snapshot (deletedAt == nil);
         // letting it fire later would overwrite deleted_at and resurrect the
-        // entry, and cancelling it would lose the edit. Save it now, THEN trash.
-        flushBeforeImmediateMutation()
-        guard db.trashEntry(id: entry.id) else { return }
-        spotlight.schedulePrivacyReindex(db: db)
-        if selectedEntryId == entry.id { selectedEntryId = nil }
-        if editingEntryId == entry.id { editingEntryId = nil }
-        relocateEntries([entry.id])
-        pushUndo(.restoreTrashed(ids: [entry.id]))
+        // entry, and cancelling it would lose the edit. The helper saves it
+        // first, THEN trashes.
         let ids = [entry.id]
-        registerLibraryUndo("Move to Trash") { $0.undoTrash(ids: ids) }
-        showToast(message, actionLabel: "Undo")
+        applyLibraryChange(ids, clearsSelection: true, closesEditor: true, privacyReindex: true,
+                           write: { db.trashEntry(id: entry.id) },
+                           undo: LibraryUndo(name: "Move to Trash") { $0.undoTrash(ids: ids) },
+                           toast: LibraryToast(message: message, actionLabel: "Undo"))
     }
 
     func restoreFromTrash(_ entry: JournalEntry) {
-        flushBeforeImmediateMutation()
-        guard db.restoreEntry(id: entry.id) else { return }
-        if selectedEntryId == entry.id { selectedEntryId = nil }
-        if editingEntryId == entry.id { editingEntryId = nil }
-        relocateEntries([entry.id])
         let ids = [entry.id]
-        registerLibraryUndo("Restore Entry") { $0.redoTrash(ids: ids) }
-        showToast("Restored “\(entry.displayTitle)”")
+        applyLibraryChange(ids, clearsSelection: true, closesEditor: true,
+                           write: { db.restoreEntry(id: entry.id) },
+                           undo: LibraryUndo(name: "Restore Entry") { $0.redoTrash(ids: ids) },
+                           toast: LibraryToast(message: "Restored “\(entry.displayTitle)”"))
     }
 
     func deleteForever(_ entry: JournalEntry) {
@@ -165,6 +214,7 @@ extension JournalViewModel {
         if selectedEntryId == entry.id { selectedEntryId = nil }
         if editingEntryId == entry.id { editingEntryId = nil }
         refreshTagCounts()
+        notifyPeers(changed: [entry.id])
         showToast("Deleted permanently", isError: true)
     }
 
@@ -178,29 +228,31 @@ extension JournalViewModel {
             showToast("Can't empty Trash while an entry has unsaved changes. Retry saving first.", isError: true)
             return
         }
-        guard let count = db.hardDeleteTrashedEntries(ids: ids) else {
-            showToast("Couldn't empty Trash — nothing was deleted", isError: true)
-            reload()
-            return
-        }
-        // Re-read the emptied rows (also drops a selection/editor on one).
-        relocateEntries(ids)
-        showToast("Emptied Trash (\(count) \(count == 1 ? "entry" : "entries"))", isError: true)
+        var count = 0
+        // Re-reading the emptied rows also drops a selection/editor on one.
+        applyLibraryChange(ids, failureToast: "Couldn't empty Trash — nothing was deleted", reloadOnFailure: true,
+                           write: {
+                               guard let deleted = db.hardDeleteTrashedEntries(ids: ids) else { return false }
+                               count = deleted
+                               return true
+                           },
+                           toast: LibraryToast(message: "Emptied Trash (\(count) \(Self.entriesNoun(count)))",
+                                               isError: true))
     }
 
     func toggleArchive(_ entry: JournalEntry) {
         // Archiving a trashed row would corrupt restore semantics (it would come
         // back pre-archived) and pollute the undo stack — refuse instead.
         guard !entry.isTrashed else { return }
-        flushBeforeImmediateMutation()
         let newValue = !entry.isArchived
-        guard db.setArchived(id: entry.id, archived: newValue) else { return }
-        if selectedEntryId == entry.id { selectedEntryId = nil }
-        relocateEntries([entry.id])
-        if newValue { pushUndo(.unarchive(ids: [entry.id])) }
         let ids = [entry.id]
-        registerLibraryUndo(newValue ? "Archive" : "Unarchive") { $0.undoSetArchived(ids: ids, archived: !newValue) }
-        showToast(newValue ? "Archived" : "Unarchived", actionLabel: newValue ? "Undo" : nil)
+        applyLibraryChange(ids, clearsSelection: true,
+                           write: { db.setArchived(id: entry.id, archived: newValue) },
+                           undo: LibraryUndo(name: newValue ? "Archive" : "Unarchive") {
+                               $0.undoSetArchived(ids: ids, archived: !newValue)
+                           },
+                           toast: LibraryToast(message: newValue ? "Archived" : "Unarchived",
+                                               actionLabel: newValue ? "Undo" : nil))
     }
 
     func toggleHidden(_ entry: JournalEntry) {
@@ -217,16 +269,13 @@ extension JournalViewModel {
     }
 
     func applyHidden(_ entry: JournalEntry, hidden: Bool) {
-        flushBeforeImmediateMutation()
-        guard db.setHidden(id: entry.id, hidden: hidden) else { return }
-        if hidden { spotlight.schedulePrivacyReindex(db: db) }
-        // Close editor if hiding, but keep the entry selected so the card
-        // stays visible (masked) in the list.
-        if hidden && editingEntryId == entry.id { editingEntryId = nil }
-        relocateEntries([entry.id])
         let id = entry.id
-        registerLibraryUndo(hidden ? "Hide" : "Unhide") { $0.undoSetHidden(id: id, hidden: !hidden) }
-        showToast(hidden ? "Hidden" : "Unhidden")
+        // Hiding closes the editor but keeps the entry selected, so the card
+        // stays visible (masked) in the list.
+        applyLibraryChange([id], closesEditor: hidden, privacyReindex: hidden,
+                           write: { db.setHidden(id: id, hidden: hidden) },
+                           undo: LibraryUndo(name: hidden ? "Hide" : "Unhide") { $0.undoSetHidden(id: id, hidden: !hidden) },
+                           toast: LibraryToast(message: hidden ? "Hidden" : "Unhidden"))
     }
 
     // MARK: - Bulk actions
@@ -266,19 +315,15 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        guard db.bulkTrash(ids: ids) else {
-            showToast("Couldn't move the selection to Trash — nothing was changed", isError: true)
-            reload()
-            return
-        }
-        spotlight.schedulePrivacyReindex(db: db)
-        if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
-        if let editing = editingEntryId, ids.contains(editing) { editingEntryId = nil }
-        pushUndo(.restoreTrashed(ids: ids))
-        registerLibraryUndo(ids.count == 1 ? "Move to Trash" : "Move Entries to Trash") { $0.undoTrash(ids: ids) }
-        clearBulkSelection()
-        relocateEntries(ids)
-        showToast("Moved \(ids.count) \(ids.count == 1 ? "entry" : "entries") to Trash", actionLabel: "Undo")
+        applyLibraryChange(ids, clearsSelection: true, closesEditor: true, endsBulkSelection: true, privacyReindex: true,
+                           failureToast: "Couldn't move the selection to Trash — nothing was changed",
+                           reloadOnFailure: true,
+                           write: { db.bulkTrash(ids: ids) },
+                           undo: LibraryUndo(name: ids.count == 1 ? "Move to Trash" : "Move Entries to Trash") {
+                               $0.undoTrash(ids: ids)
+                           },
+                           toast: LibraryToast(message: "Moved \(ids.count) \(Self.entriesNoun(ids.count)) to Trash",
+                                               actionLabel: "Undo"))
     }
 
     /// Legacy name retained for existing callers. All bulk "Delete" actions
@@ -294,15 +339,12 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        guard db.inTransaction({ for id in ids { db.setArchived(id: id, archived: true) } }) else {
-            showToast("Couldn't archive the selection — nothing was changed", isError: true)
-            return
-        }
-        pushUndo(.unarchive(ids: ids))
-        registerLibraryUndo("Archive") { $0.undoSetArchived(ids: ids, archived: false) }
-        clearBulkSelection()
-        relocateEntries(ids)
-        showToast("Archived \(ids.count) \(ids.count == 1 ? "entry" : "entries")", actionLabel: "Undo")
+        applyLibraryChange(ids, endsBulkSelection: true,
+                           failureToast: "Couldn't archive the selection — nothing was changed",
+                           write: { db.inTransaction { for id in ids { db.setArchived(id: id, archived: true) } } },
+                           undo: LibraryUndo(name: "Archive") { $0.undoSetArchived(ids: ids, archived: false) },
+                           toast: LibraryToast(message: "Archived \(ids.count) \(Self.entriesNoun(ids.count))",
+                                               actionLabel: "Undo"))
     }
 
     func bulkUnarchive() {
@@ -312,15 +354,11 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        guard db.inTransaction({ for id in ids { db.setArchived(id: id, archived: false) } }) else {
-            showToast("Couldn't unarchive the selection — nothing was changed", isError: true)
-            return
-        }
-        if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
-        registerLibraryUndo("Unarchive") { $0.undoSetArchived(ids: ids, archived: true) }
-        clearBulkSelection()
-        relocateEntries(ids)
-        showToast("Unarchived \(ids.count) \(ids.count == 1 ? "entry" : "entries")")
+        applyLibraryChange(ids, clearsSelection: true, endsBulkSelection: true,
+                           failureToast: "Couldn't unarchive the selection — nothing was changed",
+                           write: { db.inTransaction { for id in ids { db.setArchived(id: id, archived: false) } } },
+                           undo: LibraryUndo(name: "Unarchive") { $0.undoSetArchived(ids: ids, archived: true) },
+                           toast: LibraryToast(message: "Unarchived \(ids.count) \(Self.entriesNoun(ids.count))"))
     }
 
     func bulkRestoreFromTrash() {
@@ -330,15 +368,13 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        guard db.inTransaction({ for id in ids { db.restoreEntry(id: id) } }) else {
-            showToast("Couldn't restore the selection — nothing was changed", isError: true)
-            return
-        }
-        if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
-        registerLibraryUndo(ids.count == 1 ? "Restore Entry" : "Restore Entries") { $0.redoTrash(ids: ids) }
-        clearBulkSelection()
-        relocateEntries(ids)
-        showToast("Restored \(ids.count) \(ids.count == 1 ? "entry" : "entries")")
+        applyLibraryChange(ids, clearsSelection: true, endsBulkSelection: true,
+                           failureToast: "Couldn't restore the selection — nothing was changed",
+                           write: { db.inTransaction { for id in ids { db.restoreEntry(id: id) } } },
+                           undo: LibraryUndo(name: ids.count == 1 ? "Restore Entry" : "Restore Entries") {
+                               $0.redoTrash(ids: ids)
+                           },
+                           toast: LibraryToast(message: "Restored \(ids.count) \(Self.entriesNoun(ids.count))"))
     }
 
     /// Irreversibly removes only selected entries that are already in Trash.
@@ -354,15 +390,11 @@ extension JournalViewModel {
             showToast("Can't delete entries with unsaved changes. Retry saving first.", isError: true)
             return
         }
-        guard db.inTransaction({ for id in ids { db.hardDeleteEntry(id: id) } }) else {
-            showToast("Couldn't delete the selection — nothing was deleted", isError: true)
-            return
-        }
-        if let selected = selectedEntryId, ids.contains(selected) { selectedEntryId = nil }
-        if let editing = editingEntryId, ids.contains(editing) { editingEntryId = nil }
-        clearBulkSelection()
-        relocateEntries(ids)
-        showToast("Deleted \(ids.count) \(ids.count == 1 ? "entry" : "entries") permanently", isError: true)
+        applyLibraryChange(ids, clearsSelection: true, closesEditor: true, endsBulkSelection: true,
+                           failureToast: "Couldn't delete the selection — nothing was deleted",
+                           write: { db.inTransaction { for id in ids { db.hardDeleteEntry(id: id) } } },
+                           toast: LibraryToast(message: "Deleted \(ids.count) \(Self.entriesNoun(ids.count)) permanently",
+                                               isError: true))
     }
 
     func bulkFavorite() {
@@ -371,22 +403,24 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        // Work from the in-memory (already decrypted) snapshot instead of
-        // re-fetching + decrypting every row from SQLite.
-        flushBeforeImmediateMutation()
-        let newlyFavorite = ids.filter { entry(id: $0)?.isFavorite == false }
-        // One metadata-only transaction: no body re-encryption, all-or-nothing.
-        guard let changed = db.bulkSetFavorite(ids: ids, favorite: true) else {
-            showToast("Couldn't favorite the selection — nothing was changed", isError: true)
-            reload()
-            return
-        }
-        if !newlyFavorite.isEmpty {
-            registerLibraryUndo("Favorite") { $0.undoBulkFavorite(ids: newlyFavorite, favorite: false) }
-        }
-        clearBulkSelection()
-        relocateEntries(ids)
-        showToast(changed == 0 ? "Selected entries were already favorites" : "Favorited \(changed) \(changed == 1 ? "entry" : "entries")")
+        var newlyFavorite: [String] = []
+        var changed = 0
+        applyLibraryChange(ids, endsBulkSelection: true,
+                           failureToast: "Couldn't favorite the selection — nothing was changed",
+                           reloadOnFailure: true,
+                           write: {
+                               // From the in-memory (already decrypted) snapshot, after the flush.
+                               newlyFavorite = ids.filter { entry(id: $0)?.isFavorite == false }
+                               // One metadata-only transaction: no body re-encryption, all-or-nothing.
+                               guard let count = db.bulkSetFavorite(ids: ids, favorite: true) else { return false }
+                               changed = count
+                               return true
+                           },
+                           undo: newlyFavorite.isEmpty ? nil : LibraryUndo(name: "Favorite") { [newlyFavorite] vm in
+                               vm.undoBulkFavorite(ids: newlyFavorite, favorite: false)
+                           },
+                           toast: LibraryToast(message: changed == 0 ? "Selected entries were already favorites"
+                                                   : "Favorited \(changed) \(Self.entriesNoun(changed))"))
     }
 
     func bulkAddTag(_ tag: String) {
@@ -397,15 +431,16 @@ extension JournalViewModel {
             clearBulkSelection()
             return
         }
-        flushBeforeImmediateMutation()
-        guard let changed = db.bulkAddTag(ids: ids, tag: trimmed) else {
-            showToast("Couldn't tag the selection — nothing was changed", isError: true)
-            reload()
-            return
-        }
-        clearBulkSelection()
-        relocateEntries(ids)
-        showToast(changed == 0 ? "Selected entries already have #\(trimmed)" : "Tagged \(changed) \(changed == 1 ? "entry" : "entries") with #\(trimmed)")
+        var changed = 0
+        applyLibraryChange(ids, endsBulkSelection: true,
+                           failureToast: "Couldn't tag the selection — nothing was changed", reloadOnFailure: true,
+                           write: {
+                               guard let count = db.bulkAddTag(ids: ids, tag: trimmed) else { return false }
+                               changed = count
+                               return true
+                           },
+                           toast: LibraryToast(message: changed == 0 ? "Selected entries already have #\(trimmed)"
+                                                   : "Tagged \(changed) \(Self.entriesNoun(changed)) with #\(trimmed)"))
     }
 
     // MARK: - Undo & toasts
@@ -420,42 +455,13 @@ extension JournalViewModel {
         }
     }
 
-    func pushUndo(_ action: UndoAction) {
-        undoStack.append(action)
-        if undoStack.count > Self.maxUndoDepth {
-            undoStack.removeFirst(undoStack.count - Self.maxUndoDepth)
-        }
-    }
-
-    var undoDepth: Int { undoStack.count }
-
     /// The toast's Undo (button or ⌘Z). It runs the same history as
     /// Edit ▸ Undo — the window's undo manager — so the two can never
-    /// disagree (a toast Undo used to leave a stale Edit ▸ Undo behind).
-    /// The legacy stack is only the fallback when nothing is registered.
+    /// disagree. There is no second, legacy stack any more.
     func performUndo() {
         let manager = libraryUndoManager
-        if manager.canUndo, !manager.isUndoing, !manager.isRedoing {
-            _ = undoStack.popLast()
-            manager.undo()
-            return
-        }
-        guard let action = undoStack.popLast() else { return }
-        flushBeforeImmediateMutation()
-        // Report what actually changed: entries may since have been deleted
-        // forever or restored by hand.
-        switch action {
-        case .restoreTrashed(let ids):
-            let restorable = ids.filter { db.fetchEntry(id: $0)?.isTrashed == true }
-            for id in restorable { db.restoreEntry(id: id) }
-            relocateEntries(ids)
-            showToast(Self.undoMessage(verb: "Restored", count: restorable.count, requested: ids.count))
-        case .unarchive(let ids):
-            let archived = ids.filter { db.fetchEntry(id: $0).map { $0.isArchived && !$0.isTrashed } == true }
-            for id in archived { db.setArchived(id: id, archived: false) }
-            relocateEntries(ids)
-            showToast(Self.undoMessage(verb: "Unarchived", count: archived.count, requested: ids.count))
-        }
+        guard manager.canUndo, !manager.isUndoing, !manager.isRedoing else { return }
+        manager.undo()
     }
 
     static func undoMessage(verb: String, count: Int, requested: Int) -> String {

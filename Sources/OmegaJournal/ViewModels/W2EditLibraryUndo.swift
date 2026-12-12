@@ -10,8 +10,9 @@ import OmegaJournalCore
 /// window attaches its own); the shell attaches the window's manager with
 /// `attachUndoManager(_:)` so the Edit menu drives it.
 ///
-/// Every inverse re-reads the current state and only changes what still
-/// differs, so a toast Undo, a manual restore or a delete-forever in
+/// Every change goes through `applyLibraryChange` (flush, checked write,
+/// relocate, register, toast). Every inverse re-reads the current state and
+/// only changes what still differs, so a toast Undo, a manual restore or a delete-forever in
 /// between never makes ⌘Z do something surprising. Running an inverse
 /// registers the opposite action, which becomes Redo.
 extension JournalViewModel {
@@ -71,51 +72,45 @@ extension JournalViewModel {
             showToast(Self.undoMessage(verb: "Restored", count: 0, requested: ids.count))
             return
         }
-        guard db.inTransaction({ for id in restorable { db.restoreEntry(id: id) } }) else {
-            showToast("Couldn't restore entries — nothing was changed", isError: true)
-            return
-        }
-        relocateEntries(restorable)
-        registerLibraryUndo(restorable.count == 1 ? "Restore Entry" : "Restore Entries") { vm in
-            vm.redoTrash(ids: restorable)
-        }
-        showToast(Self.undoMessage(verb: "Restored", count: restorable.count, requested: ids.count))
+        applyLibraryChange(restorable, failureToast: "Couldn't restore entries — nothing was changed",
+                           write: { db.inTransaction { for id in restorable { db.restoreEntry(id: id) } } },
+                           undo: LibraryUndo(name: restorable.count == 1 ? "Restore Entry" : "Restore Entries") {
+                               $0.redoTrash(ids: restorable)
+                           },
+                           toast: LibraryToast(message: Self.undoMessage(verb: "Restored", count: restorable.count,
+                                                                         requested: ids.count)))
     }
 
     /// Moves `ids` (those not already there) back into the Trash.
     func redoTrash(ids: [String]) {
         flushBeforeImmediateMutation()
         let trashable = ids.filter { db.fetchEntry(id: $0).map { !$0.isTrashed } == true }
-        guard !trashable.isEmpty, db.bulkTrash(ids: trashable) else { return }
-        spotlight.schedulePrivacyReindex(db: db)
-        if let selected = selectedEntryId, trashable.contains(selected) { selectedEntryId = nil }
-        if let editing = editingEntryId, trashable.contains(editing) { editingEntryId = nil }
-        relocateEntries(trashable)
-        registerLibraryUndo(trashable.count == 1 ? "Move to Trash" : "Move Entries to Trash") { vm in
-            vm.undoTrash(ids: trashable)
-        }
-        showToast("Moved \(trashable.count) \(trashable.count == 1 ? "entry" : "entries") to Trash")
+        guard !trashable.isEmpty else { return }
+        applyLibraryChange(trashable, clearsSelection: true, closesEditor: true, privacyReindex: true,
+                           write: { db.bulkTrash(ids: trashable) },
+                           undo: LibraryUndo(name: trashable.count == 1 ? "Move to Trash" : "Move Entries to Trash") {
+                               $0.undoTrash(ids: trashable)
+                           },
+                           toast: LibraryToast(message: "Moved \(trashable.count) \(Self.entriesNoun(trashable.count)) to Trash"))
     }
 
     /// Sets the archived flag of `ids` (those not trashed and not already so).
     func undoSetArchived(ids: [String], archived: Bool) {
         flushBeforeImmediateMutation()
         let changing = ids.filter { db.fetchEntry(id: $0).map { !$0.isTrashed && $0.isArchived != archived } == true }
+        let verb = archived ? "Archived" : "Unarchived"
         guard !changing.isEmpty else {
-            showToast(Self.undoMessage(verb: archived ? "Archived" : "Unarchived", count: 0, requested: ids.count))
+            showToast(Self.undoMessage(verb: verb, count: 0, requested: ids.count))
             return
         }
-        guard db.inTransaction({ for id in changing { db.setArchived(id: id, archived: archived) } }) else {
-            showToast("Couldn't change archive state — nothing was changed", isError: true)
-            return
-        }
-        if let selected = selectedEntryId, changing.contains(selected) { selectedEntryId = nil }
-        relocateEntries(changing)
-        registerLibraryUndo(archived ? "Archive" : "Unarchive") { vm in
-            vm.undoSetArchived(ids: changing, archived: !archived)
-        }
-        showToast(Self.undoMessage(verb: archived ? "Archived" : "Unarchived", count: changing.count,
-                                   requested: ids.count))
+        applyLibraryChange(changing, clearsSelection: true,
+                           failureToast: "Couldn't change archive state — nothing was changed",
+                           write: { db.inTransaction { for id in changing { db.setArchived(id: id, archived: archived) } } },
+                           undo: LibraryUndo(name: archived ? "Archive" : "Unarchive") {
+                               $0.undoSetArchived(ids: changing, archived: !archived)
+                           },
+                           toast: LibraryToast(message: Self.undoMessage(verb: verb, count: changing.count,
+                                                                         requested: ids.count)))
     }
 
     /// Hides or unhides `id`. Unhiding while hidden entries are locked asks
@@ -126,11 +121,10 @@ extension JournalViewModel {
     }
 
     func undoBulkFavorite(ids: [String], favorite: Bool) {
-        flushBeforeImmediateMutation()
-        guard !ids.isEmpty, db.bulkSetFavorite(ids: ids, favorite: favorite) != nil else { return }
-        relocateEntries(ids)
-        registerLibraryUndo(favorite ? "Favorite" : "Unfavorite") { vm in
-            vm.undoBulkFavorite(ids: ids, favorite: !favorite)
-        }
+        guard !ids.isEmpty else { return }
+        applyLibraryChange(ids, write: { db.bulkSetFavorite(ids: ids, favorite: favorite) != nil },
+                           undo: LibraryUndo(name: favorite ? "Favorite" : "Unfavorite") {
+                               $0.undoBulkFavorite(ids: ids, favorite: !favorite)
+                           })
     }
 }

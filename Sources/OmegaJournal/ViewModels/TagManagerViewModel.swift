@@ -85,7 +85,6 @@ extension JournalViewModel {
         guard !valid.isEmpty else { return }
         flushBeforeImmediateMutation()
         for id in valid { db.setArchived(id: id, archived: true) }
-        pushUndo(.unarchive(ids: valid))
         registerLibraryUndo("Archive") { $0.undoSetArchived(ids: valid, archived: false) }
         reload()
         showToast("Archived \(valid.count) \(valid.count == 1 ? "entry" : "entries")", actionLabel: "Undo")

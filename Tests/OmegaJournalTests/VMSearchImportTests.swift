@@ -99,7 +99,7 @@ struct VMSearchImportTests {
     }
 
     @MainActor
-    @Test("undo stack is bounded and undo message is honest")
+    @Test("undo history is bounded and undo message is honest")
     func undoBounded() throws {
         try Self.isolate()
         let vm = JournalViewModel()
@@ -108,7 +108,8 @@ struct VMSearchImportTests {
             vm.stopEditing()
             vm.deleteEntry(e)
         }
-        #expect(vm.undoDepth == JournalViewModel.maxUndoDepth)
+        #expect(vm.libraryUndoManager.canUndo)
+        #expect(vm.libraryUndoManager.levelsOfUndo == JournalViewModel.maxUndoDepth)
         #expect(JournalViewModel.undoMessage(verb: "Restored", count: 1, requested: 3) == "Restored 1 of 3 entries")
         #expect(JournalViewModel.undoMessage(verb: "Restored", count: 0, requested: 1).hasPrefix("Nothing"))
         cleanup(vm)

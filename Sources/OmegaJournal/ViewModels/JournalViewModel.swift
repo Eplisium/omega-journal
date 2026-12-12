@@ -168,7 +168,6 @@ final class JournalViewModel {
     @ObservationIgnored var autosaveDelay: Duration = .milliseconds(700)
     /// Spotlight title index this model feeds (test seam; the app's one indexer).
     @ObservationIgnored var spotlight: SpotlightIndexer = .shared
-    @ObservationIgnored var undoStack: [UndoAction] = []
     /// Edit ▸ Undo for library actions (`W2EditLibraryUndo`): the window's
     /// manager once the shell attaches it, otherwise this one.
     @ObservationIgnored let ownUndoManager: UndoManager = JournalViewModel.makeOwnUndoManager()
@@ -178,7 +177,7 @@ final class JournalViewModel {
     @ObservationIgnored weak var windowRegistry: W2ShellWindowRegistry?
     /// A peer reload is queued (`scheduleReloadOfPeers`).
     @ObservationIgnored var peerReloadScheduled = false
-    /// Undo history is bounded: an unbounded stack of id arrays only grows.
+    /// Library undo levels (`levelsOfUndo` of the model's own undo manager).
     static let maxUndoDepth = 50
     /// False until `init` finishes, so loading saved view state never
     /// re-persists it (the Combine sinks this replaces used `dropFirst`).
@@ -219,12 +218,6 @@ final class JournalViewModel {
         var isError = false
 
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
-    }
-
-    /// Something the user can undo via the toast's action button.
-    enum UndoAction {
-        case restoreTrashed(ids: [String])
-        case unarchive(ids: [String])
     }
 
     /// `database` is a test seam: suites that must not share rows with the

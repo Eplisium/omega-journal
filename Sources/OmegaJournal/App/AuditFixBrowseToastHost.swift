@@ -83,8 +83,9 @@ struct WindowToastHost: ViewModifier {
         AccessibilityNotification.Announcement(announcement(for: toast)).post()
     }
 
-    /// The toast's button: runs Undo when the toast carries an action, then
-    /// dismisses it. Undo reports what it restored in a toast of its own,
+    /// The toast's button: runs Undo (`performUndo`, the window's undo
+    /// manager — the same history as Edit ▸ Undo) when the toast carries an
+    /// action, then dismisses it. Undo reports what it restored in a toast of its own,
     /// which stays up.
     static func handleAction(_ toast: JournalViewModel.Toast, vm: JournalViewModel) {
         if toast.actionLabel != nil { vm.performUndo() }

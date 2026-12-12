@@ -136,6 +136,24 @@ struct CrossWindowConsistencyTests {
         #expect(!f.b.entries.contains { $0.id == draft.id })
     }
 
+    @Test("trash, archive and their Undo in one window show up in the other")
+    func libraryChangesReachPeers() throws {
+        let f = Self.makeFixture(registered: true)
+        defer { f.tearDown() }
+        let entry = try #require(f.a.entry(id: f.entryId))
+        f.a.deleteEntry(entry)
+        #expect(!f.b.entries.contains { $0.id == f.entryId })
+        #expect(f.b.trashedEntries.contains { $0.id == f.entryId })
+        f.a.performUndo()   // the toast's Undo: A's own undo history
+        #expect(f.b.entries.contains { $0.id == f.entryId })
+        #expect(!f.b.trashedEntries.contains { $0.id == f.entryId })
+        f.a.toggleArchive(try #require(f.a.entry(id: f.entryId)))
+        #expect(f.b.archivedEntries.contains { $0.id == f.entryId })
+        f.a.performUndo()
+        #expect(f.b.entries.contains { $0.id == f.entryId })
+        #expect(!f.a.libraryUndoManager.canUndo)
+    }
+
     @Test("a tag rename reaches the other window's unsaved snapshot and lists")
     func tagRenameReachesPeers() async throws {
         let f = Self.makeFixture(registered: true)
